@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CheckCircle2, Copy, Sparkles } from 'lucide-react';
-import { useAccounts, useMonths, usePeople, useRooms, useSave, useSettings } from '../api';
+import { useAccounts, useMonth, useMonths, usePeople, useRooms, useSave, useSettings } from '../api';
 import { MONTHS, money, sum } from '../lib/calc';
 import { emergencyStatus } from '../lib/emergency';
 import { EmergencyFund } from '../components/EmergencyFund';
@@ -105,6 +105,10 @@ export default function Allocation() {
     for (const t of REGISTERED) out[t] = sum(people.map(p => { const v = cur.get(k(p.id, t)); return v ? Math.max(0, v.room - v.contributed) : 0; }));
     return out;
   }, [rooms, people, ym.year]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* a closed month: only what you recorded under "Into investments" (Monthly entry); an open month: all potential savings */
+  const detail = useMonth(ym.year, ym.month).data;
+  const closed = !!detail?.savings;
+  const recorded = (detail?.savings?.investments ?? []).filter(i => i.amount > 0);
   const sel = months.find(m => m.year === ym.year && m.month === ym.month);
   const defaultAmt = Math.max(0, Math.round(sel ? (sel.actual ?? sel.predicted) : avgPredicted));
   const [amount, setAmount] = useState<number | null>(null);
@@ -124,7 +128,7 @@ export default function Allocation() {
   };
   const rec = settings ? allocate({ amount: amt, emergencyTarget: target, cashBalance: cash, ratios: settings.ratios, roomLeft: roomLeftByType }) : null;
 
-  const buyItems = rec ? splitToAccounts(rec.lines.filter(l => l.account !== 'CASH'), accounts, roomOf, Object.fromEntries(nonreg.map(a => [a.id, splitOf(a.id)]))).map(x => ({ account: x.account, label: accLabel(x.account), amount: Math.round(x.amount * 100) / 100, roomLeft: x.roomLeft })) : [];
+  const buyItems = closed ? recorded.flatMap(i => { const a = accounts.find(x => x.id === i.account_id); return a ? [{ account: a, label: accLabel(a), amount: i.amount, roomLeft: REGISTERED.includes(a.type) ? roomOf(a.person_id, a.type) : undefined }] : []; }) : rec ? splitToAccounts(rec.lines.filter(l => l.account !== 'CASH'), accounts, roomOf, Object.fromEntries(nonreg.map(a => [a.id, splitOf(a.id)]))).map(x => ({ account: x.account, label: accLabel(x.account), amount: Math.round(x.amount * 100) / 100, roomLeft: x.roomLeft })) : [];
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -248,8 +252,22 @@ export default function Allocation() {
       <EmergencyFund s={em} />
 
       {/* this month's savings */}
-      <Card title={`Where should ${MONTHS[ym.month - 1]}'s savings go?`} subtitle={`Emergency fund first, then by ratio, capped at ${ym.year}'s remaining room`}
+      <Card title={`Where should ${MONTHS[ym.month - 1]}'s savings go?`} subtitle={`${closed ? 'Using what you recorded as invested' : `Emergency fund first, then by ratio, capped at ${ym.year}'s remaining room`}`}
         right={<div className="flex flex-wrap items-center gap-3"><MonthNav year={ym.year} month={ym.month} onChange={(y, m) => { setYm({ year: y, month: m }); setAmount(null); }} /><Link to="/settings" className="text-xs text-indigo-600 underline">edit ratios</Link></div>}>
+        {closed ? (
+          <div className="space-y-3 text-sm">
+            <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-emerald-800">{MONTHS[ym.month - 1]} is closed, so the buy plan only uses what you recorded under <b>Into investments</b> on the Monthly entry. Savings that went to your savings account are not invested here.</p>
+            {recorded.length === 0 ? <p className="text-slate-500">Nothing was recorded as invested this month.</p> : (
+              <ul className="space-y-1.5">
+                {recorded.map(i => { const a = accounts.find(x => x.id === i.account_id); return (
+                  <li key={i.account_id} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5"><span>{a ? accLabel(a) : 'Account'}</span><b className="tabular">{money(i.amount)}</b></li>
+                ); })}
+                <li className="flex items-center justify-between gap-2 pt-1 text-slate-600"><span>Total invested</span><b className="tabular text-slate-900">{money(sum(recorded.map(i => i.amount)))}</b></li>
+              </ul>
+            )}
+            <Link to={`/month?y=${ym.year}&m=${ym.month}`} className="inline-block text-xs font-medium text-indigo-600 underline">Change it on the Monthly entry</Link>
+          </div>
+        ) : (<>
         <div className="mb-4 flex items-center gap-3 text-sm">Amount to place
           <div className="w-40"><MoneyInput value={amt} onChange={setAmount} /></div>
           {amount != null && <button className="text-xs text-slate-500 underline" onClick={() => setAmount(null)}>reset to {sel?.actual != null ? 'actual' : 'predicted'}</button>}
@@ -292,6 +310,7 @@ export default function Allocation() {
             </div>
           </div>
         )}
+        </>)}
       </Card>
       </div>
 

@@ -136,7 +136,10 @@ export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.0
   const loss = (g: number[][]) => g.reduce((s, gd, di) => s + dims[di].weight * gd.reduce((t, x, ki) => t + ((x - tgt[di][ki]) / T) ** 2, 0), 0);
   const term = (a: number, add?: number) => Ta[a] ? elig[a].reduce((s, r, i) => {
     const v = r.value + (sh[a][i] + (add === i ? 1 : 0)) * r.price;
-    return s + ((v - (Ta[a] * r.target_pct) / 100) / Ta[a]) ** 2;
+    const wt = v / Ta[a], ideal = r.target_pct / 100;
+    // guard rail: asset class / geography may pull an ETF above its Ideal %, but never wildly above it
+    const excess = Math.max(0, wt - (ideal * 1.5 + 0.03));
+    return s + (wt - ideal) ** 2 + 400 * excess ** 2;
   }, 0) : 0;
   const w = Ta.map(t => (T ? t / T : 0));
   const terms = accts.map((_, a) => term(a));
