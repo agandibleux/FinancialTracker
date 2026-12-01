@@ -11,6 +11,11 @@ import type { AccountBalance as Account, Holding } from '../lib/types';
 const appliedKey = (y: number, m: number, a: number) => `invest-applied-${y}-${m}-${a}`;
 const isApplied = (y: number, m: number, a: number) => { try { return localStorage.getItem(appliedKey(y, m, a)) === '1'; } catch { return false; } };
 
+/** a holding's current weight in its account, ignoring cash */
+const pctNow = (h: Holding, all: Holding[]) => {
+  const v = (x: Holding) => (isCash(x) ? 0 : x.shares * x.price), t = all.reduce((s, x) => s + v(x), 0);
+  return t ? `${((v(h) / t) * 100).toFixed(1)}%` : '0%';
+};
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
 export interface BuyItem { account: Account; label: string; amount: number; /** registered room left this year for this account's owner, if it applies */ roomLeft?: number }
@@ -57,6 +62,24 @@ function AccountBuys({ item, holdings, year, month }: { item: BuyItem; holdings:
   };
   const undoMark = () => { try { localStorage.removeItem(appliedKey(year, month, account.id)); } catch { /* ignore */ } setApplied(false); };
 
+  // ---- Ideal % editor (all holdings of the account, not just the ones being bought) ----
+  const saveIdeal = useSave<Holding[]>('PUT', '/api/holdings', 'Ideal % saved');
+  const [ideal, setIdeal] = useState<Record<string, number>>({});
+  const held = mine.filter(h => !isCash(h) && (h.shares > 0 || h.target_pct > 0));
+  const idealOf = (h: Holding) => ideal[h.ticker] ?? h.target_pct;
+  const idealSum = held.reduce((t, h) => t + idealOf(h), 0);
+  const idealDirty = held.some(h => idealOf(h) !== h.target_pct);
+  const idealOk = Math.abs(idealSum - 100) < 0.05;
+  /** scale all values proportionally to 100%, to one decimal; the biggest absorbs the rounding */
+  const balance = () => {
+    if (idealSum <= 0) return;
+    const next = Object.fromEntries(held.map(h => [h.ticker, Math.round((idealOf(h) / idealSum) * 1000) / 10]));
+    const diff = Math.round((100 - Object.values(next).reduce((a, b) => a + b, 0)) * 10) / 10;
+    const big = held.reduce((a, h) => (next[h.ticker] > next[a.ticker] ? h : a), held[0]);
+    next[big.ticker] = Math.round((next[big.ticker] + diff) * 10) / 10;
+    setIdeal(next);
+  };
+
   const priceDate = mine.map(h => h.price_date).filter(Boolean).sort().pop();
   const total = amount + existingCash;
   const COLS = 'md:grid-cols-[minmax(0,1.3fr)_6.5rem_6rem_8rem_minmax(0,1.5fr)]';
@@ -74,6 +97,33 @@ function AccountBuys({ item, holdings, year, month }: { item: BuyItem; holdings:
         </div>
         <p className="tabular text-2xl font-bold tracking-tight text-emerald-700">{money(amount, 0)}</p>
       </header>
+
+      {held.length > 0 && (
+        <div className="border-b border-slate-100 bg-slate-50/60 px-5 py-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-800">Ideal % for this account</p>
+            <p className={`tabular rounded-full px-2.5 py-0.5 text-xs font-semibold ${idealOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>Total {idealSum.toFixed(1)}%{idealOk ? ' ✓' : ' · must be 100% to save'}</p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {held.map(h => (
+              <label key={h.ticker} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200/70 focus-within:ring-2 focus-within:ring-indigo-300">
+                <span className="min-w-0"><span className="block font-semibold text-slate-900">{h.ticker}</span><span className="tabular block text-xs text-slate-400">now {pctNow(h, mine)}</span></span>
+                <span className="flex items-center gap-1">
+                  <input type="number" min={0} max={100} step={0.5} className="tabular w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-right text-sm font-medium" value={idealOf(h)} aria-label={`Ideal % for ${h.ticker}`}
+                    onChange={e => setIdeal({ ...ideal, [h.ticker]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
+                  <span className="text-sm text-slate-400">%</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            {!idealOk && idealSum > 0 && <button type="button" className="rounded-xl bg-white px-3 py-2 text-sm font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50" onClick={balance}>Scale to 100%</button>}
+            {idealDirty && <button type="button" className="rounded-xl px-3 py-2 text-sm text-slate-500 hover:bg-white" onClick={() => setIdeal({})}>Reset</button>}
+            <button type="button" className={btnCls} disabled={!idealDirty || !idealOk || saveIdeal.isPending} title={idealOk ? undefined : 'Ideal % must add up to 100% before saving'}
+              onClick={() => saveIdeal.mutate(held.filter(h => idealOf(h) !== h.target_pct).map(h => ({ ...h, target_pct: idealOf(h) })), { onSuccess: () => setIdeal({}) })}>{saveIdeal.isPending ? 'Saving…' : 'Save ideal %'}</button>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3 px-5 py-4">
         {total > 0 && <p className="text-sm text-slate-700">{headline}</p>}
@@ -138,7 +188,7 @@ export default function InvestSuggestions({ year, month, items }: { year: number
   const shown = items.filter(i => i.amount > 0);
   return (
     <Card title="What to buy" subtitle={`${MONTHS[month - 1]} ${year}: whole-share buys that move each account toward its Ideal %. Nothing is sold.`}
-      right={<Link to="/portfolio" className="text-xs text-indigo-600 underline">edit Ideal % in Portfolio</Link>}>
+      right={<span className="text-xs text-slate-400">Change each account's Ideal % right here</span>}>
       {shown.length === 0
         ? <p className="text-sm text-slate-500">Nothing goes into an investing account yet. Raise the amount above, or check your ratios and contribution room.</p>
         : <div className="space-y-4">{shown.map(i => <AccountBuys key={`${year}-${month}-${i.account.id}`} item={i} holdings={holdings} year={year} month={month} />)}</div>}
