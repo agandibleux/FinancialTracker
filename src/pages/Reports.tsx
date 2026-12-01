@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { useCategories, useMonths, useYearExpenses } from '../api';
 import { MONTHS, money, sum } from '../lib/calc';
 import ExportExcelButton from '../components/ExportExcelButton';
-import { COLORS, Card, ChartTooltip, Kpi, PageHeader, btnGhost, inputCls, CrossTable, GRID } from '../components/ui';
+import { COLORS, Card, ChartTooltip, Kpi, PageHeader, btnGhost, inputCls, CrossTable, GRID, Tabs } from '../components/ui';
 
 // Column groups of the month-by-month table (styled in index.css: .g-income / .g-spend / .g-save).
 const colGroup = ['income', 'spend', 'spend', 'spend', 'spend', 'spend', 'save', 'save', 'save', 'save', 'save'] as const;
@@ -16,6 +16,7 @@ export default function Reports() {
   const years = [...new Set(months.map(m => m.year))].sort((a, b) => b - a);
   const [sel, setSel] = useState<number | null>(null);
   const year = sel ?? years[0] ?? new Date().getFullYear();
+  const [tab, setTab] = useState<'months' | 'utilities' | 'categories'>('months');
   const exp = useYearExpenses(year).data ?? [];
   const rows = months.filter(m => m.year === year);
 
@@ -65,7 +66,29 @@ export default function Reports() {
         <Kpi label="Actual savings" value={money(actual)} hint={`${income ? ((actual / income) * 100).toFixed(0) : 0}% of income`} tone="violet" />
       </div>
 
-      <Card title="Month by month" right={<span className="inline-flex gap-3 text-xs font-medium"><span className="text-emerald-700">● Income</span><span className="text-rose-700">● Spending</span><span className="text-sky-700">● Saving</span></span>}>
+      <Card title="Overview" subtitle={`${year}: what came in, what went out, what you kept`}>
+        <ResponsiveContainer width="100%" height={220}>
+          <BarChart data={rows.map(m => ({ name: MONTHS[m.month - 1].slice(0, 3), Income: Math.round(m.income), Spent: Math.round(m.expenses), Saved: m.actual == null ? 0 : Math.round(m.actual) }))} margin={{ left: -12, right: 4 }}>
+            <CartesianGrid stroke={GRID} vertical={false} />
+            <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} tickFormatter={v => `${Math.round(v / 1000)}k`} />
+            <Tooltip content={<ChartTooltip />} /><Legend />
+            <Bar dataKey="Income" fill="#10b981" radius={[3, 3, 0, 0]} /><Bar dataKey="Spent" fill="#f43f5e" radius={[3, 3, 0, 0]} /><Bar dataKey="Saved" fill="#0ea5e9" radius={[3, 3, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+        <h4 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Where it went: top categories</h4>
+        <ul className="space-y-2">
+          {catTotals.slice(0, 5).map(({ c, total }) => (
+            <li key={c.id} className="text-sm">
+              <div className="flex justify-between"><span className="truncate pr-2">{c.name}</span><b className="tabular">{money(total)}</b></div>
+              <div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-rose-400" style={{ width: `${catTotals[0] ? (total / catTotals[0].total) * 100 : 0}%` }} /></div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Tabs tabs={[{ id: 'months', label: 'Month by month' }, { id: 'utilities', label: 'Utilities' }, { id: 'categories', label: 'All categories' }]} value={tab} onChange={setTab} />
+
+      {tab === 'months' && <Card title="Month by month" right={<span className="inline-flex gap-3 text-xs font-medium"><span className="text-emerald-700">● Income</span><span className="text-rose-700">● Spending</span><span className="text-sky-700">● Saving</span></span>}>
         <div className="space-y-3 sm:hidden">
           {rows.map(m => {
             const gap = m.actual == null ? null : m.actual - m.predicted;
@@ -127,10 +150,10 @@ export default function Reports() {
             </tbody>
           </table></CrossTable>
         </div>
-      </Card>
+      </Card>}
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
-        <Card title="Utilities by sub-category" subtitle="They change every month — see which one moves">
+      <div className="grid gap-4 sm:gap-6">
+        {tab === 'utilities' && <Card title="Utilities by sub-category" subtitle="They change every month — see which one moves">
           {utilCats.length === 0 ? <p className="text-sm text-slate-500">No utility categories yet.</p> : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={utilChart}>
@@ -141,8 +164,8 @@ export default function Reports() {
               </BarChart>
             </ResponsiveContainer>
           )}
-        </Card>
-        <Card title="Category totals" subtitle={`${year}, largest first`}>
+        </Card>}
+        {tab === 'categories' && <Card title="Category totals" subtitle={`${year}, largest first`}>
           <div className="max-h-[360px] overflow-auto">
             <CrossTable><table className="w-full text-sm">
               <thead className="sticky top-0 bg-white text-xs text-slate-500"><tr><th className="p-1.5 text-left">Category</th><th className={th}>Total</th><th className={`${th} hidden sm:table-cell`}>Avg / mo</th><th className={`${th} hidden sm:table-cell`}>Max</th></tr></thead>
@@ -152,7 +175,7 @@ export default function Reports() {
               ))}</tbody>
             </table></CrossTable>
           </div>
-        </Card>
+        </Card>}
       </div>
     </div>
   );
