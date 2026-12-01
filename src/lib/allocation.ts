@@ -1,4 +1,4 @@
-import type { AccountType, Ratio } from './types';
+import { REGISTERED, type AccountType, type Ratio } from './types';
 
 export interface AllocationInput {
   amount: number;
@@ -121,4 +121,28 @@ export function planRoom(inp: { rows: RoomRowIn[]; monthsLeft: number; monthlySu
 export function jan1Plan(roomLeft: number, wantedPct = 100, monthsUntil = 12) {
   const target = Math.max(0, roomLeft * (wantedPct / 100));
   return { target, monthly: monthsUntil > 0 ? target / monthsUntil : target };
+}
+
+/**
+ * Split each account-type line of an allocation across the actual accounts of that type.
+ * Registered types follow each owner's remaining room (so no account is pushed past its limit); others split evenly.
+ */
+export function splitToAccounts<A extends { id: number; type: AccountType; person_id: number }>(
+  lines: { account: AccountType; amount: number }[], accounts: A[], roomOf: (personId: number, type: AccountType) => number | undefined,
+): { account: A; amount: number; roomLeft?: number }[] {
+  const out: { account: A; amount: number; roomLeft?: number }[] = [];
+  for (const line of lines) {
+    const accs = accounts.filter(a => a.type === line.account);
+    if (!accs.length) continue;
+    const registered = REGISTERED.includes(line.account);
+    // an owner's room is shared by all of their accounts of this type
+    const perOwner = (a: A) => accs.filter(x => x.person_id === a.person_id).length;
+    const w = accs.map(a => registered ? (roomOf(a.person_id, line.account) ?? 0) / perOwner(a) : 1);
+    const tot = w.reduce((x, y) => x + y, 0);
+    accs.forEach((a, i) => out.push({
+      account: a, amount: line.amount * (tot > 0 ? w[i] / tot : 1 / accs.length),
+      roomLeft: registered ? roomOf(a.person_id, line.account) : undefined,
+    }));
+  }
+  return out;
 }

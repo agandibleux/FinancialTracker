@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Copy, PiggyBank, Plus, Save, ShoppingBag, Trash2, Wallet, Zap, Home, Target, type LucideIcon } from 'lucide-react';
 import { fixedFor } from '../lib/fixedPlan';
-import { useAccounts, useCards, useCategories, useFixedPlan, useMonth, useMonths, usePeople, useSave, useSettings } from '../api';
+import { useAccounts, useCards, useCategories, useFixedPlan, useMonth, useMonths, usePeople, useSave } from '../api';
 import { MONTHS, money, sum, totals } from '../lib/calc';
-import InvestSuggestions from '../components/InvestSuggestions';
 import { Badge, CountUp, MoneyInput, MonthNav, PageHeader, btnCls, btnGhost, inputCls } from '../components/ui';
 import { isInvested, type Category, type IncomeEntry, type MonthDetail } from '../lib/types';
 
@@ -33,7 +32,6 @@ export default function MonthlyEntry() {
   const toggleExcl = (id: number) => setExclOpen(o => o.includes(id) ? o.filter(x => x !== id) : [...o, id]);
   const cats = useCategories().data ?? [];
   const allMonths = useMonths().data ?? [];
-  const ratios = useSettings().data?.ratios ?? [];
   const investAccounts = (useAccounts().data ?? []).filter(a => isInvested(a.type));
   const accLabel = (a: (typeof investAccounts)[number]) => `${a.type} · ${people.find(p => p.id === a.person_id)?.name ?? ''}${a.name && a.name !== a.type ? ` · ${a.name}` : ''}`;
   const { data: detail, isFetching } = useMonth(year, month);
@@ -348,6 +346,7 @@ export default function MonthlyEntry() {
                 </div>
               </div>
             )}
+            {step === 4 && <Link to="/allocation" className="mx-3 mb-3 block text-right text-xs font-medium text-indigo-600 underline">Not sure which ETFs to buy? See the buy plan in Allocation</Link>}
           </div>
 
           <footer className="flex items-center justify-between gap-3 border-t border-slate-100 p-4 sm:px-6">
@@ -378,9 +377,6 @@ export default function MonthlyEntry() {
           <div className="hidden xl:block">{saveBtn('w-full !py-3.5 text-base')}<p className="mt-2 text-center text-xs text-slate-400">Shortcut: ⌘S (Ctrl+S)</p></div>
         </aside>
       </div>
-
-      {/* full width, so the buy tables never need sideways scrolling */}
-      <InvestSuggestions year={year} month={month} accounts={investAccounts} inv={form.inv} predicted={t.predicted} ratios={ratios} label={accLabel} />
 
       {/* phones and tablets: save is always in reach above the tab bar */}
       {dirty && <div className="pointer-events-none sticky bottom-24 z-20 flex justify-end md:bottom-4 xl:hidden">

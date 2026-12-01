@@ -6,7 +6,8 @@ import { useAccounts, useMonths, usePeople, useRooms, useSave, useSettings } fro
 import { money, sum } from '../lib/calc';
 import { emergencyStatus } from '../lib/emergency';
 import { EmergencyFund } from '../components/EmergencyFund';
-import { allocate, planRoom, type RoomRowOut } from '../lib/allocation';
+import InvestSuggestions from '../components/InvestSuggestions';
+import { allocate, planRoom, splitToAccounts, type RoomRowOut } from '../lib/allocation';
 import { ACCOUNT_META, REGISTERED, type AccountType, type Room } from '../lib/types';
 import { Badge, COLORS, Card, ChartTooltip, CountUp, EmptyState, HeroRing, MoneyInput, PageHeader, btnCls, btnGhost } from '../components/ui';
 
@@ -106,7 +107,11 @@ export default function Allocation() {
   const defaultAmt = months.length ? Math.max(0, Math.round(months[months.length - 1].predicted)) : 0;
   const [amount, setAmount] = useState<number | null>(null);
   const amt = amount ?? defaultAmt;
+  const roomOf = (pid: number, t: AccountType) => { const v = fromDb(thisYear).get(k(pid, t)); return v ? Math.max(0, v.room - v.contributed) : undefined; };
+  const accLabel = (a: (typeof accounts)[number]) => `${a.type} · ${people.find(p => p.id === a.person_id)?.name ?? ''}${a.name && a.name !== a.type ? ` · ${a.name}` : ''}`;
   const rec = settings ? allocate({ amount: amt, emergencyTarget: target, cashBalance: cash, ratios: settings.ratios, roomLeft: roomLeftByType }) : null;
+
+  const buyItems = rec ? splitToAccounts(rec.lines.filter(l => l.account !== 'CASH'), accounts, roomOf).map(x => ({ account: x.account, label: accLabel(x.account), amount: Math.round(x.amount * 100) / 100, roomLeft: x.roomLeft })) : [];
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -257,6 +262,8 @@ export default function Allocation() {
         </div>
       </Card>
       </div>
+
+      <InvestSuggestions year={now.getFullYear()} month={now.getMonth() + 1} items={buyItems} />
     </div>
   );
 }

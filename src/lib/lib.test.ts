@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { totals } from './calc';
-import { allocate, planRoom } from './allocation';
+import { allocate, planRoom, splitToAccounts } from './allocation';
 import { buildProjection, projectYear } from './projection';
 import type { Category, Holding } from './types';
 import { enrich } from './portfolio';
@@ -210,5 +210,19 @@ describe('suggestBuys', () => {
   it('treats CASH as account value but not drift', () => {
     const rows = enrich([h('A', 10, 10, 100), h('CASH', 100, 1, 0)]);
     expect(rows.find(r => r.ticker === 'CASH')!.drift).toBe(0);
+  });
+});
+
+describe('splitToAccounts', () => {
+  const accts = [{ id: 1, type: 'TFSA' as const, person_id: 1 }, { id: 2, type: 'TFSA' as const, person_id: 2 }, { id: 3, type: 'NONREG' as const, person_id: 1 }];
+  const room = (p: number) => (p === 1 ? 1000 : 3000);
+  it('follows each owner’s remaining room for registered accounts', () => {
+    const r = splitToAccounts([{ account: 'TFSA', amount: 2000 }], accts, room);
+    expect(r.map(x => Math.round(x.amount))).toEqual([500, 1500]);
+    expect(r.every(x => x.amount <= (x.roomLeft ?? 0))).toBe(true);
+  });
+  it('splits unregistered accounts without a room limit', () => {
+    const r = splitToAccounts([{ account: 'NONREG', amount: 400 }], accts, room);
+    expect(r).toHaveLength(1); expect(r[0].amount).toBe(400); expect(r[0].roomLeft).toBeUndefined();
   });
 });
