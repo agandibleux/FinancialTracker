@@ -47,6 +47,10 @@ function YearlyView({ stats, allAccts, setAllAccts, scope, perAcct, overrides, s
   const cum = known.reduce((f, y) => f * (1 + (y.returnPct ?? 0) / 100), 1) - 1;
   const best = known.length ? known.reduce((a, b) => ((b.returnPct ?? 0) > (a.returnPct ?? 0) ? b : a)) : null;
   const money0 = (n: number | null) => (n === null ? '–' : money(n, 0));
+  // a year's total is blank as soon as ONE account has no top-up figure for it: say which ones
+  const missing = stats.filter(y => y.contributions === null).map(y => ({
+    year: y.year, who: scope.filter(a => (perAcct[a.id] ?? []).some(s => s.year === y.year && s.contributions === null)).map(a => a.label),
+  })).filter(m => m.who.length);
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -98,6 +102,14 @@ function YearlyView({ stats, allAccts, setAllAccts, scope, perAcct, overrides, s
               </table>
             </CrossTable>
           </Card>
+          {missing.length > 0 && (
+            <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+              <p className="font-semibold">Why are Net deposits, Market profit and Return blank?</p>
+              <p className="mt-1 text-amber-800">A year's total needs a top-up figure (money you put in) for <b>every</b> account. These have none yet:</p>
+              <ul className="mt-1.5 list-disc pl-5">{missing.map(m => <li key={m.year}><b>{m.year}</b>: {m.who.join(', ')}</li>)}</ul>
+              <p className="mt-2 text-xs text-amber-800">Type the amount under <b>Adjust numbers</b> below (Top-ups). Months you close on Monthly entry fill this in for you from then on, except an account's first year, which also holds everything put in before the app tracked it, so enter that one by hand.</p>
+            </div>
+          )}
           <Card pad={false} title="Adjust numbers" subtitle="Correct an account's opening balance or top-ups (money put in) for a year. Leave blank to use the computed value (shown faded). The totals above add these up.">
             <CrossTable className="overflow-x-auto pb-4">
               <table className="w-full text-sm">
