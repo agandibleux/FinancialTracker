@@ -4,7 +4,7 @@ import { allocate, planRoom, splitToAccounts } from './allocation';
 import { buildProjection, projectYear } from './projection';
 import type { Category, Holding } from './types';
 import { enrich } from './portfolio';
-import { suggestBuys } from './rebalance';
+import { suggestBuys, suggestBuysGeo } from './rebalance';
 
 const cats: Category[] = [
   { id: 1, name: 'Rent', kind: 'fixed', parent_id: null, counts_as_living: 1, default_amount: 0, archived: 0 },
@@ -229,5 +229,26 @@ describe('splitToAccounts', () => {
     const two = [{ id: 3, type: 'NONREG' as const, person_id: 1 }, { id: 4, type: 'NONREG' as const, person_id: 2 }];
     const r = splitToAccounts([{ account: 'NONREG', amount: 1000 }], two, room, { 3: 70, 4: 30 });
     expect(r.map(x => Math.round(x.amount))).toEqual([700, 300]);
+  });
+});
+
+describe('suggestBuysGeo', () => {
+  const h = (id: number, acct: number, ticker: string, shares: number, price: number, target_pct: number, usa: number, can: number): Holding => ({
+    id, account_id: acct, ticker, quote_symbol: '', info: '', sector: '', expense_ratio: 0, yield_pct: 0, shares, avg_price: price, price, prev_close: price, price_date: '',
+    target_pct, usa, can, other_geo: 100 - usa - can, stocks: 100, bonds: 0, other_cls: 0,
+  });
+  it('steers new money to the under-weight geography across accounts', () => {
+    // portfolio is 80% USA; target is 50/50, but Ideal % say 50/50 inside each account too
+    const a1 = enrich([h(1, 1, 'US', 80, 10, 50, 100, 0), h(2, 1, 'CA', 20, 10, 50, 0, 100)]);
+    const out = suggestBuysGeo([{ id: 1, rows: a1, budget: 300 }], { usa: 50, can: 50, other_geo: 0 });
+    const s = out.byAccount.get(1)!;
+    expect(s.lines.map(l => l.ticker)).toEqual(['CA']);
+    expect(out.after.can).toBeGreaterThan(out.before.can);
+    expect(s.lines[0].amount + s.leftover).toBeCloseTo(300);
+  });
+  it('falls back to Ideal % when geography is already on target', () => {
+    const a1 = enrich([h(1, 1, 'US', 50, 10, 70, 100, 0), h(2, 1, 'CA', 50, 10, 30, 0, 100)]);
+    const out = suggestBuysGeo([{ id: 1, rows: a1, budget: 100 }], { usa: 50, can: 50, other_geo: 0 }, 5);
+    expect(out.byAccount.get(1)!.lines.length).toBeGreaterThan(0);
   });
 });

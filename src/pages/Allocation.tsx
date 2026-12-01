@@ -8,7 +8,7 @@ import { emergencyStatus } from '../lib/emergency';
 import { EmergencyFund } from '../components/EmergencyFund';
 import InvestSuggestions from '../components/InvestSuggestions';
 import { allocate, planRoom, splitToAccounts, type RoomRowOut } from '../lib/allocation';
-import { ACCOUNT_META, REGISTERED, type AccountType, type Room } from '../lib/types';
+import { ACCOUNT_META, REGISTERED, isInvested, type AccountType, type Room } from '../lib/types';
 import { Badge, COLORS, Card, ChartTooltip, CountUp, EmptyState, HeroRing, MoneyInput, MonthNav, PageHeader, btnCls, btnGhost } from '../components/ui';
 
 /** Fill order when savings can't cover everything: closest-to-home goal first, then tax-free, then tax-deferred. */
@@ -295,7 +295,7 @@ export default function Allocation() {
       </Card>
       </div>
 
-      <InvestSuggestions year={ym.year} month={ym.month} items={buyItems} />
+      <InvestSuggestions year={ym.year} month={ym.month} items={buyItems} allAccounts={accounts.filter(a => isInvested(a.type))} />
     </div>
   );
 }

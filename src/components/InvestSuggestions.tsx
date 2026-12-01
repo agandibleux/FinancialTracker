@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useHoldings, useSave } from '../api';
 import { MONTHS, money } from '../lib/calc';
-import { enrich } from '../lib/portfolio';
-import { CASH_TICKER, isCash, newAvgPrice, suggestBuys } from '../lib/rebalance';
+import { enrich, type Row } from '../lib/portfolio';
+import { CASH_TICKER, GEO_KEYS, GEO_LABEL, isCash, newAvgPrice, suggestBuys, suggestBuysGeo, type Geo, type Suggestion } from '../lib/rebalance';
 import { Card, MoneyInput, btnCls } from './ui';
 import type { AccountBalance as Account, Holding } from '../lib/types';
 
@@ -20,14 +20,12 @@ const pct = (n: number) => `${n.toFixed(1)}%`;
 
 export interface BuyItem { account: Account; label: string; amount: number; /** registered room left this year for this account's owner, if it applies */ roomLeft?: number }
 
-function AccountBuys({ item, holdings, year, month }: { item: BuyItem; holdings: Holding[]; year: number; month: number }) {
+function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem; holdings: Holding[]; rows: Row[]; sug: Suggestion; year: number; month: number }) {
   const { account, label, amount, roomLeft } = item;
   const save = useSave<Holding[]>('PUT', '/api/holdings', 'Holdings updated');
   const mine = holdings.filter(h => h.account_id === account.id);
   const cashRow = mine.find(isCash);
   const existingCash = cashRow ? cashRow.shares : 0;
-  const rows = useMemo(() => enrich(mine.filter(h => h.shares > 0 || h.target_pct > 0)), [holdings, account.id]);
-  const sug = useMemo(() => suggestBuys(rows, amount + existingCash), [rows, amount, existingCash]);
 
   const [applied, setApplied] = useState(() => isApplied(year, month, account.id));
   // user overrides, reset whenever the suggestion itself changes
@@ -182,16 +180,73 @@ function AccountBuys({ item, holdings, year, month }: { item: BuyItem; holdings:
   );
 }
 
+const GEO_LS = 'geo-target';
+type GeoPref = { on: boolean; usa: number; can: number };
+const loadGeo = (): GeoPref => { try { return { on: false, usa: 45, can: 30, ...JSON.parse(localStorage.getItem(GEO_LS) ?? '{}') }; } catch { return { on: false, usa: 45, can: 30 }; } };
+
+/** Geography target for the whole portfolio: you set USA and Canada, Other is the remainder. */
+function GeoPanel({ pref, setPref, before, after }: { pref: GeoPref; setPref: (p: GeoPref) => void; before: Geo; after: Geo | null }) {
+  const other = Math.max(0, Math.round((100 - pref.usa - pref.can) * 10) / 10);
+  const over = pref.usa + pref.can > 100.05;
+  const target: Geo = { usa: pref.usa, can: pref.can, other_geo: other };
+  const inp = (k: 'usa' | 'can') => (
+    <input type="number" min={0} max={100} step={1} className="tabular w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm font-medium" value={pref[k]} aria-label={`${GEO_LABEL[k]} target %`}
+      onChange={e => setPref({ ...pref, [k]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
+  );
+  return (
+    <div className="mb-4 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/60">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div><p className="text-sm font-semibold text-slate-800">Geography target · whole portfolio</p><p className="text-xs text-slate-500">When on, buys in every account are chosen to close the gap; each ETF's Ideal % decides when geography is already close.</p></div>
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={pref.on} disabled={over} onChange={e => setPref({ ...pref, on: e.target.checked })} />Use in buy plan</label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {GEO_KEYS.map(k => (
+          <div key={k} className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-900">{GEO_LABEL[k]}</span>
+              {k === 'other_geo' ? <span className="tabular w-20 px-2 py-1.5 text-right text-sm font-medium text-slate-500">{other}%</span> : <span className="flex items-center gap-1">{inp(k)}<span className="text-sm text-slate-400">%</span></span>}
+            </div>
+            <div className="relative mt-2.5 h-2 rounded-full bg-slate-200/80">
+              <div className="absolute inset-y-0 left-0 rounded-full bg-sky-200" style={{ width: `${Math.min(100, after ? after[k] : before[k])}%` }} />
+              <div className="absolute inset-y-0 left-0 rounded-full bg-sky-500" style={{ width: `${Math.min(100, before[k])}%` }} />
+              <div className="absolute -inset-y-1 w-0.5 rounded bg-slate-700" style={{ left: `${Math.min(100, target[k])}%` }} />
+            </div>
+            <p className="tabular mt-1.5 text-xs text-slate-500">now {before[k].toFixed(1)}%{after && <> → <b className="text-slate-800">{after[k].toFixed(1)}%</b></>} · target {target[k]}%</p>
+          </div>
+        ))}
+      </div>
+      {over && <p className="mt-2 text-xs text-amber-700">USA + Canada can't exceed 100%.</p>}
+      <div className="mt-2 flex justify-end"><button type="button" className="text-xs text-indigo-600 underline" onClick={() => setPref({ ...pref, usa: Math.round(before.usa), can: Math.round(before.can) })}>use my current mix</button></div>
+    </div>
+  );
+}
+
 /** ETF-level buy plan for the accounts that receive money this month. */
-export default function InvestSuggestions({ year, month, items }: { year: number; month: number; items: BuyItem[] }) {
+export default function InvestSuggestions({ year, month, items, allAccounts }: { year: number; month: number; items: BuyItem[]; allAccounts: Account[] }) {
   const holdings = useHoldings().data ?? [];
+  const [pref, setPrefState] = useState<GeoPref>(loadGeo);
+  const setPref = (p: GeoPref) => { setPrefState(p); try { localStorage.setItem(GEO_LS, JSON.stringify(p)); } catch { /* ignore */ } };
   const shown = items.filter(i => i.amount > 0);
+
+  const plan = useMemo(() => {
+    const budgetOf = (id: number) => { const i = shown.find(x => x.account.id === id); return i ? i.amount + (holdings.find(h => h.account_id === id && isCash(h))?.shares ?? 0) : 0; };
+    const accts = allAccounts.map(a => ({ id: a.id, rows: enrich(holdings.filter(h => h.account_id === a.id && (h.shares > 0 || h.target_pct > 0))) }));
+    const geoOther = Math.max(0, 100 - pref.usa - pref.can);
+    const target: Geo = { usa: pref.usa, can: pref.can, other_geo: geoOther };
+    const geo = suggestBuysGeo(accts.map(a => ({ ...a, budget: budgetOf(a.id) })), target);
+    const useGeo = pref.on && pref.usa + pref.can <= 100.05;
+    const byAccount = new Map<number, { rows: Row[]; sug: Suggestion }>();
+    for (const a of accts) byAccount.set(a.id, { rows: a.rows, sug: useGeo ? geo.byAccount.get(a.id)! : suggestBuys(a.rows, budgetOf(a.id)) });
+    return { byAccount, before: geo.before, after: useGeo ? geo.after : null };
+  }, [holdings, allAccounts, shown.map(i => `${i.account.id}:${i.amount}`).join(','), pref.on, pref.usa, pref.can]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <Card title="What to buy" subtitle={`${MONTHS[month - 1]} ${year}: whole-share buys that move each account toward its Ideal %. Nothing is sold.`}
       right={<span className="text-xs text-slate-400">Change each account's Ideal % right here</span>}>
+      <GeoPanel pref={pref} setPref={setPref} before={plan.before} after={plan.after} />
       {shown.length === 0
         ? <p className="text-sm text-slate-500">Nothing goes into an investing account yet. Raise the amount above, or check your ratios and contribution room.</p>
-        : <div className="space-y-4">{shown.map(i => <AccountBuys key={`${year}-${month}-${i.account.id}`} item={i} holdings={holdings} year={year} month={month} />)}</div>}
+        : <div className="space-y-4">{shown.map(i => { const x = plan.byAccount.get(i.account.id)!; return <AccountBuys key={`${year}-${month}-${i.account.id}`} item={i} holdings={holdings} rows={x.rows} sug={x.sug} year={year} month={month} />; })}</div>}
     </Card>
   );
 }

@@ -79,3 +79,82 @@ export function newAvgPrice(oldShares: number, oldAvg: number, bought: number, p
   const n = oldShares + bought;
   return n > 0 ? Math.round(((oldShares * oldAvg + bought * price) / n) * 10000) / 10000 : 0;
 }
+
+/* ---------- geography-aware buying across the whole portfolio ---------- */
+
+export interface Geo { usa: number; can: number; other_geo: number }
+export const GEO_KEYS = ['usa', 'can', 'other_geo'] as const;
+export const GEO_LABEL: Record<typeof GEO_KEYS[number], string> = { usa: 'USA', can: 'Canada', other_geo: 'Other' };
+
+/** Value-weighted geography (in %) of a set of holdings; cash is ignored. */
+export function geoMix(rows: Row[]): Geo {
+  const held = rows.filter(r => !isCash(r));
+  const total = held.reduce((s, r) => s + r.value, 0);
+  const out: Geo = { usa: 0, can: 0, other_geo: 0 };
+  if (!total) return out;
+  for (const k of GEO_KEYS) out[k] = held.reduce((s, r) => s + (r.value * (r[k] ?? 0)) / 100, 0) / total * 100;
+  return out;
+}
+
+export interface GeoAccount { id: number; rows: Row[]; budget: number }
+export interface GeoSuggestion { byAccount: Map<number, Suggestion>; before: Geo; after: Geo }
+
+/**
+ * Like suggestBuys, but all accounts are planned together so the WHOLE portfolio moves toward a geography target.
+ * Share by share, it buys whatever lowers  (geography gap)² + λ·(gap to each ETF's Ideal %)²:
+ * geography steers, and Ideal % decides when geography is already close. Whole shares only, never sells.
+ */
+export function suggestBuysGeo(accts: GeoAccount[], target: Geo, lambda = 0.25): GeoSuggestion {
+  const held = accts.map(a => a.rows.filter(r => !isCash(r)));
+  const elig = held.map(h => h.filter(r => r.target_pct > 0 && r.price > 0));
+  const budgets = accts.map(a => Math.max(0, a.budget));
+  const total0 = held.map(h => h.reduce((s, r) => s + r.value, 0));
+  const Ta = total0.map((t, a) => t + budgets[a]);
+  const V = total0.reduce((s, x) => s + x, 0), T = V + budgets.reduce((s, x) => s + x, 0);
+  const G = GEO_KEYS.map(k => held.flat().reduce((s, r) => s + (r.value * (r[k] ?? 0)) / 100, 0));
+  const tgt = GEO_KEYS.map(k => (T * target[k]) / 100);
+  const sh = elig.map(e => e.map(() => 0));
+  const cash = [...budgets];
+  const geoLoss = (g: number[]) => g.reduce((s, x, i) => s + ((x - tgt[i]) / T) ** 2, 0);
+  const term = (a: number, add?: { i: number }) => Ta[a] ? elig[a].reduce((s, r, i) => {
+    const v = r.value + (sh[a][i] + (add && add.i === i ? 1 : 0)) * r.price;
+    return s + ((v - (Ta[a] * r.target_pct) / 100) / Ta[a]) ** 2;
+  }, 0) : 0;
+  const w = Ta.map(t => (T ? t / T : 0));
+  const terms = accts.map((_, a) => term(a));
+
+  for (let guard = 0; guard < 20000 && T > 0; guard++) {
+    const others = (a: number) => terms.reduce((s, t, b) => (b === a ? s : s + w[b] * t), 0);
+    let best: { a: number; i: number; j: number; t: number } | null = null;
+    for (let a = 0; a < accts.length; a++) elig[a].forEach((r, i) => {
+      if (r.price > cash[a] + 1e-9) return;
+      const g = G.map((x, gi) => x + (r.price * (r[GEO_KEYS[gi]] ?? 0)) / 100);
+      const ta = term(a, { i });
+      const j = geoLoss(g) + lambda * (others(a) + w[a] * ta);
+      if (!best || j < best.j) best = { a, i, j, t: ta };
+    });
+    if (!best) break;
+    const { a, i, t } = best as { a: number; i: number; t: number };
+    const r = elig[a][i];
+    sh[a][i]++; cash[a] -= r.price; terms[a] = t;
+    GEO_KEYS.forEach((k, gi) => { G[gi] += (r.price * (r[k] ?? 0)) / 100; });
+  }
+
+  const byAccount = new Map<number, Suggestion>();
+  accts.forEach((acc, a) => {
+    const spent = elig[a].reduce((s, r, i) => s + sh[a][i] * r.price, 0);
+    const totalAfter = total0[a] + spent;
+    const targetSum = held[a].reduce((s, r) => s + r.target_pct, 0);
+    const lines = elig[a].map((r, i): BuyLine => {
+      const amt = r2(sh[a][i] * r.price);
+      return { id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: sh[a][i], before: r.weight, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct };
+    }).filter(l => l.shares > 0).sort((x, y) => y.amount - x.amount);
+    byAccount.set(acc.id, {
+      lines, leftover: Math.max(0, r2(budgets[a] - spent)), targetSum,
+      warning: !elig[a].length ? 'No holding has an Ideal % and a price, so there is nothing to suggest.'
+        : Math.abs(targetSum - 100) > 0.5 ? `Ideal % add up to ${targetSum.toFixed(1)}%, not 100%.` : '',
+    });
+  });
+  const after = Object.fromEntries(GEO_KEYS.map((k, gi) => [k, T ? (G[gi] / (V + budgets.reduce((s, x, a) => s + (budgets[a] - cash[a]), 0))) * 100 : 0])) as unknown as Geo;
+  return { byAccount, before: geoMix(accts.flatMap(a => a.rows)), after };
+}
