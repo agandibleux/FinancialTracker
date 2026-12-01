@@ -225,4 +225,9 @@ describe('splitToAccounts', () => {
     const r = splitToAccounts([{ account: 'NONREG', amount: 400 }], accts, room);
     expect(r).toHaveLength(1); expect(r[0].amount).toBe(400); expect(r[0].roomLeft).toBeUndefined();
   });
+  it('uses a manual % split between unregistered accounts', () => {
+    const two = [{ id: 3, type: 'NONREG' as const, person_id: 1 }, { id: 4, type: 'NONREG' as const, person_id: 2 }];
+    const r = splitToAccounts([{ account: 'NONREG', amount: 1000 }], two, room, { 3: 70, 4: 30 });
+    expect(r.map(x => Math.round(x.amount))).toEqual([700, 300]);
+  });
 });

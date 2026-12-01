@@ -3,13 +3,13 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CheckCircle2, Copy, Sparkles } from 'lucide-react';
 import { useAccounts, useMonths, usePeople, useRooms, useSave, useSettings } from '../api';
-import { money, sum } from '../lib/calc';
+import { MONTHS, money, sum } from '../lib/calc';
 import { emergencyStatus } from '../lib/emergency';
 import { EmergencyFund } from '../components/EmergencyFund';
 import InvestSuggestions from '../components/InvestSuggestions';
 import { allocate, planRoom, splitToAccounts, type RoomRowOut } from '../lib/allocation';
 import { ACCOUNT_META, REGISTERED, type AccountType, type Room } from '../lib/types';
-import { Badge, COLORS, Card, ChartTooltip, CountUp, EmptyState, HeroRing, MoneyInput, PageHeader, btnCls, btnGhost } from '../components/ui';
+import { Badge, COLORS, Card, ChartTooltip, CountUp, EmptyState, HeroRing, MoneyInput, MonthNav, PageHeader, btnCls, btnGhost } from '../components/ui';
 
 /** Fill order when savings can't cover everything: closest-to-home goal first, then tax-free, then tax-deferred. */
 const PRIORITY: AccountType[] = ['FHSA', 'TFSA', 'RRSP'];
@@ -98,20 +98,33 @@ export default function Allocation() {
     : `${money(plan.gap, 0)} short of maxing out`;
 
   /* ---- this month's split (unchanged logic) ---- */
+  const [ym, setYm] = useState({ year: thisYear, month: now.getMonth() + 1 });
   const roomLeftByType = useMemo(() => {
     const out: Partial<Record<AccountType, number>> = {};
-    const cur = fromDb(thisYear);
+    const cur = fromDb(ym.year);
     for (const t of REGISTERED) out[t] = sum(people.map(p => { const v = cur.get(k(p.id, t)); return v ? Math.max(0, v.room - v.contributed) : 0; }));
     return out;
-  }, [rooms, people]); // eslint-disable-line react-hooks/exhaustive-deps
-  const defaultAmt = months.length ? Math.max(0, Math.round(months[months.length - 1].predicted)) : 0;
+  }, [rooms, people, ym.year]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sel = months.find(m => m.year === ym.year && m.month === ym.month);
+  const defaultAmt = Math.max(0, Math.round(sel ? (sel.actual ?? sel.predicted) : avgPredicted));
   const [amount, setAmount] = useState<number | null>(null);
   const amt = amount ?? defaultAmt;
-  const roomOf = (pid: number, t: AccountType) => { const v = fromDb(thisYear).get(k(pid, t)); return v ? Math.max(0, v.room - v.contributed) : undefined; };
+  const roomOf = (pid: number, t: AccountType) => { const v = fromDb(ym.year).get(k(pid, t)); return v ? Math.max(0, v.room - v.contributed) : undefined; };
   const accLabel = (a: (typeof accounts)[number]) => `${a.type} · ${people.find(p => p.id === a.person_id)?.name ?? ''}${a.name && a.name !== a.type ? ` · ${a.name}` : ''}`;
+  /* manual % split between several NONREG accounts (kept in this browser) */
+  const nonreg = accounts.filter(a => a.type === 'NONREG');
+  const [split, setSplitState] = useState<Record<number, number>>(() => { try { return JSON.parse(localStorage.getItem('nonreg-split') ?? '{}'); } catch { return {}; } });
+  const setSplit = (v: Record<number, number>) => { setSplitState(v); try { localStorage.setItem('nonreg-split', JSON.stringify(v)); } catch { /* ignore */ } };
+  const splitOf = (id: number) => split[id] ?? Math.round((100 / nonreg.length) * 10) / 10;
+  const splitSum = sum(nonreg.map(a => splitOf(a.id)));
+  const setShare = (id: number, v: number) => {
+    const val = Math.max(0, Math.min(100, v));
+    const others = nonreg.filter(a => a.id !== id);
+    setSplit(Object.fromEntries(nonreg.map(a => [a.id, a.id === id ? val : others.length === 1 ? Math.round((100 - val) * 10) / 10 : splitOf(a.id)])));
+  };
   const rec = settings ? allocate({ amount: amt, emergencyTarget: target, cashBalance: cash, ratios: settings.ratios, roomLeft: roomLeftByType }) : null;
 
-  const buyItems = rec ? splitToAccounts(rec.lines.filter(l => l.account !== 'CASH'), accounts, roomOf).map(x => ({ account: x.account, label: accLabel(x.account), amount: Math.round(x.amount * 100) / 100, roomLeft: x.roomLeft })) : [];
+  const buyItems = rec ? splitToAccounts(rec.lines.filter(l => l.account !== 'CASH'), accounts, roomOf, Object.fromEntries(nonreg.map(a => [a.id, splitOf(a.id)]))).map(x => ({ account: x.account, label: accLabel(x.account), amount: Math.round(x.amount * 100) / 100, roomLeft: x.roomLeft })) : [];
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -235,11 +248,11 @@ export default function Allocation() {
       <EmergencyFund s={em} />
 
       {/* this month's savings */}
-      <Card title="Where should this month's savings go?" subtitle="Emergency fund first, then by ratio, capped at this year's remaining room"
-        right={<Link to="/settings" className="text-xs text-indigo-600 underline">edit ratios</Link>}>
+      <Card title={`Where should ${MONTHS[ym.month - 1]}'s savings go?`} subtitle={`Emergency fund first, then by ratio, capped at ${ym.year}'s remaining room`}
+        right={<div className="flex flex-wrap items-center gap-3"><MonthNav year={ym.year} month={ym.month} onChange={(y, m) => { setYm({ year: y, month: m }); setAmount(null); }} /><Link to="/settings" className="text-xs text-indigo-600 underline">edit ratios</Link></div>}>
         <div className="mb-4 flex items-center gap-3 text-sm">Amount to place
           <div className="w-40"><MoneyInput value={amt} onChange={setAmount} /></div>
-          {amount != null && <button className="text-xs text-slate-500 underline" onClick={() => setAmount(null)}>reset to predicted</button>}
+          {amount != null && <button className="text-xs text-slate-500 underline" onClick={() => setAmount(null)}>reset to {sel?.actual != null ? 'actual' : 'predicted'}</button>}
         </div>
         <div className="grid items-center gap-4 md:grid-cols-2">
           <ResponsiveContainer width="100%" height={200}>
@@ -260,10 +273,29 @@ export default function Allocation() {
             {rec && rec.unallocated > 0.5 && <li className="text-amber-600">{money(rec.unallocated)} unallocated — all rooms are full; consider the savings account.</li>}
           </ul>
         </div>
+        {nonreg.length > 1 && (
+          <div className="mt-4 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/60">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-800">Split between your non-registered accounts</p>
+              <span className={`tabular rounded-full px-2.5 py-0.5 text-xs font-semibold ${Math.abs(splitSum - 100) < 0.05 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>Total {splitSum.toFixed(1)}%{Math.abs(splitSum - 100) < 0.05 ? ' ✓' : ' · scaled to 100%'}</span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {nonreg.map(a => (
+                <label key={a.id} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200/70 focus-within:ring-2 focus-within:ring-indigo-300">
+                  <span className="min-w-0 truncate text-sm font-medium text-slate-800">{accLabel(a)}</span>
+                  <span className="flex items-center gap-1">
+                    <input type="number" min={0} max={100} step={5} className="tabular w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-right text-sm font-medium" value={splitOf(a.id)} aria-label={`Share for ${accLabel(a)}`} onChange={e => setShare(a.id, Number(e.target.value) || 0)} />
+                    <span className="text-sm text-slate-400">%</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
       </div>
 
-      <InvestSuggestions year={now.getFullYear()} month={now.getMonth() + 1} items={buyItems} />
+      <InvestSuggestions year={ym.year} month={ym.month} items={buyItems} />
     </div>
   );
 }
