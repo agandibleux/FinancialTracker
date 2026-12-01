@@ -94,6 +94,9 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
               </table>
             </CrossTable>
           </Card>
+          <details className="group">
+            <summary className="cursor-pointer select-none rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Adjust numbers <span className="text-slate-400">(opening balance &amp; top-ups) ▾</span></summary>
+            <div className="mt-3">
           <Card pad={false} title="Adjust numbers" subtitle="Correct an account's opening balance or top-ups (money put in) for a year. Leave blank to use the computed value (shown faded). The totals above add these up.">
             <CrossTable className="overflow-x-auto pb-4">
               <table className="w-full text-sm">
@@ -122,6 +125,8 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
               </table>
             </CrossTable>
           </Card>
+            </div>
+          </details>
         </>
       )}
     </>
