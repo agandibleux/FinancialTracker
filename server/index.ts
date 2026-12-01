@@ -288,6 +288,7 @@ async function refreshPrices(closeDate?: string) {
   const failed: string[] = [];
   let updated = 0;
   await Promise.all(rows.map(async h => {
+    if (String(h.ticker).trim().toUpperCase() === 'CASH') return; // cash line, price is always 1
     const sym = yahooSymbol(h.ticker, h.quote_symbol);
     if (!sym) return; // manual-price holding (mutual fund)
     try {

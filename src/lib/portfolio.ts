@@ -9,13 +9,14 @@ export interface Row extends Holding {
 export function enrich(hs: Holding[]): Row[] {
   const total = sum(hs.map(h => h.shares * h.price));
   return hs.map(h => {
+    const cash = h.ticker.trim().toUpperCase() === 'CASH'; // cash line: counts in account value, never in target/drift math
     const value = h.shares * h.price, cost = h.shares * h.avg_price;
     const dayChange = h.prev_close ? h.shares * (h.price - h.prev_close) : 0;
     const weight = total ? (value / total) * 100 : 0;
     return {
       ...h, value, cost, gain: value - cost, gainPct: cost ? ((value - cost) / cost) * 100 : 0,
       dayChange, dayPct: h.prev_close ? ((h.price - h.prev_close) / h.prev_close) * 100 : 0,
-      weight, incomeYear: value * h.yield_pct / 100, feeYear: value * h.expense_ratio / 100, drift: weight - h.target_pct,
+      weight, incomeYear: value * h.yield_pct / 100, feeYear: value * h.expense_ratio / 100, drift: cash ? 0 : weight - h.target_pct,
     };
   });
 }

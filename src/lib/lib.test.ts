@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { totals } from './calc';
 import { allocate, planRoom } from './allocation';
 import { buildProjection, projectYear } from './projection';
-import type { Category } from './types';
+import type { Category, Holding } from './types';
+import { enrich } from './portfolio';
+import { suggestBuys } from './rebalance';
 
 const cats: Category[] = [
   { id: 1, name: 'Rent', kind: 'fixed', parent_id: null, counts_as_living: 1, default_amount: 0, archived: 0 },
@@ -166,5 +168,47 @@ describe('fixed costs per year', () => {
     expect(fixedBase(plan, 1, 2027, 1500)).toEqual({ amount: 1900, source: 'carried', from: 2026 });
     expect(fixedFor(plan, 1, 2024, 1, 1500)).toBe(1500); // before any plan: the category default
     expect(fixedFor(plan, 2, 2026, 1, 80)).toBe(80); // another category is unaffected
+  });
+});
+
+describe('suggestBuys', () => {
+  const h = (ticker: string, shares: number, price: number, target_pct: number): Holding => ({
+    account_id: 1, ticker, quote_symbol: '', info: '', sector: '', expense_ratio: 0, yield_pct: 0, shares, avg_price: price, price, prev_close: price, price_date: '',
+    target_pct, usa: 0, can: 0, other_geo: 0, stocks: 100, bonds: 0, other_cls: 0,
+  });
+  const run = (hs: Holding[], amount: number) => suggestBuys(enrich(hs), amount);
+  const spent = (s: ReturnType<typeof run>) => s.lines.reduce((t, l) => t + l.amount, 0);
+
+  it('spreads by target when on target', () => {
+    const s = run([h('A', 60, 10, 60), h('B', 40, 10, 40)], 100);
+    expect(s.lines.find(l => l.ticker === 'A')!.amount).toBe(60);
+    expect(s.lines.find(l => l.ticker === 'B')!.amount).toBe(40);
+    expect(s.leftover).toBe(0);
+  });
+  it('puts everything into a heavily underweight holding', () => {
+    const s = run([h('A', 90, 10, 50), h('B', 10, 10, 50)], 100);
+    expect(s.lines.map(l => l.ticker)).toEqual(['B']);
+    expect(s.lines[0].shares).toBe(10);
+  });
+  it('scales proportionally when deficits exceed the amount', () => {
+    const s = run([h('A', 0, 10, 50), h('B', 0, 10, 50), h('C', 100, 10, 0)], 100);
+    expect(spent(s)).toBeLessThanOrEqual(100);
+    expect(s.lines.find(l => l.ticker === 'A')!.shares).toBe(5);
+  });
+  it('buys whole shares only and reports leftover', () => {
+    const s = run([h('A', 10, 33, 100)], 100);
+    expect(s.lines[0].shares).toBe(3);
+    expect(s.leftover).toBe(1);
+    expect(spent(s) + s.leftover).toBeCloseTo(100);
+  });
+  it('skips zero-target, zero-price and CASH rows, and warns on bad targets', () => {
+    const s = run([h('A', 10, 10, 50), h('Z', 10, 10, 0), h('P', 10, 0, 50), h('CASH', 500, 1, 0)], 100);
+    expect(s.lines.map(l => l.ticker)).toEqual(['A']);
+    expect(s.warning).toBe('');
+    expect(run([h('A', 10, 10, 30)], 100).warning).not.toBe('');
+  });
+  it('treats CASH as account value but not drift', () => {
+    const rows = enrich([h('A', 10, 10, 100), h('CASH', 100, 1, 0)]);
+    expect(rows.find(r => r.ticker === 'CASH')!.drift).toBe(0);
   });
 });
