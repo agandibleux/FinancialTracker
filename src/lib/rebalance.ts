@@ -27,7 +27,9 @@ export function suggestBuys(rows: Row[], amount: number): Suggestion {
   const held = rows.filter(r => !isCash(r));
   const targetSum = held.reduce((s, r) => s + r.target_pct, 0);
   const elig = held.filter(r => r.target_pct > 0 && r.price > 0);
-  const total0 = held.reduce((s, r) => s + r.value, 0);
+  // Ideal % are shares of the PLAN only: ETFs you hold that have no Ideal % still count toward asset class and geography,
+  // but they don't make the planned ETFs look under-weight.
+  const total0 = elig.reduce((s, r) => s + r.value, 0);
   const out: Suggestion = { lines: [], leftover: Math.max(0, r2(amount)), targetSum, warning: '' };
   if (amount <= 0 || !elig.length) {
     if (!elig.length) out.warning = 'No holding has an Ideal % and a price, so there is nothing to suggest.';
@@ -67,7 +69,7 @@ export function suggestBuys(rows: Row[], amount: number): Suggestion {
     const amt = r2(shares[i] * r.price);
     return {
       id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: shares[i],
-      before: r.weight, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct,
+      before: total0 ? (r.value / total0) * 100 : 0, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct,
     };
   }).filter(l => l.shares > 0).sort((a, b) => b.amount - a.amount);
   out.leftover = Math.max(0, r2(amount - spent));
@@ -122,9 +124,10 @@ export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.0
   const held = accts.map(a => a.rows.filter(r => !isCash(r)));
   const elig = held.map(h => h.filter(r => r.target_pct > 0 && r.price > 0));
   const budgets = accts.map(a => Math.max(0, a.budget));
-  const total0 = held.map(h => h.reduce((s, r) => s + r.value, 0));
+  const total0 = elig.map(e => e.reduce((s, r) => s + r.value, 0)); // the plan: ETFs with an Ideal %
+  const V = held.flat().reduce((s, r) => s + r.value, 0); // everything held, off-plan ETFs included (they count toward asset class and geography)
+  const T = V + budgets.reduce((s, x) => s + x, 0);
   const Ta = total0.map((t, a) => t + budgets[a]);
-  const V = total0.reduce((s, x) => s + x, 0), T = V + budgets.reduce((s, x) => s + x, 0);
   const col = (r: Row, k: string) => (((r as any)[k] as number) ?? 0) / 100;
   const G = dims.map(d => d.keys.map(k => held.flat().reduce((s, r) => s + r.value * col(r, k), 0)));
   const tgt = dims.map(d => d.keys.map(k => (T * (d.target[k] ?? 0)) / 100));
@@ -162,7 +165,7 @@ export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.0
     const targetSum = held[a].reduce((s, r) => s + r.target_pct, 0);
     const lines = elig[a].map((r, i): BuyLine => {
       const amt = r2(sh[a][i] * r.price);
-      return { id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: sh[a][i], before: r.weight, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct };
+      return { id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: sh[a][i], before: total0[a] ? (r.value / total0[a]) * 100 : 0, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct };
     }).filter(l => l.shares > 0).sort((x, y) => y.amount - x.amount);
     byAccount.set(acc.id, {
       lines, leftover: Math.max(0, r2(budgets[a] - spent)), targetSum,

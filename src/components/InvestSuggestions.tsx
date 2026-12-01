@@ -67,6 +67,8 @@ function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem
   const idealOf = (h: Holding) => ideal[h.ticker] ?? h.target_pct;
   const idealSum = held.reduce((t, h) => t + idealOf(h), 0);
   const idealDirty = held.some(h => idealOf(h) !== h.target_pct);
+  const offPlan = mine.filter(h => !isCash(h) && h.shares > 0 && h.target_pct === 0);
+  const accountValue = mine.reduce((t, h) => t + h.shares * h.price, 0);
   const idealOk = Math.abs(idealSum - 100) < 0.05;
   /** scale all values proportionally to 100%, to one decimal; the biggest absorbs the rounding */
   const balance = () => {
@@ -121,6 +123,13 @@ function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem
               onClick={() => saveIdeal.mutate(held.filter(h => idealOf(h) !== h.target_pct).map(h => ({ ...h, target_pct: idealOf(h) })), { onSuccess: () => setIdeal({}) })}>{saveIdeal.isPending ? 'Saving…' : 'Save ideal %'}</button>
           </div>
         </div>
+      )}
+
+      {offPlan.length > 0 && (
+        <p className="border-b border-slate-100 bg-sky-50/60 px-5 py-2.5 text-xs text-sky-900">
+          <b>Also held outside your plan:</b> {offPlan.map(h => `${h.ticker} (${accountValue ? Math.round((h.shares * h.price / accountValue) * 100) : 0}% of this account)`).join(', ')}.
+          They count toward your asset class and geography, so they're not topped up, and they don't make your planned ETFs look under-weight.
+        </p>
       )}
 
       <div className="space-y-3 px-5 py-4">

@@ -284,3 +284,23 @@ describe('saleAdjustments', () => {
     expect(saleAdjustments([sale({ kind: 'account', account_id: 9 }), sale({ kind: 'out' }, 500)], invest)).toEqual({ 1: { 2026: -1500 } });
   });
 });
+
+describe('holdings outside the plan', () => {
+  const h = (ticker: string, shares: number, target_pct: number, usa: number): Holding => ({
+    account_id: 1, ticker, quote_symbol: '', info: '', sector: '', expense_ratio: 0, yield_pct: 0, shares, avg_price: 10, price: 10, prev_close: 10, price_date: '',
+    target_pct, usa, can: 100 - usa, other_geo: 0, stocks: 100, bonds: 0, other_cls: 0,
+  });
+  it('do not make planned ETFs look under-weight', () => {
+    // 50/50 plan; an off-plan ETF is worth as much as both planned ones together
+    const rows = enrich([h('A', 10, 50, 100), h('B', 10, 50, 100), h('X', 20, 0, 100)]);
+    const s = suggestBuys(rows, 100);
+    expect(s.lines.find(l => l.ticker === 'A')!.amount).toBe(50);
+    expect(s.lines.find(l => l.ticker === 'B')!.amount).toBe(50);
+  });
+  it('count toward geography so the plan buys the other region', () => {
+    const rows = enrich([h('US', 10, 50, 100), h('CA', 10, 50, 0), h('X', 30, 0, 0)]); // off-plan X is Canadian
+    const out = suggestBuysMix([{ id: 1, rows, budget: 100 }], [{ keys: GEO_KEYS, target: { usa: 50, can: 50, other_geo: 0 }, weight: 1 }]);
+    expect(out.byAccount.get(1)!.lines.map(l => l.ticker)).toEqual(['US']);
+  });
+});
+
