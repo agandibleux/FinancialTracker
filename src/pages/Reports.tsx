@@ -57,7 +57,7 @@ export default function Reports() {
           <ExportExcelButton />
         </>} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">
         <Kpi label="Income" value={money(income)} hint={`${money(income / n)} / month`} tone="green" />
         <Kpi label="Expenses" value={money(expenses)} hint={`${money(expenses / n)} / month`} tone="rose" />
         <Kpi label="Avg living cost" value={money(living / n)} hint="fixed costs excluded" tone="amber" />
@@ -66,7 +66,42 @@ export default function Reports() {
       </div>
 
       <Card title="Month by month" right={<span className="inline-flex gap-3 text-xs font-medium"><span className="text-emerald-700">● Income</span><span className="text-rose-700">● Spending</span><span className="text-sky-700">● Saving</span></span>}>
-        <div className="overflow-x-auto">
+        <div className="space-y-3 sm:hidden">
+          {rows.map(m => {
+            const gap = m.actual == null ? null : m.actual - m.predicted;
+            return (
+              <div key={m.month} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+                <div className="flex items-baseline justify-between">
+                  <b className="text-base">{MONTHS[m.month - 1]}</b>
+                  <span className="text-sm font-semibold text-emerald-700">{money(m.income)} <span className="text-xs font-normal text-slate-400">in</span></span>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                  {[['Spent', money(m.expenses), 'text-rose-700 bg-rose-50'], ['Saved', m.actual == null ? '—' : money(m.actual), 'text-sky-700 bg-sky-50'], ['Invested', money(m.to_investments), 'text-violet-700 bg-violet-50']].map(([l, v, c]) => (
+                    <div key={l} className={`rounded-xl px-1 py-2 ${c}`}><div className="text-[11px] font-medium uppercase tracking-wide opacity-70">{l}</div><div className="tabular text-sm font-bold">{v}</div></div>
+                  ))}
+                </div>
+                {gap !== null && <p className={`mt-2 text-xs font-medium ${gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{gap >= 0 ? '▲' : '▼'} {money(Math.abs(gap))} {gap >= 0 ? 'above' : 'below'} the {money(m.predicted)} predicted</p>}
+                <details className="mt-2 text-sm">
+                  <summary className="cursor-pointer select-none py-1 text-xs font-medium text-slate-500">Details</summary>
+                  <dl className="tabular mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                    {[['Fixed', m.fixed], ['Utilities', m.utility], ['Variable', m.variable], ['Living cost', m.living], ['To cash', m.to_cash]].map(([l, v]) => (
+                      <div key={l as string} className="contents"><dt className="text-slate-500">{l}</dt><dd className="text-right">{money(v as number)}</dd></div>
+                    ))}
+                  </dl>
+                </details>
+              </div>
+            );
+          })}
+          <div className="rounded-2xl bg-slate-900 p-3.5 text-white">
+            <b className="text-sm uppercase tracking-wide">Total {year}</b>
+            <dl className="tabular mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+              {[['Income', income], ['Expenses', expenses], ['Predicted savings', predicted], ['Actual savings', actual], ['Invested', tot(m => m.to_investments)]].map(([l, v]) => (
+                <div key={l as string} className="contents"><dt className="text-slate-300">{l}</dt><dd className="text-right font-semibold">{money(v as number)}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
+        <div className="hidden overflow-x-auto sm:block">
           <CrossTable><table className="w-full min-w-[900px] text-sm">
             <thead>
               <tr><th className={`${th} text-left`}>Month</th>{['Income', 'Fixed', 'Utilities', 'Variable', 'Expenses', 'Living', 'Predicted', 'Actual', 'Gap', 'Cash', 'Invested'].map((h, i) => <th key={h} className={`${th} ${g(i)}`}>{h}</th>)}</tr>
@@ -97,7 +132,7 @@ export default function Reports() {
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
         <Card title="Utilities by sub-category" subtitle="They change every month — see which one moves">
           {utilCats.length === 0 ? <p className="text-sm text-slate-500">No utility categories yet.</p> : (
-            <ResponsiveContainer width="100%" height={280}>
+            <ResponsiveContainer width="100%" height={240}>
               <BarChart data={utilChart}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} tickFormatter={v => `$${v}`} />
@@ -108,12 +143,12 @@ export default function Reports() {
           )}
         </Card>
         <Card title="Category totals" subtitle={`${year}, largest first`}>
-          <div className="max-h-[280px] overflow-auto">
+          <div className="max-h-[360px] overflow-auto">
             <CrossTable><table className="w-full text-sm">
-              <thead className="sticky top-0 bg-white text-xs text-slate-500"><tr><th className="p-1.5 text-left">Category</th><th className={th}>Total</th><th className={th}>Avg / mo</th><th className={th}>Max</th></tr></thead>
+              <thead className="sticky top-0 bg-white text-xs text-slate-500"><tr><th className="p-1.5 text-left">Category</th><th className={th}>Total</th><th className={`${th} hidden sm:table-cell`}>Avg / mo</th><th className={`${th} hidden sm:table-cell`}>Max</th></tr></thead>
               <tbody>{catTotals.map(({ c, total, avg, max }) => (
                 <tr key={c.id} className="border-t border-slate-100"><td className="p-1.5">{c.name} <span className="text-xs text-slate-400">{c.kind}</span></td>
-                  <td className={td}>{money(total)}</td><td className={td}>{money(avg)}</td><td className={td}>{money(max)}</td></tr>
+                  <td className={td}>{money(total)}</td><td className={`${td} hidden sm:table-cell`}>{money(avg)}</td><td className={`${td} hidden sm:table-cell`}>{money(max)}</td></tr>
               ))}</tbody>
             </table></CrossTable>
           </div>
