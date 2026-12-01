@@ -11,24 +11,11 @@ import type { Holding } from '../lib/types';
 import { toast } from '../lib/toast';
 import { SOURCES, googleUrl, yahooUrl } from '../lib/source';
 import { Positions, type Sort } from '../components/Positions';
+import { loadOverrides, storeOverrides, type Override, type Overrides } from '../lib/overrides';
 import { SellDialog } from '../components/SellDialog';
 import { loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
 import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, PageHeader, Tabs, btnCls, btnGhost, inputCls } from '../components/ui';
 
-/** Known totals invested per year, keyed by account id: the Non-registered ETF account's 2025 (opened with $0, $29,050 put in, ended at $34,601.28). */
-const SEED_DEPOSITS: Record<string, Record<number, number>> = { '1': { 2025: 29050 } };
-/** Hand-corrected figures per account and year: opening balance and top-ups (money put in). */
-type Override = { start?: number; deposit?: number };
-type Overrides = Record<string, Record<number, Override>>;
-function loadOverrides(): Overrides {
-  try {
-    const saved = localStorage.getItem('yearly-overrides');
-    if (saved) return JSON.parse(saved);
-    const old: Record<string, Record<number, number>> = JSON.parse(localStorage.getItem('yearly-deposits') ?? JSON.stringify(SEED_DEPOSITS)), out: Overrides = {};
-    for (const [id, years] of Object.entries(old)) if (/^\d+$/.test(id)) out[id] = Object.fromEntries(Object.entries(years).map(([y, v]) => [y, { deposit: v }]));
-    return out;
-  } catch { return {}; }
-}
 const pct = (n: number, d = 2) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
 const tone = (n: number) => (n >= 0 ? 'text-emerald-600' : 'text-rose-600');
 const blank = (account_id: number): Holding => ({ account_id, ticker: '', quote_symbol: '', info: '', sector: '', expense_ratio: 0, yield_pct: 0, shares: 0, avg_price: 0, price: 0, prev_close: 0, price_date: '', target_pct: 0, usa: 0, can: 0, other_geo: 0, stocks: 100, bonds: 0, other_cls: 0 });
@@ -198,7 +185,7 @@ export default function Portfolio() {
     const cur = { ...(all[id]?.[year] ?? {}) };
     if (v === null) delete cur[field]; else cur[field] = v;
     const years = { ...(all[id] ?? {}), [year]: cur }, next = { ...all, [id]: years };
-    localStorage.setItem('yearly-overrides', JSON.stringify(next)); return next;
+    storeOverrides(next); return next;
   });
   const [draft, setDraft] = useState<Record<number, Holding>>({});
 

@@ -20,7 +20,7 @@ const pct = (n: number) => `${n.toFixed(1)}%`;
 
 export interface BuyItem { account: Account; label: string; amount: number; /** registered room left this year for this account's owner, if it applies */ roomLeft?: number }
 
-function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem; holdings: Holding[]; rows: Row[]; sug: Suggestion; year: number; month: number }) {
+function AccountBuys({ item, holdings, rows, sug, year, month, locked }: { item: BuyItem; holdings: Holding[]; rows: Row[]; sug: Suggestion; year: number; month: number; locked: boolean }) {
   const { account, label, amount, roomLeft } = item;
   const save = useSave<Holding[]>('PUT', '/api/holdings', 'Holdings updated');
   const mine = holdings.filter(h => h.account_id === account.id);
@@ -182,7 +182,12 @@ function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem
             <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600" onClick={undoMark}>undo mark</button>
           </span>
         ) : (
-          <button className={btnCls} onClick={apply} disabled={save.isPending || (!lines.length && cash === existingCash)}>{save.isPending ? 'Saving…' : 'Add to holdings'}</button>
+          locked ? (
+          <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-slate-500">
+            <button className={`${btnCls} cursor-not-allowed opacity-40`} disabled title="Close this month on the Monthly entry first">Add to holdings</button>
+            <span>Locked until {MONTHS[month - 1]} is closed. <Link to={`/month?y=${year}&m=${month}`} className="font-medium text-indigo-600 underline">Record what you invested</Link></span>
+          </span>
+        ) : <button className={btnCls} onClick={apply} disabled={save.isPending || (!lines.length && cash === existingCash)}>{save.isPending ? 'Saving…' : 'Add to holdings'}</button>
         )}
       </footer>
     </section>
@@ -246,7 +251,7 @@ function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, afte
   );
 }
 
-export default function InvestSuggestions({ year, month, items, allAccounts }: { year: number; month: number; items: BuyItem[]; allAccounts: Account[] }) {
+export default function InvestSuggestions({ year, month, items, allAccounts, locked = false }: { year: number; month: number; items: BuyItem[]; allAccounts: Account[]; locked?: boolean }) {
   const holdings = useHoldings().data ?? [];
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
   const setPrefs = (p: Prefs) => { setPrefsState(p); try { localStorage.setItem(MIX_LS, JSON.stringify(p)); } catch { /* ignore */ } };
@@ -280,7 +285,7 @@ export default function InvestSuggestions({ year, month, items, allAccounts }: {
       </div>
       {shown.length === 0
         ? <p className="text-sm text-slate-500">Nothing goes into an investing account yet. Raise the amount above, or check your ratios and contribution room.</p>
-        : <div className="space-y-4">{shown.map(i => { const x = plan.byAccount.get(i.account.id)!; return <AccountBuys key={`${year}-${month}-${i.account.id}`} item={i} holdings={holdings} rows={x.rows} sug={x.sug} year={year} month={month} />; })}</div>}
+        : <div className="space-y-4">{shown.map(i => { const x = plan.byAccount.get(i.account.id)!; return <AccountBuys key={`${year}-${month}-${i.account.id}`} item={i} holdings={holdings} rows={x.rows} sug={x.sug} year={year} month={month} locked={locked} />; })}</div>}
     </Card>
   );
 }

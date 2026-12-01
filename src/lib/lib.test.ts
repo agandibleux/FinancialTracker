@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
+import { addTopups, loadOverrides } from './overrides';
 import { totals } from './calc';
 import { allocate, planRoom, splitToAccounts } from './allocation';
 import { buildProjection, projectYear } from './projection';
@@ -314,6 +315,24 @@ describe('Ideal % guard rail', () => {
     const out = suggestBuysMix([{ id: 1, rows, budget: 1000 }], [{ keys: CLS_KEYS, target: { stocks: 60, bonds: 40, other_cls: 0 }, weight: 1 }]);
     const bond = out.byAccount.get(1)!.lines.find(l => l.ticker === 'BOND')!;
     expect(bond.planAfter).toBeLessThan(30);
+  });
+});
+
+describe('addTopups', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    store.set('yearly-overrides', JSON.stringify({ '7': { 2026: { deposit: 5000 } }, '8': { 2025: { deposit: 100 } } }));
+  });
+  it('adds to the top-up already typed for that year, never replaces it', () => {
+    expect(addTopups(2026, { 7: 1000 })).toBe(true);
+    expect(loadOverrides()['7'][2026].deposit).toBe(6000);
+    addTopups(2026, { 7: -250 });
+    expect(loadOverrides()['7'][2026].deposit).toBe(5750);
+  });
+  it('leaves years and accounts without a typed top-up alone', () => {
+    expect(addTopups(2026, { 8: 500, 9: 500 })).toBe(false);
+    expect(loadOverrides()['8'][2025].deposit).toBe(100);
   });
 });
 

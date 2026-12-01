@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Copy, PiggyBank, Plus, Save, ShoppingBag, Trash2, Wallet, Zap, Home, Target, type LucideIcon } from 'lucide-react';
+import { addTopups } from '../lib/overrides';
 import { fixedFor } from '../lib/fixedPlan';
 import { useAccounts, useCards, useCategories, useFixedPlan, useMonth, useMonths, usePeople, useSave } from '../api';
 import { MONTHS, money, sum, totals } from '../lib/calc';
@@ -95,13 +96,23 @@ export default function MonthlyEntry() {
   const actual = form.toCash + toInv;
   const prevAmount = (id: number) => prevDetail?.expenses.find(e => e.category_id === id)?.amount;
 
+  const credited = useRef<Record<string, Record<number, number>>>({}); // what each month has already added to the top-ups
   const onSave = () => {
     const snapshot = JSON.stringify(form), savedKey = key;
     save.mutate({
       year, month, note: form.note, income: form.income, expenses,
       cards: cards.map(c => ({ card_id: c.id, amount: form.cards[c.id] ?? 0, excluded: form.excl[c.id] ?? 0 })),
       savings: form.hasActual ? { to_cash: form.toCash, to_investments: toInv, note: form.savingsNote, investments: investAccounts.map(a => ({ account_id: a.id, amount: form.inv[a.id] ?? 0 })) } : null,
-    }, { onSuccess: () => { if (loadedKey.current === savedKey) setBaseline(snapshot); } });
+    }, { onSuccess: () => {
+      if (loadedKey.current === savedKey) setBaseline(snapshot);
+      // money put into accounts is ADDED to that year's typed top-ups (only the change since the last save, so repeated saves never double count)
+      const prev = credited.current[savedKey] ?? Object.fromEntries((detail?.savings?.investments ?? []).map(x => [x.account_id, x.amount]));
+      const next: Record<number, number> = form.hasActual ? Object.fromEntries(investAccounts.map(a => [a.id, form.inv[a.id] ?? 0])) : {};
+      const deltas: Record<number, number> = {};
+      for (const id of new Set([...Object.keys(prev), ...Object.keys(next)].map(Number))) deltas[id] = (next[id] ?? 0) - (prev[id] ?? 0);
+      addTopups(year, deltas);
+      credited.current[savedKey] = next;
+    } });
   };
 
   // Cmd/Ctrl + S saves; keep the latest handler in a ref

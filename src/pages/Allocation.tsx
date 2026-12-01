@@ -314,7 +314,7 @@ export default function Allocation() {
       </Card>
       </div>
 
-      <InvestSuggestions year={ym.year} month={ym.month} items={buyItems} allAccounts={accounts.filter(a => isInvested(a.type))} />
+      <InvestSuggestions year={ym.year} month={ym.month} items={buyItems} allAccounts={accounts.filter(a => isInvested(a.type))} locked={!closed} />
     </div>
   );
 }
