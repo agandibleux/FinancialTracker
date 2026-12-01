@@ -4,7 +4,7 @@ import { allocate, planRoom, splitToAccounts } from './allocation';
 import { buildProjection, projectYear } from './projection';
 import type { Category, Holding } from './types';
 import { enrich } from './portfolio';
-import { suggestBuys, suggestBuysGeo } from './rebalance';
+import { suggestBuys, suggestBuysGeo, suggestBuysMix, CLS_KEYS, GEO_KEYS } from './rebalance';
 
 const cats: Category[] = [
   { id: 1, name: 'Rent', kind: 'fixed', parent_id: null, counts_as_living: 1, default_amount: 0, archived: 0 },
@@ -250,5 +250,22 @@ describe('suggestBuysGeo', () => {
     const a1 = enrich([h(1, 1, 'US', 50, 10, 70, 100, 0), h(2, 1, 'CA', 50, 10, 30, 0, 100)]);
     const out = suggestBuysGeo([{ id: 1, rows: a1, budget: 100 }], { usa: 50, can: 50, other_geo: 0 }, 5);
     expect(out.byAccount.get(1)!.lines.length).toBeGreaterThan(0);
+  });
+});
+
+describe('suggestBuysMix priority', () => {
+  const mk = (id: number, ticker: string, price: number, usa: number, stocks: number): Holding => ({
+    id, account_id: 1, ticker, quote_symbol: '', info: '', sector: '', expense_ratio: 0, yield_pct: 0, shares: 10, avg_price: price, price, prev_close: price, price_date: '',
+    target_pct: 33.3, usa, can: 100 - usa, other_geo: 0, stocks, bonds: 100 - stocks, other_cls: 0,
+  });
+  it('closes the asset-class gap before the geography gap', () => {
+    // US stock ETF, Canadian stock ETF, Canadian bond ETF. Portfolio is all stocks; class target wants 50% bonds, geo wants more USA.
+    const rows = enrich([mk(1, 'USS', 10, 100, 100), mk(2, 'CAS', 10, 0, 100), mk(3, 'CAB', 10, 0, 0)]);
+    const out = suggestBuysMix([{ id: 1, rows, budget: 100 }], [
+      { keys: CLS_KEYS, target: { stocks: 50, bonds: 50, other_cls: 0 }, weight: 1 },
+      { keys: GEO_KEYS, target: { usa: 90, can: 10, other_geo: 0 }, weight: 0.2 },
+    ]);
+    expect(out.byAccount.get(1)!.lines[0].ticker).toBe('CAB');
+    expect(out.after[0].bonds).toBeGreaterThan(out.before[0].bonds);
   });
 });

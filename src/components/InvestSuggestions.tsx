@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { useHoldings, useSave } from '../api';
 import { MONTHS, money } from '../lib/calc';
 import { enrich, type Row } from '../lib/portfolio';
-import { CASH_TICKER, GEO_KEYS, GEO_LABEL, isCash, newAvgPrice, suggestBuys, suggestBuysGeo, type Geo, type Suggestion } from '../lib/rebalance';
+import { CASH_TICKER, CLS_KEYS, CLS_LABEL, GEO_KEYS, GEO_LABEL, isCash, mixOf, newAvgPrice, suggestBuys, suggestBuysMix, type Mix, type MixDim, type Suggestion } from '../lib/rebalance';
 import { Card, MoneyInput, btnCls } from './ui';
 import type { AccountBalance as Account, Holding } from '../lib/types';
 
@@ -180,31 +180,47 @@ function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem
   );
 }
 
-const GEO_LS = 'geo-target';
-type GeoPref = { on: boolean; usa: number; can: number };
-const loadGeo = (): GeoPref => { try { return { on: false, usa: 45, can: 30, ...JSON.parse(localStorage.getItem(GEO_LS) ?? '{}') }; } catch { return { on: false, usa: 45, can: 30 }; } };
+const MIX_LS = 'mix-targets';
+type Pref = { on: boolean; a: number; b: number };
+type Prefs = { cls: Pref; geo: Pref };
+const DEFAULTS: Prefs = { cls: { on: false, a: 80, b: 20 }, geo: { on: false, a: 45, b: 30 } };
+const loadPrefs = (): Prefs => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MIX_LS) ?? 'null');
+    if (raw) return { cls: { ...DEFAULTS.cls, ...raw.cls }, geo: { ...DEFAULTS.geo, ...raw.geo } };
+    const old = JSON.parse(localStorage.getItem('geo-target') ?? 'null'); // earlier geography-only setting
+    if (old) return { ...DEFAULTS, geo: { on: !!old.on, a: old.usa ?? 45, b: old.can ?? 30 } };
+  } catch { /* ignore */ }
+  return DEFAULTS;
+};
 
-/** Geography target for the whole portfolio: you set USA and Canada, Other is the remainder. */
-function GeoPanel({ pref, setPref, before, after }: { pref: GeoPref; setPref: (p: GeoPref) => void; before: Geo; after: Geo | null }) {
-  const other = Math.max(0, Math.round((100 - pref.usa - pref.can) * 10) / 10);
-  const over = pref.usa + pref.can > 100.05;
-  const target: Geo = { usa: pref.usa, can: pref.can, other_geo: other };
-  const inp = (k: 'usa' | 'can') => (
-    <input type="number" min={0} max={100} step={1} className="tabular w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm font-medium" value={pref[k]} aria-label={`${GEO_LABEL[k]} target %`}
-      onChange={e => setPref({ ...pref, [k]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
+/** A target mix for the whole portfolio: you set the first two, the third is the remainder. */
+function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, after }: {
+  step: number; title: string; hint: string; keys: readonly string[]; labels: Record<string, string>;
+  pref: Pref; setPref: (p: Pref) => void; before: Mix; after: Mix | null;
+}) {
+  const rest = Math.max(0, Math.round((100 - pref.a - pref.b) * 10) / 10);
+  const over = pref.a + pref.b > 100.05;
+  const target: Mix = { [keys[0]]: pref.a, [keys[1]]: pref.b, [keys[2]]: rest };
+  const inp = (f: 'a' | 'b', k: string) => (
+    <input type="number" min={0} max={100} step={1} className="tabular w-20 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm font-medium" value={pref[f]} aria-label={`${labels[k]} target %`}
+      onChange={e => setPref({ ...pref, [f]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
   );
   return (
-    <div className="mb-4 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/60">
+    <div className="rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/60">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold text-slate-800">Geography target · whole portfolio</p><p className="text-xs text-slate-500">When on, buys in every account are chosen to close the gap; each ETF's Ideal % decides when geography is already close.</p></div>
+        <div className="flex items-start gap-3">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-600 text-xs font-bold text-white">{step}</span>
+          <div><p className="text-sm font-semibold text-slate-800">{title}</p><p className="text-xs text-slate-500">{hint}</p></div>
+        </div>
         <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={pref.on} disabled={over} onChange={e => setPref({ ...pref, on: e.target.checked })} />Use in buy plan</label>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        {GEO_KEYS.map(k => (
+        {keys.map((k, idx) => (
           <div key={k} className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-slate-900">{GEO_LABEL[k]}</span>
-              {k === 'other_geo' ? <span className="tabular w-20 px-2 py-1.5 text-right text-sm font-medium text-slate-500">{other}%</span> : <span className="flex items-center gap-1">{inp(k)}<span className="text-sm text-slate-400">%</span></span>}
+              <span className="text-sm font-semibold text-slate-900">{labels[k]}</span>
+              {idx === 2 ? <span className="tabular w-20 px-2 py-1.5 text-right text-sm font-medium text-slate-500">{rest}%</span> : <span className="flex items-center gap-1">{inp(idx === 0 ? 'a' : 'b', k)}<span className="text-sm text-slate-400">%</span></span>}
             </div>
             <div className="relative mt-2.5 h-2 rounded-full bg-slate-200/80">
               <div className="absolute inset-y-0 left-0 rounded-full bg-sky-200" style={{ width: `${Math.min(100, after ? after[k] : before[k])}%` }} />
@@ -215,35 +231,44 @@ function GeoPanel({ pref, setPref, before, after }: { pref: GeoPref; setPref: (p
           </div>
         ))}
       </div>
-      {over && <p className="mt-2 text-xs text-amber-700">USA + Canada can't exceed 100%.</p>}
-      <div className="mt-2 flex justify-end"><button type="button" className="text-xs text-indigo-600 underline" onClick={() => setPref({ ...pref, usa: Math.round(before.usa), can: Math.round(before.can) })}>use my current mix</button></div>
+      {over && <p className="mt-2 text-xs text-amber-700">The first two can't add up to more than 100%.</p>}
+      <div className="mt-2 flex justify-end"><button type="button" className="text-xs text-indigo-600 underline" onClick={() => setPref({ ...pref, a: Math.round(before[keys[0]]), b: Math.round(before[keys[1]]) })}>use my current mix</button></div>
     </div>
   );
 }
 
-/** ETF-level buy plan for the accounts that receive money this month. */
 export default function InvestSuggestions({ year, month, items, allAccounts }: { year: number; month: number; items: BuyItem[]; allAccounts: Account[] }) {
   const holdings = useHoldings().data ?? [];
-  const [pref, setPrefState] = useState<GeoPref>(loadGeo);
-  const setPref = (p: GeoPref) => { setPrefState(p); try { localStorage.setItem(GEO_LS, JSON.stringify(p)); } catch { /* ignore */ } };
+  const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
+  const setPrefs = (p: Prefs) => { setPrefsState(p); try { localStorage.setItem(MIX_LS, JSON.stringify(p)); } catch { /* ignore */ } };
   const shown = items.filter(i => i.amount > 0);
 
   const plan = useMemo(() => {
     const budgetOf = (id: number) => { const i = shown.find(x => x.account.id === id); return i ? i.amount + (holdings.find(h => h.account_id === id && isCash(h))?.shares ?? 0) : 0; };
     const accts = allAccounts.map(a => ({ id: a.id, rows: enrich(holdings.filter(h => h.account_id === a.id && (h.shares > 0 || h.target_pct > 0))) }));
-    const geoOther = Math.max(0, 100 - pref.usa - pref.can);
-    const target: Geo = { usa: pref.usa, can: pref.can, other_geo: geoOther };
-    const geo = suggestBuysGeo(accts.map(a => ({ ...a, budget: budgetOf(a.id) })), target);
-    const useGeo = pref.on && pref.usa + pref.can <= 100.05;
+    const valid = (p: Pref) => p.on && p.a + p.b <= 100.05;
+    const mk = (keys: readonly string[], p: Pref): Mix => ({ [keys[0]]: p.a, [keys[1]]: p.b, [keys[2]]: Math.max(0, 100 - p.a - p.b) });
+    // priority: asset class first (weight 1), then geography (0.2); each ETF's Ideal % only breaks ties
+    const dims: MixDim[] = [];
+    if (valid(prefs.cls)) dims.push({ keys: CLS_KEYS, target: mk(CLS_KEYS, prefs.cls), weight: 1 });
+    if (valid(prefs.geo)) dims.push({ keys: GEO_KEYS, target: mk(GEO_KEYS, prefs.geo), weight: 0.2 });
+    const full = accts.map(a => ({ ...a, budget: budgetOf(a.id) }));
+    const res = dims.length ? suggestBuysMix(full, dims, 0.05) : null;
+    const allRows = accts.flatMap(a => a.rows);
     const byAccount = new Map<number, { rows: Row[]; sug: Suggestion }>();
-    for (const a of accts) byAccount.set(a.id, { rows: a.rows, sug: useGeo ? geo.byAccount.get(a.id)! : suggestBuys(a.rows, budgetOf(a.id)) });
-    return { byAccount, before: geo.before, after: useGeo ? geo.after : null };
-  }, [holdings, allAccounts, shown.map(i => `${i.account.id}:${i.amount}`).join(','), pref.on, pref.usa, pref.can]); // eslint-disable-line react-hooks/exhaustive-deps
+    for (const a of accts) byAccount.set(a.id, { rows: a.rows, sug: res ? res.byAccount.get(a.id)! : suggestBuys(a.rows, budgetOf(a.id)) });
+    const pick = (keys: readonly string[], p: Pref) => ({ before: mixOf(allRows, keys), after: res && valid(p) ? res.after[dims.findIndex(d => d.keys === keys)] : null });
+    return { byAccount, cls: pick(CLS_KEYS, prefs.cls), geo: pick(GEO_KEYS, prefs.geo) };
+  }, [holdings, allAccounts, shown.map(i => `${i.account.id}:${i.amount}`).join(','), JSON.stringify(prefs)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Card title="What to buy" subtitle={`${MONTHS[month - 1]} ${year}: whole-share buys that move each account toward its Ideal %. Nothing is sold.`}
       right={<span className="text-xs text-slate-400">Change each account's Ideal % right here</span>}>
-      <GeoPanel pref={pref} setPref={setPref} before={plan.before} after={plan.after} />
+      <div className="mb-4 space-y-3">
+        <p className="text-xs text-slate-500">Targets for your <b>whole portfolio</b>, in priority order: asset class first, then geography. Each ETF's Ideal % decides whatever is left.</p>
+        <MixPanel step={1} title="Asset class target" hint="Stocks vs bonds vs other, across all accounts." keys={CLS_KEYS} labels={CLS_LABEL} pref={prefs.cls} setPref={p => setPrefs({ ...prefs, cls: p })} before={plan.cls.before} after={plan.cls.after} />
+        <MixPanel step={2} title="Geography target" hint="USA vs Canada vs other, across all accounts." keys={GEO_KEYS} labels={GEO_LABEL} pref={prefs.geo} setPref={p => setPrefs({ ...prefs, geo: p })} before={plan.geo.before} after={plan.geo.after} />
+      </div>
       {shown.length === 0
         ? <p className="text-sm text-slate-500">Nothing goes into an investing account yet. Raise the amount above, or check your ratios and contribution room.</p>
         : <div className="space-y-4">{shown.map(i => { const x = plan.byAccount.get(i.account.id)!; return <AccountBuys key={`${year}-${month}-${i.account.id}`} item={i} holdings={holdings} rows={x.rows} sug={x.sug} year={year} month={month} />; })}</div>}

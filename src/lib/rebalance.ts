@@ -96,28 +96,43 @@ export function geoMix(rows: Row[]): Geo {
   return out;
 }
 
+export const CLS_KEYS = ['stocks', 'bonds', 'other_cls'] as const;
+export const CLS_LABEL: Record<typeof CLS_KEYS[number], string> = { stocks: 'Stocks', bonds: 'Bonds', other_cls: 'Other (gold…)' };
+export type Mix = Record<string, number>;
+export interface MixDim { keys: readonly string[]; target: Mix; weight: number }
+
+/** Value-weighted mix (in %) over any set of percentage columns of the holdings; cash is ignored. */
+export function mixOf(rows: Row[], keys: readonly string[]): Mix {
+  const held = rows.filter(r => !isCash(r));
+  const total = held.reduce((s, r) => s + r.value, 0);
+  return Object.fromEntries(keys.map(k => [k, total ? held.reduce((s, r) => s + (r.value * (((r as any)[k] as number) ?? 0)) / 100, 0) / total * 100 : 0]));
+}
+
 export interface GeoAccount { id: number; rows: Row[]; budget: number }
+export interface MixSuggestion { byAccount: Map<number, Suggestion>; before: Mix[]; after: Mix[] }
 export interface GeoSuggestion { byAccount: Map<number, Suggestion>; before: Geo; after: Geo }
 
 /**
- * Like suggestBuys, but all accounts are planned together so the WHOLE portfolio moves toward a geography target.
- * Share by share, it buys whatever lowers  (geography gap)² + λ·(gap to each ETF's Ideal %)²:
- * geography steers, and Ideal % decides when geography is already close. Whole shares only, never sells.
+ * Plans all accounts together so the WHOLE portfolio moves toward target mixes, in priority order.
+ * Share by share it buys whatever lowers  Σ weight·(mix gap)² + λ·(gap to each ETF's Ideal %)².
+ * Give the first dimension (asset class) the biggest weight, then geography; Ideal % only breaks ties.
+ * Whole shares only, never sells.
  */
-export function suggestBuysGeo(accts: GeoAccount[], target: Geo, lambda = 0.25): GeoSuggestion {
+export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.05): MixSuggestion {
   const held = accts.map(a => a.rows.filter(r => !isCash(r)));
   const elig = held.map(h => h.filter(r => r.target_pct > 0 && r.price > 0));
   const budgets = accts.map(a => Math.max(0, a.budget));
   const total0 = held.map(h => h.reduce((s, r) => s + r.value, 0));
   const Ta = total0.map((t, a) => t + budgets[a]);
   const V = total0.reduce((s, x) => s + x, 0), T = V + budgets.reduce((s, x) => s + x, 0);
-  const G = GEO_KEYS.map(k => held.flat().reduce((s, r) => s + (r.value * (r[k] ?? 0)) / 100, 0));
-  const tgt = GEO_KEYS.map(k => (T * target[k]) / 100);
+  const col = (r: Row, k: string) => (((r as any)[k] as number) ?? 0) / 100;
+  const G = dims.map(d => d.keys.map(k => held.flat().reduce((s, r) => s + r.value * col(r, k), 0)));
+  const tgt = dims.map(d => d.keys.map(k => (T * (d.target[k] ?? 0)) / 100));
   const sh = elig.map(e => e.map(() => 0));
   const cash = [...budgets];
-  const geoLoss = (g: number[]) => g.reduce((s, x, i) => s + ((x - tgt[i]) / T) ** 2, 0);
-  const term = (a: number, add?: { i: number }) => Ta[a] ? elig[a].reduce((s, r, i) => {
-    const v = r.value + (sh[a][i] + (add && add.i === i ? 1 : 0)) * r.price;
+  const loss = (g: number[][]) => g.reduce((s, gd, di) => s + dims[di].weight * gd.reduce((t, x, ki) => t + ((x - tgt[di][ki]) / T) ** 2, 0), 0);
+  const term = (a: number, add?: number) => Ta[a] ? elig[a].reduce((s, r, i) => {
+    const v = r.value + (sh[a][i] + (add === i ? 1 : 0)) * r.price;
     return s + ((v - (Ta[a] * r.target_pct) / 100) / Ta[a]) ** 2;
   }, 0) : 0;
   const w = Ta.map(t => (T ? t / T : 0));
@@ -128,16 +143,16 @@ export function suggestBuysGeo(accts: GeoAccount[], target: Geo, lambda = 0.25):
     let best: { a: number; i: number; j: number; t: number } | null = null;
     for (let a = 0; a < accts.length; a++) elig[a].forEach((r, i) => {
       if (r.price > cash[a] + 1e-9) return;
-      const g = G.map((x, gi) => x + (r.price * (r[GEO_KEYS[gi]] ?? 0)) / 100);
-      const ta = term(a, { i });
-      const j = geoLoss(g) + lambda * (others(a) + w[a] * ta);
+      const g = G.map((gd, di) => gd.map((x, ki) => x + r.price * col(r, dims[di].keys[ki])));
+      const ta = term(a, i);
+      const j = loss(g) + lambda * (others(a) + w[a] * ta);
       if (!best || j < best.j) best = { a, i, j, t: ta };
     });
     if (!best) break;
     const { a, i, t } = best as { a: number; i: number; t: number };
     const r = elig[a][i];
     sh[a][i]++; cash[a] -= r.price; terms[a] = t;
-    GEO_KEYS.forEach((k, gi) => { G[gi] += (r.price * (r[k] ?? 0)) / 100; });
+    dims.forEach((d, di) => d.keys.forEach((k, ki) => { G[di][ki] += r.price * col(r, k); }));
   }
 
   const byAccount = new Map<number, Suggestion>();
@@ -155,6 +170,17 @@ export function suggestBuysGeo(accts: GeoAccount[], target: Geo, lambda = 0.25):
         : Math.abs(targetSum - 100) > 0.5 ? `Ideal % add up to ${targetSum.toFixed(1)}%, not 100%.` : '',
     });
   });
-  const after = Object.fromEntries(GEO_KEYS.map((k, gi) => [k, T ? (G[gi] / (V + budgets.reduce((s, x, a) => s + (budgets[a] - cash[a]), 0))) * 100 : 0])) as unknown as Geo;
-  return { byAccount, before: geoMix(accts.flatMap(a => a.rows)), after };
+  const spentAll = budgets.reduce((s, b, a) => s + (b - cash[a]), 0);
+  const all = accts.flatMap(a => a.rows);
+  return {
+    byAccount,
+    before: dims.map(d => mixOf(all, d.keys)),
+    after: dims.map((d, di) => Object.fromEntries(d.keys.map((k, ki) => [k, V + spentAll > 0 ? (G[di][ki] / (V + spentAll)) * 100 : 0]))),
+  };
+}
+
+/** Geography only (kept for callers that don't use an asset-class target). */
+export function suggestBuysGeo(accts: GeoAccount[], target: Geo, lambda = 0.25): GeoSuggestion {
+  const r = suggestBuysMix(accts, [{ keys: GEO_KEYS, target: target as unknown as Mix, weight: 1 }], lambda);
+  return { byAccount: r.byAccount, before: r.before[0] as unknown as Geo, after: r.after[0] as unknown as Geo };
 }
