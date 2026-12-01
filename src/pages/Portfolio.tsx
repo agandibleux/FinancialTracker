@@ -6,7 +6,7 @@ import { useAccountHistory, useAccounts, useDelete, useDeposits, useHoldingHisto
 import { apiFetch } from '../local/routes';
 import { priceSourceInfo } from '../local/quotes';
 import { money, sum } from '../lib/calc';
-import { CLS, GEO, enrich, exposure, groupBy, parsePasted, yearlyStats, type Row, type YearStat } from '../lib/portfolio';
+import { CLS, GEO, enrich, exposure, groupBy, parsePasted, yearlyStats, combineYears, type Row, type YearStat } from '../lib/portfolio';
 import type { Holding } from '../lib/types';
 import { toast } from '../lib/toast';
 import { SOURCES, googleUrl, yahooUrl } from '../lib/source';
@@ -15,6 +15,18 @@ import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, P
 
 /** Known totals invested per year, keyed by account id: the Non-registered ETF account's 2025 (opened with $0, $29,050 put in, ended at $34,601.28). */
 const SEED_DEPOSITS: Record<string, Record<number, number>> = { '1': { 2025: 29050 } };
+/** Hand-corrected figures per account and year: opening balance and top-ups (money put in). */
+type Override = { start?: number; deposit?: number };
+type Overrides = Record<string, Record<number, Override>>;
+function loadOverrides(): Overrides {
+  try {
+    const saved = localStorage.getItem('yearly-overrides');
+    if (saved) return JSON.parse(saved);
+    const old: Record<string, Record<number, number>> = JSON.parse(localStorage.getItem('yearly-deposits') ?? JSON.stringify(SEED_DEPOSITS)), out: Overrides = {};
+    for (const [id, years] of Object.entries(old)) if (/^\d+$/.test(id)) out[id] = Object.fromEntries(Object.entries(years).map(([y, v]) => [y, { deposit: v }]));
+    return out;
+  } catch { return {}; }
+}
 const pct = (n: number, d = 2) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
 const tone = (n: number) => (n >= 0 ? 'text-emerald-600' : 'text-rose-600');
 const blank = (account_id: number): Holding => ({ account_id, ticker: '', quote_symbol: '', info: '', sector: '', expense_ratio: 0, yield_pct: 0, shares: 0, avg_price: 0, price: 0, prev_close: 0, price_date: '', target_pct: 0, usa: 0, can: 0, other_geo: 0, stocks: 100, bonds: 0, other_cls: 0 });
@@ -37,8 +49,9 @@ function Mix({ title, data }: { title: string; data: { name: string; value: numb
   );
 }
 
-function YearlyView({ stats, allAccts, setAllAccts, deposits, setDeposit }: {
-  stats: YearStat[]; allAccts: boolean; setAllAccts: (b: boolean) => void; deposits: Record<number, number>; setDeposit: (year: number, v: number | null) => void;
+function YearlyView({ stats, allAccts, setAllAccts, scope, perAcct, overrides, setOverride }: {
+  stats: YearStat[]; allAccts: boolean; setAllAccts: (b: boolean) => void; scope: { id: number; label: string }[];
+  perAcct: Record<number, YearStat[]>; overrides: Overrides; setOverride: (id: number, year: number, field: keyof Override, v: number | null) => void;
 }) {
   const known = stats.filter(y => y.returnPct !== null);
   const total = known.reduce((t, y) => t + (y.profit ?? 0), 0);
@@ -86,14 +99,40 @@ function YearlyView({ stats, allAccts, setAllAccts, deposits, setDeposit }: {
                       <td className="px-3 py-2 text-right font-medium">{money(y.end, 0)}</td>
                       <td className={`px-3 py-2 text-right ${tone(y.growth)}`}>{money(y.growth, 0)}</td>
                       <td className={`px-3 py-2 text-right ${tone(y.growthPct)}`}>{y.start ? pct(y.growthPct) : '–'}</td>
-                      <td className="px-3 py-1 text-right">{y.exact ? <span className="text-slate-600">{money0(y.contributions)} ✓</span> :
-                        <input type="number" step="any" placeholder="enter" className={`${inputCls} tabular !min-h-0 !w-24 !py-1 text-right`} value={deposits[y.year] ?? ''}
-                          onChange={e => setDeposit(y.year, e.target.value === '' ? null : Number(e.target.value))} />}</td>
+                      <td className="px-3 py-2 text-right">{money0(y.contributions)}{y.exact ? ' ✓' : ''}</td>
                       <td className={`px-3 py-2 text-right ${tone(y.profit ?? 0)}`}>{money0(y.profit)}</td>
                       <td className={`px-3 py-2 text-right font-semibold ${tone(y.returnPct ?? 0)}`}>{y.returnPct === null ? '–' : pct(y.returnPct)}</td>
                       <td className="px-3 py-2 text-right text-slate-500">{y.days}</td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </CrossTable>
+          </Card>
+          <Card pad={false} title="Adjust numbers" subtitle="Correct an account's opening balance or top-ups (money put in) for a year. Leave blank to use the computed value (shown faded). The totals above add these up.">
+            <CrossTable className="overflow-x-auto pb-4">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {['Account', 'Year', 'Opening balance', 'Top-ups', 'Closing', 'Profit'].map((h, i) => <th key={h} className={`px-3 py-2 ${i > 1 ? 'text-right' : 'text-left'}`}>{h}</th>)}
+                </tr></thead>
+                <tbody className="tabular">
+                  {scope.flatMap(a => [...(perAcct[a.id] ?? [])].reverse().map(y => {
+                    const o = overrides[a.id]?.[y.year] ?? {};
+                    const cell = (field: keyof Override, shown: number | null) => (
+                      <input type="number" step="any" className={`${inputCls} tabular !min-h-0 !w-28 !py-1 text-right`} value={o[field] ?? ''} placeholder={shown === null ? 'enter' : shown.toFixed(2)}
+                        onChange={e => setOverride(a.id, y.year, field, e.target.value === '' ? null : Number(e.target.value))} />
+                    );
+                    return (
+                      <tr key={`${a.id}-${y.year}`} className="border-b border-slate-100">
+                        <td className="px-3 py-1 font-medium">{a.label}</td>
+                        <td className="px-3 py-1">{y.year}</td>
+                        <td className="px-3 py-1 text-right">{cell('start', y.start)}</td>
+                        <td className="px-3 py-1 text-right">{y.exact ? <span className="text-slate-600">{money0(y.contributions)} ✓</span> : cell('deposit', y.contributions)}</td>
+                        <td className="px-3 py-1 text-right">{money(y.end, 0)}</td>
+                        <td className={`px-3 py-1 text-right ${tone(y.profit ?? 0)}`}>{money0(y.profit)}</td>
+                      </tr>
+                    );
+                  }))}
                 </tbody>
               </table>
             </CrossTable>
@@ -117,7 +156,7 @@ export default function Portfolio() {
   const [allAccts, setAllAccts] = useState(false);
   const snaps = useHoldingHistory().data ?? [];
   const balances = useAccountHistory().data ?? [];
-  const [deposits, setDeposits] = useState<Record<string, Record<number, number>>>(() => { try { return JSON.parse(localStorage.getItem('yearly-deposits') ?? JSON.stringify(SEED_DEPOSITS)); } catch { return {}; } });
+  const [overrides, setOverrides] = useState<Overrides>(loadOverrides);
   const [paste, setPaste] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -129,21 +168,29 @@ export default function Portfolio() {
     return (typeof x === 'string' ? x.localeCompare(y as string) : (x as number) - (y as number)) * sort.dir;
   }), [rows, sort]);
   const depositRows = useDeposits().data ?? [];
-  // Deposits recorded in the monthly entry, per year, for the accounts in scope.
-  const savedPerYear = useMemo(() => {
-    const ids = new Set(allAccts ? accounts.map(a => a.id) : [accId]), m: Record<number, number> = {};
-    for (const x of depositRows) if (ids.has(x.account_id)) m[x.year] = (m[x.year] ?? 0) + x.amount;
-    const years = balances.filter(b => ids.has(b.account_id)).map(b => Number(b.date.slice(0, 4)));
-    if (years.length) delete m[Math.min(...years)]; // an account's first year also holds everything deposited before: enter it by hand
-    return m;
-  }, [depositRows, balances, accounts, accId, allAccts]);
-  const scopeKey = allAccts ? 'all' : String(accId);
-  const scopeDeposits = useMemo(() => ({ ...savedPerYear, ...(deposits[scopeKey] ?? {}) }), [savedPerYear, deposits, scopeKey]);
-  const setDeposit = (year: number, v: number | null) => setDeposits(d => {
-    const { [year]: _, ...rest } = d[scopeKey] ?? {}, next = { ...d, [scopeKey]: v === null ? rest : { ...rest, [year]: v } };
-    localStorage.setItem('yearly-deposits', JSON.stringify(next)); return next;
+  // Per account: deposits recorded in the monthly entry (an account's first year also holds everything deposited before, so enter it by hand),
+  // then the hand-corrected opening balance / top-ups on top.
+  const scope = useMemo(() => (allAccts ? accounts : accounts.filter(a => a.id === accId)).map(a => ({ id: a.id, label: `${people.find(p => p.id === a.person_id)?.name ?? ''} ${a.name}`.trim() })), [accounts, accId, allAccts, people]);
+  const perAcct = useMemo(() => {
+    const out: Record<number, YearStat[]> = {};
+    for (const a of scope) {
+      const saved: Record<number, number> = {};
+      for (const x of depositRows) if (x.account_id === a.id) saved[x.year] = (saved[x.year] ?? 0) + x.amount;
+      const years = balances.filter(b => b.account_id === a.id).map(b => Number(b.date.slice(0, 4)));
+      if (years.length) delete saved[Math.min(...years)];
+      const ov = overrides[a.id] ?? {}, deposits = { ...saved }, starts: Record<number, number> = {};
+      for (const [y, o] of Object.entries(ov)) { if (o.deposit !== undefined) deposits[Number(y)] = o.deposit; if (o.start !== undefined) starts[Number(y)] = o.start; }
+      out[a.id] = yearlyStats(balances, snaps, new Set([a.id]), deposits, starts);
+    }
+    return out;
+  }, [scope, depositRows, balances, snaps, overrides]);
+  const yearly = useMemo(() => combineYears(scope.map(a => perAcct[a.id] ?? [])), [scope, perAcct]);
+  const setOverride = (id: number, year: number, field: keyof Override, v: number | null) => setOverrides(all => {
+    const cur = { ...(all[id]?.[year] ?? {}) };
+    if (v === null) delete cur[field]; else cur[field] = v;
+    const years = { ...(all[id] ?? {}), [year]: cur }, next = { ...all, [id]: years };
+    localStorage.setItem('yearly-overrides', JSON.stringify(next)); return next;
   });
-  const yearly = useMemo(() => yearlyStats(balances, snaps, new Set(allAccts ? accounts.map(a => a.id) : [accId]), scopeDeposits), [balances, snaps, accounts, accId, allAccts, scopeDeposits]);
   const [draft, setDraft] = useState<Record<number, Holding>>({});
 
   const value = sum(rows.map(r => r.value)), cost = sum(rows.map(r => r.cost));
@@ -227,7 +274,7 @@ export default function Portfolio() {
           <Tabs tabs={[{ id: 'positions', label: 'Positions' }, { id: 'yearly', label: 'Yearly' }, { id: 'edit', label: 'Edit holdings' }]} value={tab} onChange={setTab} />
 
           {tab === 'yearly' ? (
-            <YearlyView stats={yearly} allAccts={allAccts} setAllAccts={setAllAccts} deposits={scopeDeposits} setDeposit={setDeposit} />
+            <YearlyView stats={yearly} allAccts={allAccts} setAllAccts={setAllAccts} scope={scope} perAcct={perAcct} overrides={overrides} setOverride={setOverride} />
           ) : tab === 'positions' ? (
             <>
               <Card title="Positions" subtitle="The bar shows each holding's share of the portfolio; the dark marker is your ideal %.">

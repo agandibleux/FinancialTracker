@@ -98,7 +98,7 @@ function snapshotYears(snaps: HoldingSnapshot[], accountIds: Set<number>) {
  * entered for that year (profit = growth − deposits, return = profit / (start + deposits)); otherwise they are null.
  * A balance dated Jan 1 is the previous year's closing value (markets are closed). An account's first year starts at 0.
  */
-export function yearlyStats(balances: Snapshot[], snaps: HoldingSnapshot[], accountIds: Set<number>, deposits: Record<number, number> = {}): YearStat[] {
+export function yearlyStats(balances: Snapshot[], snaps: HoldingSnapshot[], accountIds: Set<number>, deposits: Record<number, number> = {}, starts: Record<number, number> = {}): YearStat[] {
   const closing = (d: string) => (d.slice(5) === '01-01' ? `${Number(d.slice(0, 4)) - 1}-12-31` : d);
   const rows = balances.filter(b => accountIds.has(b.account_id)).sort((a, b) => a.date.localeCompare(b.date)).map(b => ({ ...b, date: closing(b.date) }));
   if (!rows.length) return [];
@@ -117,6 +117,7 @@ export function yearlyStats(balances: Snapshot[], snaps: HoldingSnapshot[], acco
       start += before ? before.balance : 0; end += inYear[inYear.length - 1].balance;
     }
     const days = new Set(rows.filter(r => r.date >= from && r.date <= to).map(r => r.date)).size;
+    if (starts[year] !== undefined) start = starts[year];
     const ex = exact.get(year), growth = end - start;
     let profit: number | null = null, contributions: number | null = null, returnPct: number | null = null, isExact = false;
     if (ex && ex.days >= days * 0.8) { profit = ex.profit; contributions = growth - profit; returnPct = (ex.factor - 1) * 100; isExact = true; }
@@ -127,4 +128,19 @@ export function yearlyStats(balances: Snapshot[], snaps: HoldingSnapshot[], acco
     out.push({ year, start, end, growth, growthPct: start ? (growth / start) * 100 : 0, profit, contributions, returnPct, days, partial: year === first || year === last, exact: isExact });
   }
   return out;
+}
+
+/** Adds several accounts' yearly stats together (an account missing a year counts as 0). A figure is null when any account's is unknown. */
+export function combineYears(parts: YearStat[][]): YearStat[] {
+  const years = [...new Set(parts.flatMap(p => p.map(y => y.year)))].sort((a, b) => a - b);
+  return years.map(year => {
+    const ys = parts.map(p => p.find(y => y.year === year)).filter((y): y is YearStat => !!y);
+    const add = (f: (y: YearStat) => number | null) => ys.reduce<number | null>((t, y) => { const v = f(y); return t === null || v === null ? null : t + v; }, 0);
+    const start = add(y => y.start) ?? 0, end = add(y => y.end) ?? 0, growth = end - start;
+    const profit = add(y => y.profit), contributions = add(y => y.contributions);
+    const base = start + (contributions ?? 0);
+    return { year, start, end, growth, growthPct: start ? (growth / start) * 100 : 0, profit, contributions,
+      returnPct: profit !== null && contributions !== null && base > 0 ? (profit / base) * 100 : null,
+      days: Math.max(...ys.map(y => y.days)), partial: ys.some(y => y.partial), exact: ys.every(y => y.exact) };
+  });
 }
