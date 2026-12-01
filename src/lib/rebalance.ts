@@ -3,7 +3,10 @@ import type { Row } from './portfolio';
 export interface BuyLine {
   id?: number; ticker: string; price: number;
   amount: number; shares: number;
+  /** share of the WHOLE account (everything held, off-plan ETFs included, cash excluded) */
   before: number; after: number; target: number;
+  /** share of the planned ETFs only (those with an Ideal %), after buying */
+  planAfter: number;
 }
 export interface Suggestion {
   lines: BuyLine[];
@@ -65,11 +68,13 @@ export function suggestBuys(rows: Row[], amount: number): Suggestion {
 
   const spent = shares.reduce((s, n, i) => s + n * elig[i].price, 0);
   const totalAfter = total0 + spent;
+  const acctTotal = held.reduce((t, r) => t + r.value, 0), acctAfter = acctTotal + spent; // whole account, off-plan ETFs included
   out.lines = elig.map((r, i) => {
     const amt = r2(shares[i] * r.price);
     return {
       id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: shares[i],
-      before: total0 ? (r.value / total0) * 100 : 0, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct,
+      before: acctTotal ? (r.value / acctTotal) * 100 : 0, after: acctAfter ? ((r.value + amt) / acctAfter) * 100 : 0, target: r.target_pct,
+      planAfter: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0,
     };
   }).filter(l => l.shares > 0).sort((a, b) => b.amount - a.amount);
   out.leftover = Math.max(0, r2(amount - spent));
@@ -165,10 +170,11 @@ export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.0
   accts.forEach((acc, a) => {
     const spent = elig[a].reduce((s, r, i) => s + sh[a][i] * r.price, 0);
     const totalAfter = total0[a] + spent;
+    const acctTotal = held[a].reduce((t, r) => t + r.value, 0), acctAfter = acctTotal + spent; // whole account, off-plan ETFs included
     const targetSum = held[a].reduce((s, r) => s + r.target_pct, 0);
     const lines = elig[a].map((r, i): BuyLine => {
       const amt = r2(sh[a][i] * r.price);
-      return { id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: sh[a][i], before: total0[a] ? (r.value / total0[a]) * 100 : 0, after: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0, target: r.target_pct };
+      return { id: r.id, ticker: r.ticker, price: r.price, amount: amt, shares: sh[a][i], before: acctTotal ? (r.value / acctTotal) * 100 : 0, after: acctAfter ? ((r.value + amt) / acctAfter) * 100 : 0, target: r.target_pct, planAfter: totalAfter ? ((r.value + amt) / totalAfter) * 100 : 0 };
     }).filter(l => l.shares > 0).sort((x, y) => y.amount - x.amount);
     byAccount.set(acc.id, {
       lines, leftover: Math.max(0, r2(budgets[a] - spent)), targetSum,

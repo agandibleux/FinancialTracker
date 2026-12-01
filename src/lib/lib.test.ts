@@ -313,7 +313,7 @@ describe('Ideal % guard rail', () => {
     const rows = enrich([h('BOND', 10, 10, 0), h('STK', 90, 90, 100), h('OFF', 900, 0, 100)]);
     const out = suggestBuysMix([{ id: 1, rows, budget: 1000 }], [{ keys: CLS_KEYS, target: { stocks: 60, bonds: 40, other_cls: 0 }, weight: 1 }]);
     const bond = out.byAccount.get(1)!.lines.find(l => l.ticker === 'BOND')!;
-    expect(bond.after).toBeLessThan(30);
+    expect(bond.planAfter).toBeLessThan(30);
   });
 });
 
