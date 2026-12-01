@@ -375,10 +375,12 @@ export default function MonthlyEntry() {
               <div className="flex justify-between gap-3 border-t border-white/15 pt-2" title="Everyday spending only"><dt className="text-indigo-100">Living cost</dt><dd className="font-semibold text-amber-200">{money(t.living)}</dd></div>
             </dl>
           </section>
-          <InvestSuggestions year={year} month={month} accounts={investAccounts} inv={form.inv} predicted={t.predicted} ratios={ratios} label={accLabel} />
           <div className="hidden xl:block">{saveBtn('w-full !py-3.5 text-base')}<p className="mt-2 text-center text-xs text-slate-400">Shortcut: ⌘S (Ctrl+S)</p></div>
         </aside>
       </div>
+
+      {/* full width, so the buy tables never need sideways scrolling */}
+      <InvestSuggestions year={year} month={month} accounts={investAccounts} inv={form.inv} predicted={t.predicted} ratios={ratios} label={accLabel} />
 
       {/* phones and tablets: save is always in reach above the tab bar */}
       {dirty && <div className="pointer-events-none sticky bottom-24 z-20 flex justify-end md:bottom-4 xl:hidden">

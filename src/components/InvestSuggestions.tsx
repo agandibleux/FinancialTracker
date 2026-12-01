@@ -5,7 +5,7 @@ import { useHoldings, useSave } from '../api';
 import { MONTHS, money } from '../lib/calc';
 import { enrich } from '../lib/portfolio';
 import { CASH_TICKER, isCash, newAvgPrice, suggestBuys } from '../lib/rebalance';
-import { Badge, Card, MoneyInput, btnCls } from './ui';
+import { Card, MoneyInput, btnCls } from './ui';
 import type { AccountBalance as Account, Holding } from '../lib/types';
 
 const appliedKey = (y: number, m: number, a: number) => `invest-applied-${y}-${m}-${a}`;
@@ -58,61 +58,70 @@ function AccountBuys({ account, label, amount, estimated, holdings, year, month 
 
   const priceDate = mine.map(h => h.price_date).filter(Boolean).sort().pop();
 
+  const total = amount + existingCash;
   return (
-    <div className="rounded-2xl bg-white/60 p-3 ring-1 ring-slate-200/70">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-slate-900">{label}</p>
-        <span className="flex items-center gap-2 text-sm text-slate-600">
-          {estimated && <Badge tone="amber">estimated</Badge>}
-          <span className="tabular">{money(amount, 0)}{existingCash > 0 && ` + ${money(existingCash)} cash`}</span>
-        </span>
-      </div>
-      <p className="mt-1 text-sm font-medium text-slate-800">{headline}</p>
-      {sug.warning && <p className="mt-1 text-xs text-amber-700">{sug.warning}</p>}
-
-      {lines.length > 0 && (
-        <div className="mt-2 overflow-x-auto">
-          <table className="tabular w-full text-sm">
-            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
-              <th className="py-1 pr-2">ETF</th><th className="px-2 text-right">Buy</th><th className="px-2 text-right">Shares</th>
-              <th className="px-2 text-right">Weight</th><th className="px-2 text-right">Ideal</th>
-              {!applied && <th className="pl-2 text-right">New avg price</th>}
-            </tr></thead>
-            <tbody>
-              {lines.map(l => (
-                <tr key={l.ticker} className="border-t border-slate-100">
-                  <td className="py-1.5 pr-2 font-medium">{l.ticker}<span className="ml-1 text-xs font-normal text-slate-400">@ {money(l.price)}</span></td>
-                  <td className="px-2 text-right">{money(l.bought * l.price)}</td>
-                  <td className="px-2 text-right">
-                    {applied ? l.bought : <input type="number" min={0} step={1} className="w-16 rounded-lg border border-slate-200 px-1.5 py-1 text-right" value={l.bought} aria-label={`Shares bought of ${l.ticker}`}
-                      onChange={e => { const { [l.ticker]: _, ...avg } = o.avg; upd({ shares: { ...o.shares, [l.ticker]: Math.max(0, Math.floor(Number(e.target.value) || 0)) }, avg }); }} />}
-                  </td>
-                  <td className="px-2 text-right text-slate-600">{pct(l.before)} → {pct(l.after)}</td>
-                  <td className="px-2 text-right text-slate-600">{pct(l.target)}</td>
-                  {!applied && <td className="pl-2"><div className="ml-auto w-28"><MoneyInput value={l.avg} onChange={v => upd({ avg: { ...o.avg, [l.ticker]: v } })} /></div></td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="overflow-hidden min-w-0 rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-[0_6px_20px_-14px_rgba(15,23,42,.35)]">
+      <header className="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-emerald-50 to-transparent px-4 py-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-slate-900">{label}</p>
+          <p className="text-xs text-slate-500">{estimated ? 'Estimated from predicted savings' : 'Investing this month'}</p>
         </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <span>Cash left in account</span>
-          {applied ? <b className="tabular">{money(cash)}</b> : <div className="w-28"><MoneyInput value={cash} onChange={v => upd({ cash: v })} /></div>}
+        <div className="text-right">
+          <p className="tabular text-lg font-bold leading-none text-emerald-700">{money(amount, 0)}</p>
+          {existingCash > 0 && <p className="tabular mt-1 text-[11px] text-slate-500">+ {money(existingCash)} cash</p>}
         </div>
+      </header>
+
+      <div className="space-y-3 p-4">
+        {total > 0 && <p className="text-sm leading-snug text-slate-700">{headline}</p>}
+        {sug.warning && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{sug.warning}</p>}
+
+        {lines.map(l => (
+          <div key={l.ticker} className="rounded-xl bg-slate-50/80 p-3 ring-1 ring-slate-200/60">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="font-semibold text-slate-900">{l.ticker}<span className="ml-2 text-xs font-normal text-slate-400">{money(l.price)} / share</span></p>
+              <p className="tabular text-base font-bold text-slate-900">{money(l.bought * l.price)}</p>
+            </div>
+            <div className="mt-2.5">
+              <div className="relative h-2 rounded-full bg-slate-200/80">
+                <div className="absolute inset-y-0 left-0 rounded-full bg-emerald-200" style={{ width: `${Math.min(100, l.after)}%` }} />
+                <div className="absolute inset-y-0 left-0 rounded-full bg-emerald-500" style={{ width: `${Math.min(100, l.before)}%` }} />
+                <div className="absolute -inset-y-1 w-0.5 rounded bg-slate-700" style={{ left: `${Math.min(100, l.target)}%` }} title={`Ideal ${pct(l.target)}`} />
+              </div>
+              <p className="tabular mt-1.5 flex justify-between text-xs text-slate-500">
+                <span>{pct(l.before)} → <b className="text-slate-800">{pct(l.after)}</b></span><span>ideal {pct(l.target)}</span>
+              </p>
+            </div>
+            {!applied ? (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Shares bought
+                  <input type="number" min={0} step={1} className="tabular mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-medium normal-case tracking-normal text-slate-900" value={l.bought} aria-label={`Shares bought of ${l.ticker}`}
+                    onChange={e => { const { [l.ticker]: _, ...avg } = o.avg; upd({ shares: { ...o.shares, [l.ticker]: Math.max(0, Math.floor(Number(e.target.value) || 0)) }, avg }); }} />
+                </label>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">New avg price<div className="mt-1 normal-case tracking-normal"><MoneyInput value={l.avg} onChange={v => upd({ avg: { ...o.avg, [l.ticker]: v } })} /></div></div>
+              </div>
+            ) : <p className="tabular mt-2 text-xs text-slate-500">{l.bought} shares · avg {money(l.avg)}</p>}
+          </div>
+        ))}
+
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 px-3 py-2.5">
+          <span className="text-sm text-slate-600">Cash left in account</span>
+          {applied ? <b className="tabular text-sm">{money(cash)}</b> : <div className="w-28"><MoneyInput value={cash} onChange={v => upd({ cash: v })} /></div>}
+        </div>
+
         {applied ? (
-          <span className="flex items-center gap-3 text-sm">
-            <Badge tone="green"><Check size={12} className="mr-1" />Added</Badge>
-            <Link to="/portfolio" className="font-medium text-indigo-600 underline">See Portfolio</Link>
-            <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600" onClick={undoMark}>mark as not added</button>
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm">
+            <span className="flex items-center gap-2 font-semibold text-emerald-700"><Check size={16} />Added to holdings</span>
+            <span className="flex items-center gap-3">
+              <Link to="/portfolio" className="font-medium text-indigo-600 underline">Portfolio</Link>
+              <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600" onClick={undoMark}>undo mark</button>
+            </span>
+          </div>
         ) : (
-          <button className={btnCls} onClick={apply} disabled={save.isPending || (!lines.length && cash === existingCash)}>{save.isPending ? 'Saving…' : 'Add to holdings'}</button>
+          <button className={`${btnCls} w-full justify-center`} onClick={apply} disabled={save.isPending || (!lines.length && cash === existingCash)}>{save.isPending ? 'Saving…' : 'Add to holdings'}</button>
         )}
+        <p className="text-center text-[11px] text-slate-400">Prices as of {priceDate ?? 'n/a'} · whole shares only</p>
       </div>
-      <p className="mt-2 text-xs text-slate-400">Prices as of {priceDate ?? 'n/a'}. Only whole shares; leftover stays as cash in the account.</p>
     </div>
   );
 }
@@ -135,7 +144,7 @@ export default function InvestSuggestions({ year, month, accounts, inv, predicte
     <Card title="Where to invest" subtitle={`${MONTHS[month - 1]} ${year}: buys that move each account toward its Ideal %`}>
       {shown.length === 0
         ? <p className="text-sm text-slate-500">Enter an amount under “Into investments” (Savings step) to see what to buy.</p>
-        : <div className="space-y-3">{shown.map(a => <AccountBuys key={`${year}-${month}-${a.id}`} account={a} label={label(a)} amount={amountFor(a)} estimated={!entered} holdings={holdings} year={year} month={month} />)}</div>}
+        : <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{shown.map(a => <AccountBuys key={`${year}-${month}-${a.id}`} account={a} label={label(a)} amount={amountFor(a)} estimated={!entered} holdings={holdings} year={year} month={month} />)}</div>}
     </Card>
   );
 }
