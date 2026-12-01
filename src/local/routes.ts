@@ -223,6 +223,15 @@ const routes: [string, RegExp, Handler][] = [
   /** Money added to each investing account per month. Months saved before accounts were asked go to the first non-registered account. */
   ['GET', /^investment-deposits$/, () => investmentDeposits()],
 
+  // ---- small per-device-edited records that must follow you between devices (yearly corrections, ETF sales).
+  // One settings row each ('kv:<name>'), so the row-by-row merge keeps edits made on two devices. ----
+  ['GET', /^synced-kv$/, () => Object.fromEntries(all("SELECT key, value FROM settings WHERE key LIKE 'kv:%'").map(r => [String(r.key).slice(3), String(r.value)]))],
+  ['PUT', /^synced-kv$/, ({ body: b }) => {
+    if (b.value === null || b.value === undefined) run('DELETE FROM settings WHERE key=?', `kv:${b.key}`);
+    else run('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', `kv:${b.key}`, String(b.value));
+    return ok();
+  }],
+
   // ---- settings ----
   ['GET', /^settings$/, () => getSettings()],
   ['PUT', /^settings$/, ({ body: s }) => {

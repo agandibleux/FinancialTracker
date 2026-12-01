@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ClipboardPaste, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccountHistory, useAccounts, useDelete, useDeposits, useHoldingHistory, useHoldings, usePeople, useSave } from '../api';
 import { apiFetch } from '../local/routes';
 import { priceSourceInfo } from '../local/quotes';
@@ -11,10 +11,11 @@ import type { Holding } from '../lib/types';
 import { toast } from '../lib/toast';
 import { SOURCES, googleUrl, yahooUrl } from '../lib/source';
 import { Positions, type Sort } from '../components/Positions';
-import { loadOverrides, storeOverrides, type Override, type Overrides } from '../lib/overrides';
+import { applyRemoteOverrides, loadOverrides, storeOverrides, type Override, type Overrides } from '../lib/overrides';
 import { SellDialog } from '../components/SellDialog';
 import { AccountCards, YearlyHero } from '../components/YearlyOverview';
-import { loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
+import { fetchKv } from '../lib/remote';
+import { applyRemoteSales, loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
 import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, PageHeader, Tabs, btnCls, btnGhost, inputCls } from '../components/ui';
 
 const pct = (n: number, d = 2) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
@@ -156,6 +157,9 @@ export default function Portfolio() {
   const allAccounts = useAccounts().data ?? [];
   const [sales, setSalesState] = useState<Sale[]>(loadSales);
   const setSales = (s: Sale[]) => { setSalesState(s); storeSales(s); };
+  // corrections and sales live in the synced database: load them (and reload after a sync from another device)
+  const kv = useQuery({ queryKey: ['synced-kv'], queryFn: fetchKv }).data;
+  useEffect(() => { if (kv) { setOverrides(applyRemoteOverrides(kv)); setSalesState(applyRemoteSales(kv)); } }, [kv]);
   const [selling, setSelling] = useState<Row | null>(null);
   const saleAdj = useMemo(() => saleAdjustments(sales, id => accounts.some(a => a.id === id)), [sales, accounts]);
   // Per account: deposits recorded in the monthly entry (an account's first year also holds everything deposited before, so enter it by hand),
