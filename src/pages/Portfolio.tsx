@@ -13,6 +13,7 @@ import { SOURCES, googleUrl, yahooUrl } from '../lib/source';
 import { Positions, type Sort } from '../components/Positions';
 import { loadOverrides, storeOverrides, type Override, type Overrides } from '../lib/overrides';
 import { SellDialog } from '../components/SellDialog';
+import { AccountCards, YearlyHero } from '../components/YearlyOverview';
 import { loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
 import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, PageHeader, Tabs, btnCls, btnGhost, inputCls } from '../components/ui';
 
@@ -38,8 +39,8 @@ function Mix({ title, data }: { title: string; data: { name: string; value: numb
   );
 }
 
-function YearlyView({ stats, allAccts, setAllAccts, scope, perAcct, overrides, setOverride }: {
-  stats: YearStat[]; allAccts: boolean; setAllAccts: (b: boolean) => void; scope: { id: number; label: string }[];
+function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
+  stats: YearStat[]; scope: { id: number; label: string }[];
   perAcct: Record<number, YearStat[]>; overrides: Overrides; setOverride: (id: number, year: number, field: keyof Override, v: number | null) => void;
 }) {
   const known = stats.filter(y => y.returnPct !== null);
@@ -47,18 +48,8 @@ function YearlyView({ stats, allAccts, setAllAccts, scope, perAcct, overrides, s
   const cum = known.reduce((f, y) => f * (1 + (y.returnPct ?? 0) / 100), 1) - 1;
   const best = known.length ? known.reduce((a, b) => ((b.returnPct ?? 0) > (a.returnPct ?? 0) ? b : a)) : null;
   const money0 = (n: number | null) => (n === null ? '–' : money(n, 0));
-  // a year's total is blank as soon as ONE account has no top-up figure for it: say which ones
-  const missing = stats.filter(y => y.contributions === null).map(y => ({
-    year: y.year, who: scope.filter(a => (perAcct[a.id] ?? []).some(s => s.year === y.year && s.contributions === null)).map(a => a.label),
-  })).filter(m => m.who.length);
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {[false, true].map(v => (
-          <button key={String(v)} onClick={() => setAllAccts(v)}
-            className={`rounded-xl border px-3 py-1.5 text-sm font-medium ${v === allAccts ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>{v ? 'All investment accounts' : 'Selected account'}</button>
-        ))}
-      </div>
       {!stats.length ? (
         <EmptyState title="No history yet" text="Yearly stats are built from the daily account balances saved each day the app is open." />
       ) : (
@@ -102,14 +93,6 @@ function YearlyView({ stats, allAccts, setAllAccts, scope, perAcct, overrides, s
               </table>
             </CrossTable>
           </Card>
-          {missing.length > 0 && (
-            <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-              <p className="font-semibold">Why are Net deposits, Market profit and Return blank?</p>
-              <p className="mt-1 text-amber-800">A year's total needs a top-up figure (money you put in) for <b>every</b> account. These have none yet:</p>
-              <ul className="mt-1.5 list-disc pl-5">{missing.map(m => <li key={m.year}><b>{m.year}</b>: {m.who.join(', ')}</li>)}</ul>
-              <p className="mt-2 text-xs text-amber-800">Type the amount under <b>Adjust numbers</b> below (Top-ups). Months you close on Monthly entry fill this in for you from then on, except an account's first year, which also holds everything put in before the app tracked it, so enter that one by hand.</p>
-            </div>
-          )}
           <Card pad={false} title="Adjust numbers" subtitle="Correct an account's opening balance or top-ups (money put in) for a year. Leave blank to use the computed value (shown faded). The totals above add these up.">
             <CrossTable className="overflow-x-auto pb-4">
               <table className="w-full text-sm">
@@ -153,8 +136,9 @@ export default function Portfolio() {
   const del = useDelete(id => `/api/holdings/${id}`);
   const [sel, setSel] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>({ k: 'value', dir: -1 });
-  const [tab, setTab] = useState<'positions' | 'yearly' | 'edit'>('positions');
-  const [allAccts, setAllAccts] = useState(false);
+  const [tab, setTab] = useState<'positions' | 'yearly' | 'edit'>('yearly');
+  const [year, setYear] = useState<number | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const snaps = useHoldingHistory().data ?? [];
   const balances = useAccountHistory().data ?? [];
   const [overrides, setOverrides] = useState<Overrides>(loadOverrides);
@@ -176,7 +160,7 @@ export default function Portfolio() {
   const saleAdj = useMemo(() => saleAdjustments(sales, id => accounts.some(a => a.id === id)), [sales, accounts]);
   // Per account: deposits recorded in the monthly entry (an account's first year also holds everything deposited before, so enter it by hand),
   // then the hand-corrected opening balance / top-ups on top.
-  const scope = useMemo(() => (allAccts ? accounts : accounts.filter(a => a.id === accId)).map(a => ({ id: a.id, label: `${people.find(p => p.id === a.person_id)?.name ?? ''} ${a.name}`.trim() })), [accounts, accId, allAccts, people]);
+  const scope = useMemo(() => accounts.map(a => ({ id: a.id, label: `${people.find(p => p.id === a.person_id)?.name ?? ''} ${a.name}`.trim() })), [accounts, people]);
   const perAcct = useMemo(() => {
     const out: Record<number, YearStat[]> = {};
     for (const a of scope) {
@@ -193,6 +177,13 @@ export default function Portfolio() {
     return out;
   }, [scope, depositRows, balances, snaps, overrides, saleAdj]);
   const yearly = useMemo(() => combineYears(scope.map(a => perAcct[a.id] ?? [])), [scope, perAcct]);
+  const shownYear = year !== null && yearly.some(y => y.year === year) ? year : yearly[yearly.length - 1]?.year ?? 0;
+  const pick = (id: number, t?: 'positions' | 'yearly' | 'edit') => {
+    setSel(id); if (t) setTab(t);
+    setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
+  // a year's total needs a top-up figure for every account: list the accounts still missing one
+  const gaps = scope.map(a => ({ a, years: (perAcct[a.id] ?? []).filter(y => y.contributions === null).map(y => y.year) })).filter(g => g.years.length);
   const setOverride = (id: number, year: number, field: keyof Override, v: number | null) => setOverrides(all => {
     const cur = { ...(all[id]?.[year] ?? {}) };
     if (v === null) delete cur[field]; else cur[field] = v;
@@ -235,19 +226,35 @@ export default function Portfolio() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="ETF portfolio" subtitle="Positions per account: profit, daily change, exposure and drift vs your target."
+      <PageHeader title="ETF portfolio" subtitle="Yearly results first, then every account down to its positions."
         actions={<>
           <button className={btnGhost} onClick={() => setPaste('')}><ClipboardPaste size={16} />Paste table</button>
           <button className={btnCls} onClick={() => refresh()} disabled={busy}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Refresh prices</button>
         </>} />
 
-      <div className="flex flex-wrap gap-2">
-        {accounts.map(a => (
-          <button key={a.id} onClick={() => setSel(a.id)}
-            className={`rounded-xl border px-4 py-2 text-sm font-medium ${a.id === accId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-            {a.type} <span className="text-slate-400">· {owner(a.person_id)}{a.name ? ` · ${a.name}` : ''}</span>
-          </button>
-        ))}
+      {yearly.length > 0 ? (
+        <>
+          <YearlyHero stats={yearly} year={shownYear} setYear={setYear} />
+          {gaps.length > 0 && (
+            <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+              <p className="font-semibold">Some returns are blank: top-ups (money you put in) are missing</p>
+              <p className="mt-1 text-amber-800">A year needs a top-up figure for <b>every</b> account to show profit and return. Tap an account to enter them under Adjust numbers. Months you close on Monthly entry fill this in, except an account's first year, which you enter by hand.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {gaps.map(g => <button key={g.a.id} type="button" onClick={() => pick(g.a.id, 'yearly')} className="rounded-full bg-white px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100">{g.a.label} · {g.years.join(', ')}</button>)}
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <EmptyState title="No yearly history yet" text="Yearly results are built from the daily account balances saved each day the app is open." />
+      )}
+
+      <div>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="display text-2xl text-slate-900">By account</h2>
+          <p className="text-xs text-slate-500">{shownYear ? `${shownYear} return · pick one to drill down` : 'pick one to drill down'}</p>
+        </div>
+        <AccountCards accounts={accounts.map(a => ({ id: a.id, type: a.type, owner: owner(a.person_id), name: a.name }))} perAcct={perAcct} year={shownYear} sel={accId} onSelect={id => pick(id)} />
       </div>
 
       {paste !== null && (
@@ -266,6 +273,13 @@ export default function Portfolio() {
         </Card>
       )}
 
+      <div ref={detailRef} className="scroll-mt-4 flex flex-wrap items-end justify-between gap-2 border-t border-slate-200 pt-6">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Account detail</p>
+          <h2 className="display text-3xl text-slate-900">{acct?.type}{acct?.name && acct.name !== acct.type ? ` · ${acct.name}` : ''} <span className="text-slate-400">· {owner(acct?.person_id ?? 0)}</span></h2>
+        </div>
+      </div>
+
       {!rows.length && tab === 'positions' ? (
         <EmptyState title="No holdings yet" text="Paste your spreadsheet table or add positions manually in the Edit tab."
           action={<button className={btnCls} onClick={() => setTab('edit')}><Plus size={16} />Add holdings</button>} />
@@ -282,7 +296,7 @@ export default function Portfolio() {
           <Tabs tabs={[{ id: 'positions', label: 'Positions' }, { id: 'yearly', label: 'Yearly' }, { id: 'edit', label: 'Edit holdings' }]} value={tab} onChange={setTab} />
 
           {tab === 'yearly' ? (
-            <YearlyView stats={yearly} allAccts={allAccts} setAllAccts={setAllAccts} scope={scope} perAcct={perAcct} overrides={overrides} setOverride={setOverride} />
+            <YearlyView stats={perAcct[accId] ?? []} scope={scope.filter(a => a.id === accId)} perAcct={perAcct} overrides={overrides} setOverride={setOverride} />
           ) : tab === 'positions' ? (
             <>
               <Card title="Positions" subtitle="The bar shows each holding's share of the portfolio; the dark marker is your ideal %.">

@@ -327,3 +327,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 .tab-item::before { inset: auto; left: 50%; top: -7px; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--marigold); transform: scaleX(.4); }
 .tab-item[data-active=true]::before { transform: none; }
 @media (prefers-reduced-motion: reduce) { .tile, .page-title { animation: none !important; } }
+
+/* yearly hero bars grow out of the zero line */
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.grow-y { transform-origin: var(--o, bottom); animation: grow-y .8s cubic-bezier(.2,.7,.2,1) backwards .15s; }
+@media (prefers-reduced-motion: reduce) { .grow-y { animation: none !important; } }
