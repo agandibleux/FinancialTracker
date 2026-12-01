@@ -160,7 +160,7 @@ function AccountBuys({ item, holdings, rows, sug, year, month }: { item: BuyItem
                       <div className="absolute inset-y-0 left-0 rounded-full bg-emerald-500" style={{ width: `${Math.min(100, l.before)}%` }} />
                       <div className="absolute -inset-y-1 w-0.5 rounded bg-slate-700" style={{ left: `${Math.min(100, l.target)}%` }} title={`Ideal ${pct(l.target)}`} />
                     </div>
-                    <p className="tabular mt-1.5 text-xs text-slate-500" title="Share of everything held in this account (cash excluded), before and after this purchase">{pct(l.before)} → <b className="text-slate-800">{pct(l.after)}</b> · ideal {pct(l.target)}{l.planAfter > l.target * 1.5 + 3 && <span className="ml-1.5 font-semibold text-amber-600">above ideal: bought to close your asset-class / geography gap</span>}</p>
+                    <p className="tabular mt-1.5 text-xs text-slate-500" title="Share of everything held in this account (cash excluded), before and after this purchase">{pct(l.before)} → <b className="text-slate-800">{pct(l.after)}</b> · ideal {pct(l.target)}{l.after > l.target + 3 && <span className="ml-1.5 font-semibold text-amber-600">over its ideal: bought to close your asset-class / geography gap</span>}</p>
                   </div>
                 </li>
               ))}
