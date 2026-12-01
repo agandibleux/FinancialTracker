@@ -11,6 +11,8 @@ import type { Holding } from '../lib/types';
 import { toast } from '../lib/toast';
 import { SOURCES, googleUrl, yahooUrl } from '../lib/source';
 import { Positions, type Sort } from '../components/Positions';
+import { SellDialog } from '../components/SellDialog';
+import { loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
 import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, PageHeader, Tabs, btnCls, btnGhost, inputCls } from '../components/ui';
 
 /** Known totals invested per year, keyed by account id: the Non-registered ETF account's 2025 (opened with $0, $29,050 put in, ended at $34,601.28). */
@@ -168,6 +170,11 @@ export default function Portfolio() {
     return (typeof x === 'string' ? x.localeCompare(y as string) : (x as number) - (y as number)) * sort.dir;
   }), [rows, sort]);
   const depositRows = useDeposits().data ?? [];
+  const allAccounts = useAccounts().data ?? [];
+  const [sales, setSalesState] = useState<Sale[]>(loadSales);
+  const setSales = (s: Sale[]) => { setSalesState(s); storeSales(s); };
+  const [selling, setSelling] = useState<Row | null>(null);
+  const saleAdj = useMemo(() => saleAdjustments(sales, id => accounts.some(a => a.id === id)), [sales, accounts]);
   // Per account: deposits recorded in the monthly entry (an account's first year also holds everything deposited before, so enter it by hand),
   // then the hand-corrected opening balance / top-ups on top.
   const scope = useMemo(() => (allAccts ? accounts : accounts.filter(a => a.id === accId)).map(a => ({ id: a.id, label: `${people.find(p => p.id === a.person_id)?.name ?? ''} ${a.name}`.trim() })), [accounts, accId, allAccts, people]);
@@ -180,10 +187,12 @@ export default function Portfolio() {
       if (years.length) delete saved[Math.min(...years)];
       const ov = overrides[a.id] ?? {}, deposits = { ...saved }, starts: Record<number, number> = {};
       for (const [y, o] of Object.entries(ov)) { if (o.deposit !== undefined) deposits[Number(y)] = o.deposit; if (o.start !== undefined) starts[Number(y)] = o.start; }
+      // sales that moved money out of / into this account: keep them from showing up as market loss / gain (only where net deposits are known)
+      for (const [y, v] of Object.entries(saleAdj[a.id] ?? {})) if (deposits[Number(y)] !== undefined) deposits[Number(y)] += v;
       out[a.id] = yearlyStats(balances, snaps, new Set([a.id]), deposits, starts);
     }
     return out;
-  }, [scope, depositRows, balances, snaps, overrides]);
+  }, [scope, depositRows, balances, snaps, overrides, saleAdj]);
   const yearly = useMemo(() => combineYears(scope.map(a => perAcct[a.id] ?? [])), [scope, perAcct]);
   const setOverride = (id: number, year: number, field: keyof Override, v: number | null) => setOverrides(all => {
     const cur = { ...(all[id]?.[year] ?? {}) };
@@ -278,8 +287,30 @@ export default function Portfolio() {
           ) : tab === 'positions' ? (
             <>
               <Card title="Positions" subtitle="The bar shows each holding's share of the portfolio; the dark marker is your ideal %.">
-                <Positions rows={sorted} sort={sort} setSort={setSort} totals={{ value, cost, day }} />
+                <Positions rows={sorted} sort={sort} setSort={setSort} totals={{ value, cost, day }} onSell={setSelling} />
               </Card>
+
+              {selling && <SellDialog row={selling} accounts={allAccounts} people={people} holdings={holdings} onClose={() => setSelling(null)} onSold={s => setSales([s, ...sales])} />}
+
+              {sales.length > 0 && (() => {
+                const label = (id: number) => { const a = allAccounts.find(x => x.id === id); return a ? `${a.type}${a.name && a.name !== a.type ? ` · ${a.name}` : ''}` : 'account'; };
+                const where = (d: Sale['dest']) => d.kind === 'same' ? 'stayed as cash' : d.kind === 'out' ? 'taken out' : `→ ${label(d.account_id)}`;
+                const realized = sum(sales.map(x => x.gain));
+                return (
+                  <Card title="Sales" subtitle="Recorded here when you sell a position. Realized gain uses your average cost."
+                    right={<span className={`tabular text-sm font-semibold ${tone(realized)}`}>{realized >= 0 ? '+' : ''}{money(realized)} realized</span>}>
+                    <ul className="divide-y divide-slate-100">
+                      {sales.map(x => (
+                        <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
+                          <span className="min-w-0"><b className="text-slate-900">{x.ticker}</b> <span className="text-slate-500">{x.shares} sh @ {money(x.price)} · {x.date} · {label(x.account_id)} {where(x.dest)}</span></span>
+                          <span className="flex items-center gap-3"><span className="tabular text-slate-700">{money(x.proceeds)}</span><span className={`tabular w-24 text-right font-semibold ${tone(x.gain)}`}>{x.gain >= 0 ? '+' : ''}{money(x.gain)}</span>
+                            <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600" title="Remove from this list only. Holdings are not changed." onClick={() => setSales(sales.filter(y => y.id !== x.id))}>remove</button></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                );
+              })()}
 
               <div className="grid gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-4">
                 <Mix title="By location" data={exposure(rows, GEO)} />

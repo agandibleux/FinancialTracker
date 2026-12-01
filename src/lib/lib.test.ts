@@ -4,6 +4,7 @@ import { allocate, planRoom, splitToAccounts } from './allocation';
 import { buildProjection, projectYear } from './projection';
 import type { Category, Holding } from './types';
 import { enrich } from './portfolio';
+import { saleAdjustments, type Sale } from './sales';
 import { suggestBuys, suggestBuysGeo, suggestBuysMix, CLS_KEYS, GEO_KEYS } from './rebalance';
 
 const cats: Category[] = [
@@ -267,5 +268,19 @@ describe('suggestBuysMix priority', () => {
     ]);
     expect(out.byAccount.get(1)!.lines[0].ticker).toBe('CAB');
     expect(out.after[0].bonds).toBeGreaterThan(out.before[0].bonds);
+  });
+});
+
+describe('saleAdjustments', () => {
+  const sale = (dest: Sale['dest'], proceeds = 1000): Sale => ({ id: 'x', date: '2026-11-05', account_id: 1, ticker: 'A', shares: 10, price: 100, proceeds, cost: 800, gain: 200, dest });
+  const invest = (id: number) => id !== 9;
+  it('ignores money that stays in the account', () => {
+    expect(saleAdjustments([sale({ kind: 'same' })], invest)).toEqual({});
+  });
+  it('moves net deposits between two investing accounts', () => {
+    expect(saleAdjustments([sale({ kind: 'account', account_id: 2 })], invest)).toEqual({ 1: { 2026: -1000 }, 2: { 2026: 1000 } });
+  });
+  it('only removes from the source when money goes to savings or out', () => {
+    expect(saleAdjustments([sale({ kind: 'account', account_id: 9 }), sale({ kind: 'out' }, 500)], invest)).toEqual({ 1: { 2026: -1500 } });
   });
 });

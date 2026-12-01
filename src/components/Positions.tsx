@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, HandCoins, TrendingDown, TrendingUp } from 'lucide-react';
 import { money } from '../lib/calc';
 import type { Row } from '../lib/portfolio';
 import { googleUrl, yahooUrl } from '../lib/source';
@@ -25,7 +25,7 @@ function Stat({ label, children, cls = '' }: { label: string; children: React.Re
   return <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">{label}</p><p className={`tabular mt-0.5 text-sm font-medium text-slate-800 ${cls}`}>{children}</p></div>;
 }
 
-function PositionCard({ r, i, scale }: { r: Row; i: number; scale: number }) {
+function PositionCard({ r, i, scale, onSell }: { r: Row; i: number; scale: number; onSell?: (r: Row) => void }) {
   const [open, setOpen] = useState(false);
   const c = COLORS[i % COLORS.length], note = driftNote(r), up = r.gain >= 0;
   const fill = Math.min(100, (r.weight / scale) * 100), mark = r.target_pct ? Math.min(100, (r.target_pct / scale) * 100) : null;
@@ -79,9 +79,12 @@ function PositionCard({ r, i, scale }: { r: Row; i: number; scale: number }) {
         {r.prev_close > 0 && <span className={`tabular rounded-full px-2.5 py-1 text-xs font-semibold ${r.dayChange >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{money(r.dayChange)} today</span>}
       </div>
 
-      <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-3 inline-flex min-h-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800">
-        {open ? 'Hide details' : 'Details'}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex min-h-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800">
+          {open ? 'Hide details' : 'Details'}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {onSell && r.shares > 0 && <button type="button" onClick={() => onSell(r)} className="inline-flex min-h-0 items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"><HandCoins size={13} />Sell</button>}
+      </div>
       {open && (
         <dl className="mt-3 grid grid-cols-3 gap-x-4 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-6">
           <Stat label="Shares">{r.shares}</Stat>
@@ -96,7 +99,7 @@ function PositionCard({ r, i, scale }: { r: Row; i: number; scale: number }) {
   );
 }
 
-export function Positions({ rows, sort, setSort, totals }: { rows: Row[]; sort: Sort; setSort: (s: Sort) => void; totals: { value: number; cost: number; day: number } }) {
+export function Positions({ rows, sort, setSort, totals, onSell }: { rows: Row[]; sort: Sort; setSort: (s: Sort) => void; totals: { value: number; cost: number; day: number }; onSell?: (r: Row) => void }) {
   const scale = Math.max(10, ...rows.map(r => Math.max(r.weight, r.target_pct))) * 1.1;
   const profit = totals.value - totals.cost;
   return (
@@ -114,7 +117,7 @@ export function Positions({ rows, sort, setSort, totals }: { rows: Row[]; sort: 
         })}
       </div></div>
 
-      <ul className="space-y-3">{rows.map((r, i) => <PositionCard key={r.id ?? r.ticker} r={r} i={i} scale={scale} />)}</ul>
+      <ul className="space-y-3">{rows.map((r, i) => <PositionCard key={r.id ?? r.ticker} r={r} i={i} scale={scale} onSell={r.ticker.trim().toUpperCase() === 'CASH' ? undefined : onSell} />)}</ul>
 
       <div className="mt-3 grid grid-cols-3 gap-3 rounded-2xl p-4 text-white sm:p-5" style={{ background: 'linear-gradient(135deg,#16294a,#0e1a2e)' }}>
         <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/60">Total value</p><p className="tabular mt-1 truncate text-base font-semibold sm:text-xl">{money(totals.value)}</p></div>
