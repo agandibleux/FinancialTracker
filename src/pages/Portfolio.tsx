@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ClipboardPaste, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CalendarDays, ClipboardPaste, Plus, RefreshCw, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccountHistory, useAccounts, useDelete, useDeposits, useHoldingHistory, useHoldings, usePeople, useSave } from '../api';
 import { apiFetch } from '../local/routes';
@@ -202,7 +202,7 @@ export default function Portfolio() {
   const [draft, setDraft] = useState<Record<number, Holding>>({});
 
   const value = sum(rows.map(r => r.value)), cost = sum(rows.map(r => r.cost));
-  const day = sum(rows.map(r => r.dayChange)), income = sum(rows.map(r => r.incomeYear)), fees = sum(rows.map(r => r.feeYear));
+  const day = sum(rows.map(r => r.dayChange));
   const lastDate = rows.map(r => r.price_date).filter(Boolean).sort().pop();
 
   const refresh = async (silent = false) => {
@@ -294,13 +294,18 @@ export default function Portfolio() {
           action={<button className={btnCls} onClick={() => setTab('edit')}><Plus size={16} />Add holdings</button>} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            <Kpi label="Market value" value={money(value)} tone="blue" hint={lastDate ? `prices ${lastDate}` : 'prices not refreshed'} />
-            <Kpi label="Total profit" value={`${cost ? (value - cost >= 0 ? '+' : '') : ''}${money(value - cost)}`} tone={value >= cost ? 'green' : 'rose'} delta={cost ? ((value - cost) / cost) * 100 : null} hint={`cost ${money(cost, 0)}`} />
-            <Kpi label="Today" value={`${day >= 0 ? '+' : ''}${money(day)}`} tone={day >= 0 ? 'green' : 'rose'} delta={value - day ? (day / (value - day)) * 100 : null} />
-            <Kpi label="Yearly income" value={money(income, 0)} tone="violet" hint={`${value ? ((income / value) * 100).toFixed(2) : 0}% yield`} />
-            <Kpi label="Yearly fees" value={money(fees, 0)} tone="amber" hint={`${value ? ((fees / value) * 100).toFixed(2) : 0}% MER`} />
-          </div>
+          {(() => {
+            const yr = new Date().getFullYear(), ys = (perAcct[accId] ?? []).find(y => y.year === yr);
+            const profit = ys?.profit ?? null;
+            return (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 [&>:first-child]:col-span-2 lg:[&>:first-child]:col-span-1">
+                <Kpi label="Market value" icon={Wallet} value={money(value)} tone="blue" hint={lastDate ? `prices ${lastDate}` : 'prices not refreshed'} />
+                <Kpi label={`Profit ${yr}`} icon={TrendingUp} value={profit === null ? '–' : `${profit >= 0 ? '+' : ''}${money(profit)}`} tone={profit === null ? 'indigo' : profit >= 0 ? 'green' : 'rose'}
+                  delta={ys?.returnPct ?? null} hint={profit === null ? 'top-ups missing' : 'this year only'} />
+                <Kpi label="Today" icon={CalendarDays} value={`${day >= 0 ? '+' : ''}${money(day)}`} tone={day >= 0 ? 'green' : 'rose'} delta={value - day ? (day / (value - day)) * 100 : null} />
+              </div>
+            );
+          })()}
 
           <Tabs tabs={[{ id: 'positions', label: 'Positions' }, { id: 'yearly', label: 'Yearly' }, { id: 'edit', label: 'Edit holdings' }]} value={tab} onChange={setTab} />
 
