@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Download, Minus } from 'lucide-react';
-import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAccountHistory, useAccounts, usePeople } from '../api';
 import { accountHistoryCsv } from '../local/routes';
 import { downloadBlob } from '../local/download';
 import { money, sum } from '../lib/calc';
-import { ACCOUNT_META, ACCOUNT_TYPES, isInvested, type AccountType } from '../lib/types';
+import { ACCOUNT_META, isInvested, type AccountType } from '../lib/types';
 import { COLORS, Card, ChartTooltip, Kpi, PageHeader, btnGhost } from '../components/ui';
 
 
@@ -15,7 +15,6 @@ export default function Accounts() {
   const history = useAccountHistory().data ?? [];
 
   const total = sum(accounts.map(a => a.balance));
-  const byType = ACCOUNT_TYPES.map(t => ({ type: t, name: ACCOUNT_META[t].label, value: sum(accounts.filter(a => a.type === t).map(a => a.balance)) })).filter(x => x.value > 0);
   const registered = sum(accounts.filter(a => ['TFSA', 'RRSP', 'FHSA'].includes(a.type)).map(a => a.balance));
   const invested = sum(accounts.filter(a => isInvested(a.type)).map(a => a.balance));
 
@@ -50,10 +49,7 @@ export default function Accounts() {
         <Kpi label="Change over history" value={`${growth >= 0 ? '+' : ''}${money(growth)}`} hint={`${dates.length} daily snapshot${dates.length === 1 ? '' : 's'}`} tone="amber" />
       </div>
 
-      <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
-        <NetWorthChart series={series} accounts={accounts} label={label} />
-        <AllocationToday byType={byType} total={total} />
-      </div>
+      <NetWorthChart series={series} accounts={accounts} label={label} />
 
       <DailyHistory series={series} accounts={accounts} label={label} />
     </div>
@@ -71,7 +67,7 @@ function NetWorthChart({ series, accounts, label }: { series: Row[]; accounts: {
   const view = useMemo(() => series.slice(-n).map(r => ({ date: r.name as string, total: r.total as number, row: r })), [series, n]);
 
   if (series.length < 2) return (
-    <Card title="Net worth over time" className="xl:col-span-2">
+    <Card title="Net worth over time">
       <p className="text-sm text-slate-500">History started {(series[0]?.name as string) ?? 'today'}. Each day the app is open adds a point here.</p>
     </Card>
   );
@@ -86,7 +82,7 @@ function NetWorthChart({ series, accounts, label }: { series: Row[]; accounts: {
     .filter(x => x.v > 0);
 
   return (
-    <Card title="Net worth over time" subtitle="Touch or hover the chart to read any day" className="xl:col-span-2">
+    <Card title="Net worth over time" subtitle="Touch or hover the chart to read any day">
       <div className="space-y-4">
         <div className="inline-flex gap-1 rounded-2xl bg-slate-200/60 p-1">
           {RANGES.map(([id]) => (
@@ -309,67 +305,3 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
   );
 }
 
-/* ---------------- Allocation today: a donut grouped by what the money is for ---------------- */
-const GROUPS = [['Cash', 'Ready to spend'], ['Investing', 'Growing for the long run'], ['Home', 'Your house plans']] as const;
-
-function AllocationToday({ byType, total }: { byType: { type: AccountType; name: string; value: number }[]; total: number }) {
-  const [active, setActive] = useState<AccountType | null>(null);
-  const shown = active ? byType.find(x => x.type === active) : null;
-  const pct = (v: number) => (total ? (v / total) * 100 : 0);
-  return (
-    <Card title="Allocation today" subtitle="Where your net worth sits right now">
-      {byType.length === 0 ? <p className="text-sm text-slate-500">Add accounts in Settings to see your allocation.</p> : (
-        <div className="space-y-5">
-          <div className="cq relative mx-auto aspect-square w-full max-w-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={byType} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={2} cornerRadius={6} stroke="none" isAnimationActive={false}
-                  onMouseEnter={(_: unknown, i: number) => setActive(byType[i].type)} onMouseLeave={() => setActive(null)}>
-                  {byType.map(x => <Cell key={x.type} fill={ACCOUNT_META[x.type].color} opacity={active && active !== x.type ? 0.35 : 1} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 grid place-items-center px-[22%] text-center">
-              <div className="min-w-0">
-                <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{shown ? shown.name : 'Net worth'}</p>
-                <p className="display tabular text-[clamp(1.1rem,9cqi,1.9rem)] leading-tight text-slate-900">{money(shown ? shown.value : total)}</p>
-                {shown && <p className="text-xs font-semibold text-slate-500">{pct(shown.value).toFixed(0)}%</p>}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {GROUPS.map(([g, sub]) => {
-              const items = byType.filter(x => ACCOUNT_META[x.type].group === g);
-              if (!items.length) return null;
-              const gt = sum(items.map(x => x.value));
-              return (
-                <div key={g}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{g} <span className="font-medium normal-case tracking-normal text-slate-400">· {sub}</span></p>
-                    <p className="tabular whitespace-nowrap text-xs font-semibold text-slate-500">{pct(gt).toFixed(0)}%</p>
-                  </div>
-                  <ul className="space-y-1.5">
-                    {items.map(x => (
-                      <li key={x.type} onMouseEnter={() => setActive(x.type)} onMouseLeave={() => setActive(null)}
-                        className={`rounded-2xl border p-3 transition ${active === x.type ? 'border-slate-300 bg-slate-50' : 'border-slate-200/70 bg-white'}`}>
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800"><i className="h-3 w-3 shrink-0 rounded-full" style={{ background: ACCOUNT_META[x.type].color }} /><span className="min-w-0">{x.name}</span></span>
-                          <span className="tabular whitespace-nowrap text-sm font-semibold text-slate-900">{money(x.value)}</span>
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${pct(x.value)}%`, background: ACCOUNT_META[x.type].color }} /></div>
-                          <span className="tabular w-9 text-right text-xs text-slate-500">{pct(x.value).toFixed(0)}%</span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </Card>
-  );
-}
