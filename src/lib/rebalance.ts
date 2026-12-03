@@ -103,6 +103,9 @@ export function geoMix(rows: Row[]): Geo {
   return out;
 }
 
+/** What a holding is worth for the portfolio mix: its market value, or its cost when no price has come in yet (so it is never silently left out). */
+export const mixValue = (r: Row) => (r.value > 0 ? r.value : r.shares * r.avg_price);
+
 export const CLS_KEYS = ['stocks', 'bonds', 'other_cls'] as const;
 export const CLS_LABEL: Record<typeof CLS_KEYS[number], string> = { stocks: 'Stocks', bonds: 'Bonds', other_cls: 'Other (gold…)' };
 export type Mix = Record<string, number>;
@@ -111,8 +114,8 @@ export interface MixDim { keys: readonly string[]; target: Mix; weight: number }
 /** Value-weighted mix (in %) over any set of percentage columns of the holdings; cash is ignored. */
 export function mixOf(rows: Row[], keys: readonly string[]): Mix {
   const held = rows.filter(r => !isCash(r));
-  const total = held.reduce((s, r) => s + r.value, 0);
-  return Object.fromEntries(keys.map(k => [k, total ? held.reduce((s, r) => s + (r.value * (((r as any)[k] as number) ?? 0)) / 100, 0) / total * 100 : 0]));
+  const total = held.reduce((s, r) => s + mixValue(r), 0);
+  return Object.fromEntries(keys.map(k => [k, total ? held.reduce((s, r) => s + (mixValue(r) * (((r as any)[k] as number) ?? 0)) / 100, 0) / total * 100 : 0]));
 }
 
 export interface GeoAccount { id: number; rows: Row[]; budget: number }
@@ -130,11 +133,11 @@ export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.0
   const elig = held.map(h => h.filter(r => r.target_pct > 0 && r.price > 0));
   const budgets = accts.map(a => Math.max(0, a.budget));
   const total0 = elig.map(e => e.reduce((s, r) => s + r.value, 0)); // the plan: ETFs with an Ideal %
-  const V = held.flat().reduce((s, r) => s + r.value, 0); // everything held, off-plan ETFs included (they count toward asset class and geography)
+  const V = held.flat().reduce((s, r) => s + mixValue(r), 0); // everything held, off-plan ETFs included (they count toward asset class and geography)
   const T = V + budgets.reduce((s, x) => s + x, 0);
   const Ta = total0.map((t, a) => t + budgets[a]);
   const col = (r: Row, k: string) => (((r as any)[k] as number) ?? 0) / 100;
-  const G = dims.map(d => d.keys.map(k => held.flat().reduce((s, r) => s + r.value * col(r, k), 0)));
+  const G = dims.map(d => d.keys.map(k => held.flat().reduce((s, r) => s + mixValue(r) * col(r, k), 0)));
   const tgt = dims.map(d => d.keys.map(k => (T * (d.target[k] ?? 0)) / 100));
   const sh = elig.map(e => e.map(() => 0));
   const cash = [...budgets];

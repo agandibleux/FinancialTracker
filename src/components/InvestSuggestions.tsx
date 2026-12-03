@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { useHoldings, useSave } from '../api';
 import { MONTHS, money } from '../lib/calc';
 import { enrich, type Row } from '../lib/portfolio';
-import { CASH_TICKER, CLS_KEYS, CLS_LABEL, GEO_KEYS, GEO_LABEL, isCash, mixOf, newAvgPrice, suggestBuys, suggestBuysMix, type Mix, type MixDim, type Suggestion } from '../lib/rebalance';
+import { CASH_TICKER, CLS_KEYS, CLS_LABEL, GEO_KEYS, GEO_LABEL, isCash, mixOf, mixValue, newAvgPrice, suggestBuys, suggestBuysMix, type Mix, type MixDim, type Suggestion } from '../lib/rebalance';
 import { Card, MoneyInput, btnCls } from './ui';
 import type { AccountBalance as Account, Holding } from '../lib/types';
 
@@ -209,9 +209,9 @@ const loadPrefs = (): Prefs => {
 };
 
 /** A target mix for the whole portfolio: you set the first two, the third is the remainder. */
-function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, after }: {
+function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, after, rows, missing }: {
   step: number; title: string; hint: string; keys: readonly string[]; labels: Record<string, string>;
-  pref: Pref; setPref: (p: Pref) => void; before: Mix; after: Mix | null;
+  pref: Pref; setPref: (p: Pref) => void; before: Mix; after: Mix | null; rows: { name: string; value: number; split: number }[]; missing: { name: string; value: number }[];
 }) {
   const rest = Math.max(0, Math.round((100 - pref.a - pref.b) * 10) / 10);
   const over = pref.a + pref.b > 100.05;
@@ -245,6 +245,13 @@ function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, afte
           </div>
         ))}
       </div>
+      <details className="mt-3 text-xs text-slate-600">
+        <summary className="cursor-pointer select-none font-medium text-slate-500">What this counts: {rows.length} holdings, {money(rows.reduce((t, r) => t + r.value, 0), 0)}, every account, ideal or not</summary>
+        <ul className="tabular mt-2 space-y-1">
+          {rows.map((r, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{r.name}</span><span className="shrink-0">{money(r.value, 0)} · {r.split === 0 ? <b className="text-amber-700">split not set</b> : `${r.split.toFixed(0)}% ${labels[keys[0]]}`}</span></li>)}
+        </ul>
+        {missing.length > 0 && <p className="mt-2 text-amber-700">Not counted (no holdings entered): {missing.map(m => `${m.name} ${money(m.value, 0)}`).join(', ')}. Add its holdings on the ETF page so it is included.</p>}
+      </details>
       {over && <p className="mt-2 text-xs text-amber-700">The first two can't add up to more than 100%.</p>}
       <div className="mt-2 flex justify-end"><button type="button" className="text-xs text-indigo-600 underline" onClick={() => setPref({ ...pref, a: Math.round(before[keys[0]]), b: Math.round(before[keys[1]]) })}>use my current mix</button></div>
     </div>
@@ -272,7 +279,12 @@ export default function InvestSuggestions({ year, month, items, allAccounts, loc
     const byAccount = new Map<number, { rows: Row[]; sug: Suggestion }>();
     for (const a of accts) byAccount.set(a.id, { rows: a.rows, sug: res ? res.byAccount.get(a.id)! : suggestBuys(a.rows, budgetOf(a.id)) });
     const pick = (keys: readonly string[], p: Pref) => ({ before: mixOf(allRows, keys), after: res && valid(p) ? res.after[dims.findIndex(d => d.keys === keys)] : null });
-    return { byAccount, cls: pick(CLS_KEYS, prefs.cls), geo: pick(GEO_KEYS, prefs.geo) };
+    const detail = (keys: readonly string[]) => allRows.filter(r => !isCash(r) && mixValue(r) > 0).sort((x, y) => mixValue(y) - mixValue(x))
+      .map(r => ({ name: r.ticker, value: mixValue(r), split: (r as any)[keys[0]] as number ?? 0, all: keys.reduce((t, k) => t + (((r as any)[k] as number) ?? 0), 0) }))
+      .map(r => ({ name: r.name, value: r.value, split: r.all === 0 ? 0 : r.split }));
+    // invested accounts with a balance but no holdings entered: invisible to the mix
+    const missing = allAccounts.filter(a => a.balance > 1 && !holdings.some(h => h.account_id === a.id && !isCash(h) && h.shares > 0)).map(a => ({ name: `${a.type}${a.name && a.name !== a.type ? ` ${a.name}` : ''}`, value: a.balance }));
+    return { byAccount, cls: pick(CLS_KEYS, prefs.cls), geo: pick(GEO_KEYS, prefs.geo), clsRows: detail(CLS_KEYS), geoRows: detail(GEO_KEYS), missing };
   }, [holdings, allAccounts, shown.map(i => `${i.account.id}:${i.amount}`).join(','), JSON.stringify(prefs)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -280,8 +292,8 @@ export default function InvestSuggestions({ year, month, items, allAccounts, loc
       right={<span className="text-xs text-slate-400">Change each account's Ideal % right here</span>}>
       <div className="mb-4 space-y-3">
         <p className="text-xs text-slate-500">Targets for your <b>whole portfolio</b>, in priority order: asset class first, then geography. Each ETF's Ideal % decides whatever is left.</p>
-        <MixPanel step={1} title="Asset class target" hint="Stocks vs bonds vs other, across all accounts." keys={CLS_KEYS} labels={CLS_LABEL} pref={prefs.cls} setPref={p => setPrefs({ ...prefs, cls: p })} before={plan.cls.before} after={plan.cls.after} />
-        <MixPanel step={2} title="Geography target" hint="USA vs Canada vs other, across all accounts." keys={GEO_KEYS} labels={GEO_LABEL} pref={prefs.geo} setPref={p => setPrefs({ ...prefs, geo: p })} before={plan.geo.before} after={plan.geo.after} />
+        <MixPanel step={1} title="Asset class target" hint="Stocks vs bonds vs other, across all accounts." keys={CLS_KEYS} labels={CLS_LABEL} pref={prefs.cls} setPref={p => setPrefs({ ...prefs, cls: p })} before={plan.cls.before} after={plan.cls.after} rows={plan.clsRows} missing={plan.missing} />
+        <MixPanel step={2} title="Geography target" hint="USA vs Canada vs other, across all accounts." keys={GEO_KEYS} labels={GEO_LABEL} pref={prefs.geo} setPref={p => setPrefs({ ...prefs, geo: p })} before={plan.geo.before} after={plan.geo.after} rows={plan.geoRows} missing={plan.missing} />
       </div>
       {shown.length === 0
         ? <p className="text-sm text-slate-500">Nothing goes into an investing account yet. Raise the amount above, or check your ratios and contribution room.</p>
