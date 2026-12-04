@@ -32,7 +32,7 @@ export function SellDialog({ row, accounts, people, holdings, onClose, onSold }:
 
   const options: { id: string; title: string; hint: string }[] = [
     { id: 'same', title: `Stay in ${mine ? label(mine) : 'this account'} as cash`, hint: 'Kept as a CASH line you can invest next month' },
-    ...others.map(a => ({ id: `acc:${a.id}`, title: label(a), hint: isInvested(a.type) ? 'Added as cash in that investing account' : `Added to that account's balance (now ${money(a.balance, 0)})` })),
+    ...others.map(a => ({ id: `acc:${a.id}`, title: label(a), hint: isInvested(a.type) ? 'Added as cash in that investing account' : `Added to that account's balance (now ${money(a.balance)})` })),
     { id: 'out', title: 'Taken out of my accounts', hint: 'Spent or withdrawn. It leaves your total.' },
   ];
 

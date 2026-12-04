@@ -78,7 +78,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      <PageHeader title={`${person ? person + ' · ' : ''}${MONTHS[cur.month - 1]} ${cur.year}`} subtitle={`${gap == null ? 'You are on track to save' : 'You saved'} ${money(saved)}, ${rate.toFixed(0)}% of your income.`}
+      <PageHeader title={`${person ? person + ' · ' : ''}${MONTHS[cur.month - 1]} ${cur.year}`} subtitle={`${gap == null ? 'You are on track to save' : 'You saved'} ${money(saved)}, ${rate.toFixed(2)}% of your income.`}
         actions={<MonthNav year={cur.year} month={cur.month} months={[...months.filter(m => m.income > 0 || m.expenses > 0 || (m.year === cur.year && m.month === cur.month)), ...(months.some(m => m.year === cur.year && m.month === cur.month) ? [] : [cur])]} onChange={(y, m) => setSel({ y, m })} />} />
 
       {/* HERO: what did I save, and where did each dollar of income go */}
@@ -91,7 +91,7 @@ export default function Dashboard() {
               <p className="display tabular num-hero-c max-w-full"><CountUp value={saved} /></p>
               <p className="mt-0.5 text-base text-[#b9cbbf]">{cur.actual == null ? 'you will save' : 'saved'} this month</p>
             </div>
-            <HeroRing pct={rate} size={80} stroke={10} className="sm:scale-[1.15] sm:origin-right"><div><p className="text-xl font-semibold leading-none tabular"><CountUp value={rate} format={n => `${n.toFixed(0)}%`} /></p><p className="mt-0.5 text-[9px] uppercase tracking-widest text-indigo-100">of income</p></div></HeroRing>
+            <HeroRing pct={rate} size={80} stroke={10} className="sm:scale-[1.15] sm:origin-right"><div><p className="text-xl font-semibold leading-none tabular"><CountUp value={rate} format={n => `${n.toFixed(2)}%`} /></p><p className="mt-0.5 text-[9px] uppercase tracking-widest text-indigo-100">of income</p></div></HeroRing>
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             {cur.actual != null && <span className="rounded-full bg-white/15 px-3 py-1">Predicted <b>{money(cur.predicted)}</b></span>}
@@ -130,7 +130,7 @@ export default function Dashboard() {
                   <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p className="text-lg font-semibold leading-none text-slate-900">{byType.length}</p><p className="mt-0.5 text-[9px] uppercase tracking-widest text-slate-500">types</p></div></div>
                 </div>
                 <ul className="min-w-0 flex-1 space-y-1.5">{byType.map(({ t, v }, i) => (
-                  <li key={t} className="flex justify-between gap-2 text-xs"><span className="flex min-w-0 items-center gap-1.5 text-slate-600"><i className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} /><span className="truncate">{TYPE_LABEL[t]}</span><span className="text-slate-400">{((v / (netWorth || 1)) * 100).toFixed(0)}%</span></span><b className="tabular text-slate-900">{money(v, 0)}</b></li>))}</ul>
+                  <li key={t} className="flex justify-between gap-2 text-xs"><span className="flex min-w-0 items-center gap-1.5 text-slate-600"><i className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} /><span className="truncate">{TYPE_LABEL[t]}</span><span className="text-slate-400">{((v / (netWorth || 1)) * 100).toFixed(2)}%</span></span><b className="tabular text-slate-900">{money(v)}</b></li>))}</ul>
               </div>
             </>}
         </Card>
@@ -155,7 +155,7 @@ export default function Dashboard() {
             {ranked.slice(0, 6).map((r, i) => (
               <li key={r.name}>
                 <div className="mb-1 flex items-baseline justify-between text-sm"><span className="font-medium text-slate-700">{r.name}</span>
-                  <span className="tabular text-slate-900"><b>{money(r.value)}</b> <span className="text-xs text-slate-400">{((r.value / (cur.expenses || 1)) * 100).toFixed(0)}%</span></span></div>
+                  <span className="tabular text-slate-900"><b>{money(r.value)}</b> <span className="text-xs text-slate-400">{((r.value / (cur.expenses || 1)) * 100).toFixed(2)}%</span></span></div>
                 <div className="h-2 rounded-full bg-slate-100"><div className="grow h-full rounded-full" style={{ width: `${(r.value / maxRank) * 100}%`, background: COLORS[i % COLORS.length] }} /></div>
               </li>
             ))}
@@ -169,7 +169,7 @@ export default function Dashboard() {
           <ResponsiveContainer width="100%" height="100%" minHeight={220}>
             <BarChart data={trend} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
-              <XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v) / 1000}k`} />
+              <XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v < 0 ? "-" : ""}$${(Math.abs(v) / 1000).toFixed(2)}k`} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: '#1f5c4411' }} /><Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: '#64748b' }} />
               <ReferenceLine y={avgSaved} stroke="#64748b" strokeDasharray="5 5" />
               <ReferenceLine y={0} stroke="#cbd5e1" />

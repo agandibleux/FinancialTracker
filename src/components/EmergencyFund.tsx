@@ -19,18 +19,18 @@ export function EmergencyFund({ s, className = '' }: { s: EmergencyStatus; class
   const fill = Math.min(100, (s.pct / scale) * 100), mark = (100 / scale) * 100;
   const msg = s.state === 'unset' ? 'Enter a few months of spending to compute your target.'
     : s.state === 'on-target' ? 'Right where you want to be.'
-    : s.state === 'under' ? `Build ${money(-s.diff, 0)} more before investing extra.`
-    : `${money(s.diff, 0)} is free to move into TFSA, RRSP or FHSA.`;
+    : s.state === 'under' ? `Build ${money(-s.diff)} more before investing extra.`
+    : `${money(s.diff)} is free to move into TFSA, RRSP or FHSA.`;
   return (
     <Card className={className} title="Emergency fund" subtitle={`vs ${s.targetMonths} months of living costs`}
       right={<span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${st.chip}`}><ShieldCheck size={13} />{st.label}</span>}>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="display tabular num-lg text-slate-900"><CountUp value={s.cash} /></p>
-          <p className="text-xs text-slate-500">in savings · target <b className="text-slate-700">{money(s.target, 0)}</b></p>
+          <p className="text-xs text-slate-500">in savings · target <b className="text-slate-700">{money(s.target)}</b></p>
         </div>
         <p className="tabular shrink-0 text-xl font-semibold tracking-tight" style={{ color: st.bar }}>
-          {s.state === 'unset' ? '—' : s.state === 'on-target' ? '✓' : `${s.diff < 0 ? '−' : '+'}${money(Math.abs(s.diff), 0)}`}
+          {s.state === 'unset' ? '—' : s.state === 'on-target' ? '✓' : `${s.diff < 0 ? '−' : '+'}${money(Math.abs(s.diff))}`}
         </p>
       </div>
       <div className="relative mt-4 mb-1">
@@ -39,7 +39,7 @@ export function EmergencyFund({ s, className = '' }: { s: EmergencyStatus; class
         </div>
         <div className="absolute -top-1 h-5 w-[3px] -translate-x-1/2 rounded-full bg-slate-900 ring-2 ring-[var(--card)]" style={{ left: `${mark}%` }} title="Target" />
       </div>
-      <p className="tabular mt-3 text-xs text-slate-500"><b className="text-slate-800">{s.monthsCovered.toFixed(1)}</b> of {s.targetMonths} months · {money(s.monthlyCost, 0)}/mo · {Math.round(s.pct)}% funded</p>
+      <p className="tabular mt-3 text-xs text-slate-500"><b className="text-slate-800">{s.monthsCovered.toFixed(2)}</b> of {s.targetMonths} months · {money(s.monthlyCost)}/mo · {s.pct.toFixed(2)}% funded</p>
       <p className="mt-1.5 text-xs text-slate-600">{msg} <Link to="/settings" className="text-indigo-600 underline">change months</Link></p>
     </Card>
   );

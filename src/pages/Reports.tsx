@@ -63,14 +63,14 @@ export default function Reports() {
         <Kpi label="Expenses" value={money(expenses)} hint={`${money(expenses / n)} / month`} tone="rose" />
         <Kpi label="Avg living cost" value={money(living / n)} hint="fixed costs excluded" tone="amber" />
         <Kpi label="Predicted savings" value={money(predicted)} tone="blue" />
-        <Kpi label="Actual savings" value={money(actual)} hint={`${income ? ((actual / income) * 100).toFixed(0) : 0}% of income`} tone="violet" />
+        <Kpi label="Actual savings" value={money(actual)} hint={`${income ? ((actual / income) * 100).toFixed(2) : 0}% of income`} tone="violet" />
       </div>
 
       <Card title="Overview" subtitle={`${year}: what came in, what went out, what you kept`}>
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={rows.map(m => ({ name: MONTHS[m.month - 1].slice(0, 3), Income: Math.round(m.income), Spent: Math.round(m.expenses), Saved: m.actual == null ? 0 : Math.round(m.actual) }))} margin={{ left: -12, right: 4 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} tickFormatter={v => `${Math.round(v / 1000)}k`} />
+            <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} tickFormatter={v => `${(v / 1000).toFixed(2)}k`} />
             <Tooltip content={<ChartTooltip />} /><Legend />
             <Bar dataKey="Income" fill="#10b981" radius={[3, 3, 0, 0]} /><Bar dataKey="Spent" fill="#f43f5e" radius={[3, 3, 0, 0]} /><Bar dataKey="Saved" fill="#0ea5e9" radius={[3, 3, 0, 0]} />
           </BarChart>

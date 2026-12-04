@@ -38,7 +38,7 @@ export function suggestBuys(rows: Row[], amount: number): Suggestion {
     if (!elig.length) out.warning = 'No holding has an Ideal % and a price, so there is nothing to suggest.';
     return out;
   }
-  if (Math.abs(targetSum - 100) > 0.5) out.warning = `Ideal % add up to ${targetSum.toFixed(1)}%, not 100%. Suggestions follow the targets as entered.`;
+  if (Math.abs(targetSum - 100) > 0.5) out.warning = `Ideal % add up to ${targetSum.toFixed(2)}%, not 100%. Suggestions follow the targets as entered.`;
 
   // 1. dollar deficits against the post-contribution total
   const T = total0 + amount;
@@ -182,7 +182,7 @@ export function suggestBuysMix(accts: GeoAccount[], dims: MixDim[], lambda = 0.0
     byAccount.set(acc.id, {
       lines, leftover: Math.max(0, r2(budgets[a] - spent)), targetSum,
       warning: !elig[a].length ? 'No holding has an Ideal % and a price, so there is nothing to suggest.'
-        : Math.abs(targetSum - 100) > 0.5 ? `Ideal % add up to ${targetSum.toFixed(1)}%, not 100%.` : '',
+        : Math.abs(targetSum - 100) > 0.5 ? `Ideal % add up to ${targetSum.toFixed(2)}%, not 100%.` : '',
     });
   });
   const spentAll = budgets.reduce((s, b, a) => s + (b - cash[a]), 0);

@@ -55,8 +55,8 @@ export function Rule503020({ income, fixed, utility, everyday, oneOff, saved, mo
   const verdict = !worst
     ? `You hit 50/30/20 in ${month}. Needs, wants and savings are all inside their targets.`
     : worst.floor
-      ? `Savings came in ${Math.abs(worst.delta) < 1 ? 'just under' : `${money(Math.abs(worst.delta), 0)} short of`} the 20% target.`
-      : `${worst.key} ran ${money(worst.delta, 0)} over the ${worst.target}% target.`;
+      ? `Savings came in ${Math.abs(worst.delta) < 1 ? 'just under' : `${money(Math.abs(worst.delta))} short of`} the 20% target.`
+      : `${worst.key} ran ${money(worst.delta)} over the ${worst.target.toFixed(2)}% target.`;
   const unplaced = income - needs - wants - Math.max(0, saved);
 
   return (
@@ -71,17 +71,17 @@ export function Rule503020({ income, fixed, utility, everyday, oneOff, saved, mo
       <ul className="grid gap-4 md:grid-cols-3 md:gap-5">
         {rows.map(r => (
           <li key={r.key} title={r.hint} className="min-w-0">
-            <div className="flex items-baseline justify-between gap-2"><b className="text-sm text-slate-900">{r.key}</b><span className="text-[11px] text-slate-400">{r.floor ? '≥' : '≤'} {r.target}% · {money((r.target / 100) * income, 0)}</span></div>
-            <p className="tabular mt-1 flex items-baseline gap-2"><span className="display text-[30px] leading-none text-slate-900">{r.pct.toFixed(0)}%</span><span className="text-sm text-slate-500">{money(r.amount, 0)}</span></p>
+            <div className="flex items-baseline justify-between gap-2"><b className="text-sm text-slate-900">{r.key}</b><span className="text-[11px] text-slate-400">{r.floor ? '≥' : '≤'} {r.target.toFixed(2)}% · {money((r.target / 100) * income)}</span></div>
+            <p className="tabular mt-1 flex items-baseline gap-2"><span className="display text-[30px] leading-none text-slate-900">{r.pct.toFixed(2)}%</span><span className="text-sm text-slate-500">{money(r.amount)}</span></p>
             <div className="relative mt-2 h-2.5 rounded-full bg-slate-200/70">
               <div className="grow h-full rounded-full" style={{ width: `${Math.min(100, r.pct)}%`, background: BAR[r.v] }} />
-              <span className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-slate-900 ring-2 ring-[var(--card)]" style={{ left: `${r.target}%` }} title={`Target ${r.target}%`} />
+              <span className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-slate-900 ring-2 ring-[var(--card)]" style={{ left: `${r.target.toFixed(2)}%` }} title={`Target ${r.target.toFixed(2)}%`} />
             </div>
             <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${PILL[r.v]}`}>
               {r.v === 'good' ? <Check size={12} /> : <TriangleAlert size={12} />}
               {r.v === 'good'
-                ? (r.floor ? `${money(Math.abs(r.delta), 0)} above target` : `${money(Math.abs(r.delta), 0)} under target`)
-                : (r.floor ? `${money(Math.abs(r.delta), 0)} short` : `${money(r.delta, 0)} over`)}
+                ? (r.floor ? `${money(Math.abs(r.delta))} above target` : `${money(Math.abs(r.delta))} under target`)
+                : (r.floor ? `${money(Math.abs(r.delta))} short` : `${money(r.delta)} over`)}
             </span>
           </li>
         ))}
@@ -89,7 +89,7 @@ export function Rule503020({ income, fixed, utility, everyday, oneOff, saved, mo
 
       {Math.abs(unplaced) > income * 0.01 && (
         <p className="mt-4 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-500">
-          {money(Math.abs(unplaced), 0)} of income {unplaced > 0 ? 'is not accounted for, so some savings may not be recorded yet.' : 'was spent beyond what you earned.'}
+          {money(Math.abs(unplaced))} of income {unplaced > 0 ? 'is not accounted for, so some savings may not be recorded yet.' : 'was spent beyond what you earned.'}
         </p>
       )}
       {seeMonths && <Link to="/budget" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline">Compare other months <ArrowRight size={14} /></Link>}

@@ -29,7 +29,7 @@ function useWide() {
   }, []);
   return w;
 }
-const compact = (v: number) => v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `$${Math.round(v / 1000)}k`;
+const compact = (v: number) => v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${(v / 1000).toFixed(2)}k`;
 
 type Mode = 'both' | 'invest' | 'savings';
 interface Plan {
@@ -322,10 +322,10 @@ export default function Wealth() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d9cfb4]">Simulation · put idle savings to work</p>
                 <p className="mt-1 text-sm text-[#f6f1e4]">
                   {em.target <= 0 ? 'Enter a few months of spending so I can compute your reserve.'
-                    : excess > 0 ? <>Keep your <b>{money(em.target, 0)}</b> reserve ({em.targetMonths} months of costs) and move the other <b className="text-[#e3a21a]">{money(excess, 0)}</b> of your {money(cashNow, 0)} savings into investments.</>
-                    : <>Your savings ({money(cashNow, 0)}) are at or under your {money(em.target, 0)} reserve, so there is nothing spare to invest.</>}
+                    : excess > 0 ? <>Keep your <b>{money(em.target)}</b> reserve ({em.targetMonths} months of costs) and move the other <b className="text-[#e3a21a]">{money(excess)}</b> of your {money(cashNow)} savings into investments.</>
+                    : <>Your savings ({money(cashNow)}) are at or under your {money(em.target)} reserve, so there is nothing spare to invest.</>}
                 </p>
-                {moved > 0 && base != null && <p className="mt-1 text-xs text-[#d9cfb4]">By {thisYear + horizon - 1} that is <b className="text-[#e3a21a]">{moveGain >= 0 ? '+' : '−'}{money(Math.abs(moveGain), 0)}</b> versus leaving it in savings ({money(base, 0)} → {money(endTotal, 0)}).</p>}
+                {moved > 0 && base != null && <p className="mt-1 text-xs text-[#d9cfb4]">By {thisYear + horizon - 1} that is <b className="text-[#e3a21a]">{moveGain >= 0 ? '+' : '−'}{money(Math.abs(moveGain))}</b> versus leaving it in savings ({money(base)} → {money(endTotal)}).</p>}
                 {plan.moveExcess && plan.mode === 'savings' && excess > 0 && <p className="mt-1 text-xs text-[#d9cfb4]">Switch the view to include investments to see the effect.</p>}
               </div>
               <button disabled={excess <= 0} onClick={() => setPlanPatch({ moveExcess: !plan.moveExcess })}
@@ -369,13 +369,13 @@ export default function Wealth() {
       </div>
 
       <div className="grid gap-4 sm:gap-6 min-[1700px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] min-[1700px]:items-start">
-      <Card title="Projection" subtitle={`Orange bars = your real result for closed years. The path re-bases on each actual; dashed lines show ${(plan.returnPct - plan.spread).toFixed(1)}% and ${(plan.returnPct + plan.spread).toFixed(1)}% markets.`}>
+      <Card title="Projection" subtitle={`Orange bars = your real result for closed years. The path re-bases on each actual; dashed lines show ${(plan.returnPct - plan.spread).toFixed(2)}% and ${(plan.returnPct + plan.spread).toFixed(2)}% markets.`}>
         {last && first && (
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 sm:mb-5">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Projected wealth in {last.year}</p>
               <p className="mt-1 bg-gradient-to-br from-[#0b0b0b] via-[#1c5cab] to-[#2a78d6] bg-clip-text text-[2.6rem] leading-none font-semibold tracking-tight text-transparent sm:text-6xl">{money(endTotal)}</p>
-              <p className="mt-1 text-sm text-slate-500">{startTotal > 0 ? `${(endTotal / startTotal).toFixed(1)}× your starting ${money(startTotal)} · ` : ''}{money(contributed)} saved · {money(growthTotal)} from growth{wdTotals.gross ? ` · ${money(wdTotals.gross)} withdrawn` : ''}</p>
+              <p className="mt-1 text-sm text-slate-500">{startTotal > 0 ? `${(endTotal / startTotal).toFixed(2)}× your starting ${money(startTotal)} · ` : ''}{money(contributed)} saved · {money(growthTotal)} from growth{wdTotals.gross ? ` · ${money(wdTotals.gross)} withdrawn` : ''}</p>
             </div>
             <div className="grid w-full grid-cols-2 gap-x-4 gap-y-2 rounded-2xl bg-slate-50 px-4 py-3 text-[11px] text-slate-600 ring-1 ring-slate-200/70 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-1 sm:rounded-full sm:py-2 sm:text-xs">
               <span className="flex items-center gap-2"><i className="inline-block h-0.5 w-4 rounded" style={{ background: C_PATH }} />Wealth path</span>

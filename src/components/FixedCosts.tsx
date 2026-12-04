@@ -92,8 +92,8 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
             </div></div>
           </div>
           <div className="text-right">
-            <p className="display tabular text-[34px] leading-none text-slate-900">{money(yearTotal, 0)}</p>
-            <p className="mt-1 text-xs text-slate-500">for {year} · about {money(yearTotal / 12, 0)} a month</p>
+            <p className="display tabular text-[34px] leading-none text-slate-900">{money(yearTotal)}</p>
+            <p className="mt-1 text-xs text-slate-500">for {year} · about {money(yearTotal / 12)} a month</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 bg-slate-50/60 px-4 py-3 sm:px-5">
@@ -126,7 +126,7 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
                 </div>
                 <label className="block"><span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Every month</span>
                   <Amount label={`${c.name}, every month of ${year}`} value={base.amount} onCommit={v => setBase(c, v)} /></label>
-                <div className="sm:text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Year total</p><p className="tabular text-base font-semibold text-slate-900">{money(rowTotal(c), 0)}</p></div>
+                <div className="sm:text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Year total</p><p className="tabular text-base font-semibold text-slate-900">{money(rowTotal(c))}</p></div>
               </div>
 
               <button onClick={() => setOpen(o => ({ ...o, [c.id]: !isOpen }))} aria-expanded={isOpen}
@@ -147,7 +147,7 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
                     })}
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-400">
-                    <span>Highlighted months differ from the {money(base.amount, 0)} yearly amount.</span>
+                    <span>Highlighted months differ from the {money(base.amount)} yearly amount.</span>
                     {n > 0 && <button onClick={() => resetMonths(c)} className="inline-flex min-h-0 items-center gap-1 font-semibold text-slate-500 hover:text-slate-800"><RotateCcw size={12} />Reset all months</button>}
                   </div>
                 </div>

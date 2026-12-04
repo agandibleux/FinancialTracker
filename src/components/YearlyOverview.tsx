@@ -3,8 +3,8 @@ import { money } from '../lib/calc';
 import type { YearStat } from '../lib/portfolio';
 import { CountUp } from './ui';
 
-const pct = (n: number, d = 1) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
-const signed = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n), 0)}`;
+const pct = (n: number, d = 2) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
+const signed = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`;
 const UP = '#8fd6ac', DOWN = '#f19a8b', GOLD = '#e3a21a';
 
 /** Headline numbers for one year, then a clickable bar per year (return %, deposits excluded). */
@@ -34,15 +34,15 @@ export function YearlyHero({ stats, year, setYear }: { stats: YearStat[]; year: 
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#b9cbbf]">All investment accounts · {y.year}{y.partial ? ' (partial year)' : ''}</p>
           <p className="display tabular mt-2 text-[4.25rem] leading-none sm:text-[5.5rem]" style={{ color: ret === null ? '#f6f1e4' : ret >= 0 ? UP : DOWN }}>
-            {ret === null ? '–' : <CountUp value={ret} format={n => pct(n, 1)} />}
+            {ret === null ? '–' : <CountUp value={ret} format={n => pct(n, 2)} />}
           </p>
           <p className="mt-2 text-sm text-[#d8e4dc]">
             {ret === null ? <>Market return unknown: top-ups missing for {y.year}. Growth was <b>{signed(y.growth)}</b>.</>
               : <>market return in {y.year}, deposits excluded{y.profit !== null && <> · <b style={{ color: y.profit >= 0 ? UP : DOWN }}>{signed(y.profit)}</b> profit</>}</>}
           </p>
           <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-5">
-            {stat('Closing value', money(y.end, 0))}
-            {stat('Net deposits', y.contributions === null ? '–' : money(y.contributions, 0))}
+            {stat('Closing value', money(y.end))}
+            {stat('Net deposits', y.contributions === null ? '–' : money(y.contributions))}
             {stat('Market profit', y.profit === null ? '–' : signed(y.profit), y.profit === null ? undefined : y.profit >= 0 ? UP : DOWN)}
             {stat('Value growth', signed(y.growth))}
           </div>
@@ -66,7 +66,7 @@ export function YearlyHero({ stats, year, setYear }: { stats: YearStat[]; year: 
                       <>
                         <span className="grow-y absolute left-1/2 w-[58%] max-w-9 -translate-x-1/2 rounded-md"
                           style={{ top: neg ? zero : zero - h, height: h, background: on ? GOLD : neg ? DOWN : UP, opacity: on ? 1 : 0.75, ['--o' as string]: neg ? 'top' : 'bottom' }} />
-                        <span className="tabular absolute inset-x-0 text-center text-[11px] font-semibold" style={{ top: neg ? zero + h + 3 : zero - h - 16, color: on ? '#fff' : '#d8e4dc' }}>{pct(r, 1)}</span>
+                        <span className="tabular absolute inset-x-0 text-center text-[11px] font-semibold" style={{ top: neg ? zero + h + 3 : zero - h - 16, color: on ? '#fff' : '#d8e4dc' }}>{pct(r, 2)}</span>
                       </>
                     )}
                     {r === null && <span className="absolute inset-x-0 text-center text-[11px] text-[#9db3a5]" style={{ top: zero - 18 }}>–</span>}
@@ -114,8 +114,8 @@ export function AccountCards({ accounts, perAcct, year, sel, onSelect }: {
             </div>
             <div className="mt-3 flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <p className={`display tabular text-4xl leading-none ${r === null ? 'text-slate-300' : r >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{r === null ? '–' : pct(r, 1)}</p>
-                <p className="tabular mt-1.5 text-xs text-slate-500">{y ? <>{y.profit === null ? 'profit unknown' : `${signed(y.profit)} profit`} · {money(y.end, 0)}</> : `no data in ${year}`}</p>
+                <p className={`display tabular text-4xl leading-none ${r === null ? 'text-slate-300' : r >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{r === null ? '–' : pct(r, 2)}</p>
+                <p className="tabular mt-1.5 text-xs text-slate-500">{y ? <>{y.profit === null ? 'profit unknown' : `${signed(y.profit)} profit`} · {money(y.end)}</> : `no data in ${year}`}</p>
               </div>
               <div className="flex h-10 items-center gap-[3px]" aria-hidden>
                 {list.map(s => {

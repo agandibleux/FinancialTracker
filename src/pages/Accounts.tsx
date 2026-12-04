@@ -45,7 +45,7 @@ export default function Accounts() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Net worth" value={money(total)} tone="green" />
         <Kpi label="Registered" hint="TFSA · RRSP · FHSA" value={money(registered)} tone="violet" />
-        <Kpi label="Invested" value={money(invested)} hint={`${total ? ((invested / total) * 100).toFixed(0) : 0}% of net worth · excl. cash & home`} tone="blue" />
+        <Kpi label="Invested" value={money(invested)} hint={`${total ? ((invested / total) * 100).toFixed(2) : 0}% of net worth · excl. cash & home`} tone="blue" />
         <Kpi label="Change over history" value={`${growth >= 0 ? '+' : ''}${money(growth)}`} hint={`${dates.length} daily snapshot${dates.length === 1 ? '' : 's'}`} tone="amber" />
       </div>
 
@@ -58,7 +58,7 @@ export default function Accounts() {
 
 /* ---------------- Net worth over time: one clean line, scrub to read any day ---------------- */
 const GROUP_COLOR = { Cash: '#38bdf8', Investing: '#6366f1', Home: '#f59e0b' } as const;
-const short = (v: number) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1000)}k`);
+const short = (v: number) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${(v / 1000).toFixed(2)}k`);
 
 function NetWorthChart({ series, accounts, label }: { series: Row[]; accounts: { id: number; type: AccountType }[]; label: (a: any) => string }) {
   const [range, setRange] = useState<(typeof RANGES)[number][0]>('90D');
@@ -95,7 +95,7 @@ function NetWorthChart({ series, accounts, label }: { series: Row[]; accounts: {
           <p className="text-xs font-medium text-slate-500">{parse(cur.date).toLocaleDateString('en-CA', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
           <p className="display tabular num-hero mt-0.5 text-slate-900">{money(cur.total)}</p>
           <span className={`tabular mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold ${change >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-            {change >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{signed(change)} · {Math.abs(pct).toFixed(1)}%
+            {change >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{signed(change)} · {Math.abs(pct).toFixed(2)}%
             <span className="font-normal text-slate-500">since {parse(first.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short' })}</span>
           </span>
         </div>
@@ -230,7 +230,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {stat('Best day', best ? signed(best.delta!) : '–', best ? parse(best.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short' }) : 'Not enough data', 'text-emerald-600')}
             {stat('Worst day', worst ? signed(worst.delta!) : '–', worst ? parse(worst.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short' }) : 'Not enough data', worst && worst.delta! < 0 ? 'text-rose-600' : 'text-slate-900')}
-            {stat('Up days', moves.length ? `${upDays} of ${moves.length}` : '–', moves.length ? `${Math.round((upDays / moves.length) * 100)}% of days` : 'Not enough data')}
+            {stat('Up days', moves.length ? `${upDays} of ${moves.length}` : '–', moves.length ? `${((upDays / moves.length) * 100).toFixed(2)}% of days` : 'Not enough data')}
             {stat('Snapshots', String(view.length), `since ${first ? parse(first.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short' }) : '–'}`)}
           </div>
 
@@ -288,7 +288,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
                         {d.parts.map(p => (
                           <li key={p.a.id} className="flex items-center justify-between gap-3">
                             <span className="flex min-w-0 items-center gap-2 text-slate-600"><i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} /><span className="min-w-0 [overflow-wrap:anywhere]">{p.name}</span></span>
-                            <span className="tabular shrink-0 whitespace-nowrap font-semibold text-slate-900">{money(p.v)} <span className="text-xs font-normal text-slate-400">{((p.v / share) * 100).toFixed(0)}%</span></span>
+                            <span className="tabular shrink-0 whitespace-nowrap font-semibold text-slate-900">{money(p.v)} <span className="text-xs font-normal text-slate-400">{((p.v / share) * 100).toFixed(2)}%</span></span>
                           </li>
                         ))}
                       </ul>

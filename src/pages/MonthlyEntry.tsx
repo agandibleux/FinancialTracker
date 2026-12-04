@@ -240,7 +240,7 @@ export default function MonthlyEntry() {
                 </span>
                 <span className="min-w-0">
                   <span className={`block whitespace-nowrap text-sm font-semibold ${on ? 'text-slate-900' : 'text-slate-600'}`}>{st.label}</span>
-                  <span className="tabular hidden text-xs text-slate-400 lg:block">{stepTotal[i] ? money(stepTotal[i], 0) : i === 4 ? 'optional' : 'to do'}</span>
+                  <span className="tabular hidden text-xs text-slate-400 lg:block">{stepTotal[i] ? money(stepTotal[i]) : i === 4 ? 'optional' : 'to do'}</span>
                 </span>
               </button>
             );
@@ -303,7 +303,7 @@ export default function MonthlyEntry() {
                   const spent = form.cards[c.id] ?? 0;
                   return (
                     <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_7.5rem_7.5rem] items-center gap-x-2 rounded-2xl px-3 py-1.5 hover:bg-white focus-within:bg-white sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
-                      <span className="min-w-0 text-[15px] leading-tight text-slate-800">{c.name}{c.credit_limit > 0 && <span className="ml-2 text-xs text-slate-400">limit {money(c.credit_limit, 0)}</span>}</span>
+                      <span className="min-w-0 text-[15px] leading-tight text-slate-800">{c.name}{c.credit_limit > 0 && <span className="ml-2 text-xs text-slate-400">limit {money(c.credit_limit)}</span>}</span>
                       {c.credit_limit > 0
                         ? <MoneyInput value={spent > 0 ? Math.max(0, c.credit_limit - spent) : 0} onChange={v => setCard(c.id, v > 0 ? Math.max(0, c.credit_limit - v) : 0)} placeholder="Left" />
                         : <span className="text-right text-xs text-slate-400">no limit set</span>}
@@ -318,7 +318,7 @@ export default function MonthlyEntry() {
                         </>
                       ) : (form.excl[c.id] || spent > 0) ? (
                         <button type="button" className={`col-span-full mt-0.5 justify-self-end text-[11px] transition hover:text-slate-600 ${form.excl[c.id] ? 'text-slate-400' : 'text-slate-300'}`} onClick={() => toggleExcl(c.id)}>
-                          {form.excl[c.id] ? `− ${money(form.excl[c.id], 0)} not counted` : '+ not counted'}
+                          {form.excl[c.id] ? `− ${money(form.excl[c.id])} not counted` : '+ not counted'}
                         </button>
                       ) : null}
                     </div>
@@ -375,7 +375,7 @@ export default function MonthlyEntry() {
             </div>
             <p className="mt-4 text-sm text-indigo-100">Predicted savings</p>
             <p className={`display tabular num-lg ${t.predicted < 0 ? 'text-rose-200' : ''}`}><CountUp value={t.predicted} /></p>
-            <p className="mt-1 text-sm text-indigo-100">{t.income ? `${((t.predicted / t.income) * 100).toFixed(0)}% of what you earned` : 'Add your earnings to see your rate'}</p>
+            <p className="mt-1 text-sm text-indigo-100">{t.income ? `${((t.predicted / t.income) * 100).toFixed(2)}% of what you earned` : 'Add your earnings to see your rate'}</p>
             <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/15">
               {alloc.map(a => a.v > 0 && <div key={a.label} className="grow" style={{ width: `${(a.v / allocBase) * 100}%`, background: a.c, transition: 'width .5s ease' }} />)}
             </div>
@@ -392,7 +392,7 @@ export default function MonthlyEntry() {
       {/* phones and tablets: save is always in reach above the tab bar */}
       {dirty && <div className="pointer-events-none sticky bottom-24 z-20 flex justify-end md:bottom-4 xl:hidden">
         <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 py-2 pl-4 pr-2 shadow-xl backdrop-blur">
-          <span className="tabular text-sm text-slate-500">Saves <b className={t.predicted < 0 ? 'text-rose-600' : 'text-emerald-600'}>{money(t.predicted, 0)}</b></span>
+          <span className="tabular text-sm text-slate-500">Saves <b className={t.predicted < 0 ? 'text-rose-600' : 'text-emerald-600'}>{money(t.predicted)}</b></span>
           {saveBtn('!py-2')}
         </div>
       </div>}

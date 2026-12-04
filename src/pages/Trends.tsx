@@ -7,8 +7,8 @@ import type { MonthSummary } from '../lib/types';
 import { COLORS, Card, ChartTooltip, CrossTable, GRID, MonthNav, PageHeader, inputCls } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
-const k = (v: number) => `${v < 0 ? '-' : ''}$${Math.abs(v) / 1000}k`;
-const pctFmt = (v: number) => `${v.toFixed(1)}%`;
+const k = (v: number) => `${v < 0 ? '-' : ''}$${(Math.abs(v) / 1000).toFixed(2)}k`;
+const pctFmt = (v: number) => `${v.toFixed(2)}%`;
 const saved = (m: MonthSummary) => m.actual ?? m.predicted;
 
 type MetricKey = 'income' | 'expenses' | 'living' | 'utility' | 'saved';
@@ -162,10 +162,10 @@ export default function Trends() {
           </ResponsiveContainer>
         </Card>
 
-        <Card title="Savings rate" subtitle={`Share of your income that you save. Average over this period: ${avgRate.toFixed(1)}%.`}>
+        <Card title="Savings rate" subtitle={`Share of your income that you save. Average over this period: ${avgRate.toFixed(2)}%.`}>
           <ResponsiveContainer width="100%" height={290}>
             <LineChart data={series} margin={{ left: -8, top: 8 }}>
-              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v}%`} />
+              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v.toFixed(2)}%`} />
               <Tooltip content={<ChartTooltip fmt={pctFmt} />} /><ReferenceLine y={0} stroke="#cbd5e1" />
               <ReferenceLine y={avgRate} stroke="#64748b" strokeDasharray="5 5" label={{ value: 'average', fill: '#64748b', fontSize: 12, position: 'insideTopRight' }} />
               <Line name="Savings rate" dataKey="rate" stroke="#0f766e" strokeWidth={3} dot={{ r: 3 }} />
@@ -176,7 +176,7 @@ export default function Trends() {
         <Card title="Spending change vs the month before" subtitle="Red bars: you spent more than the previous month. Green bars: you spent less.">
           <ResponsiveContainer width="100%" height={290}>
             <BarChart data={series} margin={{ left: -8, top: 8 }}>
-              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v}%`} />
+              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v.toFixed(2)}%`} />
               <Tooltip content={<ChartTooltip fmt={pctFmt} />} cursor={{ fill: '#1f5c4411' }} /><ReferenceLine y={0} stroke="#94a3b8" />
               <Bar name="Change in money out" dataKey="change" radius={[6, 6, 0, 0]} maxBarSize={36}>{series.map((s, i) => <Cell key={i} fill={s.change > 0 ? '#f43f5e' : '#10b981'} />)}</Bar>
             </BarChart>

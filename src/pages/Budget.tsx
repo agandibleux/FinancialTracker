@@ -19,7 +19,7 @@ const savedOf = (m: MonthSummary) => m.actual ?? m.predicted;
 function Pill({ v, pct, floor }: { v: Verdict; pct: number; floor?: boolean }) {
   return (
     <span className={`tabular inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${PILL[v]}`}>
-      {v === 'good' ? <Check size={11} /> : <TriangleAlert size={11} />}{pct.toFixed(0)}%<span className="sr-only">{floor ? ' savings' : ''}</span>
+      {v === 'good' ? <Check size={11} /> : <TriangleAlert size={11} />}{pct.toFixed(2)}%<span className="sr-only">{floor ? ' savings' : ''}</span>
     </span>
   );
 }
@@ -35,7 +35,7 @@ function HitRate({ hist, className = '' }: { hist: Hist; className?: string }) {
       <ul className="mt-4 space-y-3">
         {BUCKETS.map((x, i) => (
           <li key={x.key}>
-            <div className="flex items-baseline justify-between text-sm"><span className="flex items-center gap-2 font-medium text-slate-700"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: x.color }} />{x.label}<span className="text-xs font-normal text-slate-400">{x.floor ? '≥' : '≤'} {x.target}%</span></span><b className="tabular text-slate-900">{onTarget[i]} of {hist.length}</b></div>
+            <div className="flex items-baseline justify-between text-sm"><span className="flex items-center gap-2 font-medium text-slate-700"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: x.color }} />{x.label}<span className="text-xs font-normal text-slate-400">{x.floor ? '≥' : '≤'} {x.target.toFixed(2)}%</span></span><b className="tabular text-slate-900">{onTarget[i]} of {hist.length}</b></div>
             <div className="mt-1 h-2 rounded-full bg-slate-200/70"><div className="grow h-full rounded-full" style={{ width: `${(onTarget[i] / hist.length) * 100}%`, background: x.color }} /></div>
           </li>
         ))}
@@ -77,7 +77,7 @@ export default function Budget() {
 
   const history = useMemo(() => months.slice(-12).map(m => {
     const b = bucket503020({ ...m, saved: savedOf(m) }, mode[0]);
-    return { m, b, name: `${MONTHS[m.month - 1]} ${String(m.year).slice(2)}`, Needs: +b.pct.needs.toFixed(1), Wants: +b.pct.wants.toFixed(1), Savings: +b.pct.savings.toFixed(1) };
+    return { m, b, name: `${MONTHS[m.month - 1]} ${String(m.year).slice(2)}`, Needs: +b.pct.needs.toFixed(2), Wants: +b.pct.wants.toFixed(2), Savings: +b.pct.savings.toFixed(2) };
   }), [months, mode]);
 
   const allHist = useMemo(() => months.map(m => ({ m, b: bucket503020({ ...m, saved: savedOf(m) }, mode[0]) })), [months, mode]);
@@ -85,7 +85,7 @@ export default function Budget() {
   const years = useMemo(() => {
     const g = new Map<number, MonthSummary[]>();
     for (const m of months) g.set(m.year, [...(g.get(m.year) ?? []), m]);
-    return [...g].map(([year, ms]) => { const t = roll(ms), b = bucket503020(t, mode[0]); return { year, n: ms.length, t, b, name: String(year), Needs: +b.pct.needs.toFixed(1), Wants: +b.pct.wants.toFixed(1), Savings: +b.pct.savings.toFixed(1) }; });
+    return [...g].map(([year, ms]) => { const t = roll(ms), b = bucket503020(t, mode[0]); return { year, n: ms.length, t, b, name: String(year), Needs: +b.pct.needs.toFixed(2), Wants: +b.pct.wants.toFixed(2), Savings: +b.pct.savings.toFixed(2) }; });
   }, [months, mode]);
   const total = useMemo(() => roll(months), [months]);
 
@@ -131,13 +131,13 @@ export default function Budget() {
         <div className="grid gap-5 md:grid-cols-3">
           {cols.map(c => (
             <section key={c.title} className="min-w-0">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />{c.title}<span className="tabular ml-auto text-slate-500">{money(sum(c.items.map(i => i.amount)), 0)}</span></h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />{c.title}<span className="tabular ml-auto text-slate-500">{money(sum(c.items.map(i => i.amount)))}</span></h3>
               <p className="mt-1 text-xs text-slate-400">{c.how}</p>
               <ul className="mt-3 divide-y divide-slate-100 text-sm">
                 {c.items.map(i => (
                   <li key={i.name} className="flex items-center justify-between gap-2 py-1.5">
                     <span className="flex min-w-0 items-center gap-2 text-slate-700"><span className="truncate">{i.name}</span><span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{i.tag}</span></span>
-                    <span className="tabular shrink-0"><b className="text-slate-900">{money(i.amount, 0)}</b> <span className="text-xs text-slate-400">{((i.amount / cur.income) * 100).toFixed(0)}%</span></span>
+                    <span className="tabular shrink-0"><b className="text-slate-900">{money(i.amount)}</b> <span className="text-xs text-slate-400">{((i.amount / cur.income) * 100).toFixed(2)}%</span></span>
                   </li>
                 ))}
                 {c.items.length === 0 && <li className="py-2 text-xs text-slate-400">Nothing entered for this bucket.</li>}
@@ -145,14 +145,14 @@ export default function Budget() {
             </section>
           ))}
           <section className="min-w-0">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: '#2b7a8c' }} />Savings<span className="tabular ml-auto text-slate-500">{money(savedOf(cur), 0)}</span></h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: '#2b7a8c' }} />Savings<span className="tabular ml-auto text-slate-500">{money(savedOf(cur))}</span></h3>
             <p className="mt-1 text-xs text-slate-400">{cur.actual == null ? 'Predicted: income minus expenses, until you record the actual.' : 'What you recorded as actually saved. Target 20%.'}</p>
             <ul className="mt-3 divide-y divide-slate-100 text-sm">
               {cur.actual == null
-                ? <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Predicted <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Estimate</span></span><b className="tabular text-slate-900">{money(cur.predicted, 0)}</b></li>
+                ? <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Predicted <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Estimate</span></span><b className="tabular text-slate-900">{money(cur.predicted)}</b></li>
                 : <>
-                  <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Savings account</span><b className="tabular text-slate-900">{money(cur.to_cash, 0)}</b></li>
-                  <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Investments</span><b className="tabular text-slate-900">{money(cur.to_investments, 0)}</b></li>
+                  <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Savings account</span><b className="tabular text-slate-900">{money(cur.to_cash)}</b></li>
+                  <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Investments</span><b className="tabular text-slate-900">{money(cur.to_investments)}</b></li>
                 </>}
             </ul>
             {cur.actual == null && <Link to={entry} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline">Record the actual savings <ArrowRight size={12} /></Link>}
@@ -172,7 +172,7 @@ export default function Budget() {
                 <BarChart data={history} margin={{ left: -12, top: 8 }} onClick={(e: any) => { const h = e?.activePayload?.[0]?.payload; if (h) openMonth(h.m.year, h.m.month); }}>
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="name" {...axis} interval="preserveStartEnd" /><YAxis {...axis} unit="%" domain={[0, 'dataMax']} />
-                  <Tooltip cursor={{ fill: '#1f5c4411' }} formatter={(v: any, n: any) => [`${v}%`, n]} />
+                  <Tooltip cursor={{ fill: '#1f5c4411' }} formatter={(v: any, n: any) => [`${Number(v).toFixed(2)}%`, n]} />
                   <ReferenceLine y={50} stroke="#10281f" strokeDasharray="4 4" /><ReferenceLine y={80} stroke="#10281f" strokeDasharray="4 4" />
                   {BUCKETS.map((x, i) => (
                     <Bar key={x.key} dataKey={x.label} stackId="s" fill={x.color} maxBarSize={34} radius={i === 2 ? [5, 5, 0, 0] : 0} cursor="pointer">
@@ -221,7 +221,7 @@ export default function Budget() {
               <BarChart data={years} margin={{ left: -12, top: 8 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="name" {...axis} /><YAxis {...axis} unit="%" domain={[0, 'dataMax']} />
-                <Tooltip cursor={{ fill: '#1f5c4411' }} formatter={(v: any, n: any) => [`${v}%`, n]} />
+                <Tooltip cursor={{ fill: '#1f5c4411' }} formatter={(v: any, n: any) => [`${Number(v).toFixed(2)}%`, n]} />
                 <ReferenceLine y={50} stroke="#10281f" strokeDasharray="4 4" /><ReferenceLine y={80} stroke="#10281f" strokeDasharray="4 4" />
                 {BUCKETS.map((x, i) => <Bar key={x.key} dataKey={x.label} stackId="s" fill={x.color} maxBarSize={64} radius={i === 2 ? [5, 5, 0, 0] : 0} />)}
               </BarChart>
@@ -239,7 +239,7 @@ export default function Budget() {
           <ul>
             {[...years].reverse().map(y => (
               <li key={y.year} className="grid grid-cols-[1fr_repeat(3,4.5rem)] items-center gap-x-2 border-b border-slate-100 py-2.5 text-sm text-slate-700 sm:grid-cols-[1fr_repeat(3,6rem)]">
-                <span><b className="text-slate-900">{y.year}</b> <span className="text-xs text-slate-400">{y.n} {y.n === 1 ? 'month' : 'months'} · {money(y.t.income, 0)} in</span></span>
+                <span><b className="text-slate-900">{y.year}</b> <span className="text-xs text-slate-400">{y.n} {y.n === 1 ? 'month' : 'months'} · {money(y.t.income)} in</span></span>
                 {BUCKETS.map(x => <span key={x.key} className="text-right"><Pill v={y.b.verdict[x.key]} pct={y.b.pct[x.key]} floor={x.floor} /></span>)}
               </li>
             ))}

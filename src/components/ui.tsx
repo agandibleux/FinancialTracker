@@ -29,7 +29,7 @@ export function Spark({ data, color = '#fff', height = 44, className = '' }: { d
   if (data.length < 2) return null;
   const w = 120, min = Math.min(...data), max = Math.max(...data), span = max - min || 1;
   const pts = data.map((d, i) => [(i / (data.length - 1)) * w, height - 4 - ((d - min) / span) * (height - 10)]);
-  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join(' ');
   const id = `sp${Math.abs(Math.round(data.reduce((a, b) => a + b, 0))) % 100000}${data.length}${color.replace('#', '')}`;
   const [lx, ly] = pts[pts.length - 1];
   return (
@@ -128,7 +128,7 @@ export function Kpi({ label, value, num, hint, tone = 'indigo', icon: Icon, delt
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         {delta != null && Number.isFinite(delta) && (
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${good ? 'bg-white/25 text-white' : 'bg-black/25 text-white'}`}>
-            {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(delta).toFixed(1)}%
+            {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(delta).toFixed(2)}%
           </span>
         )}
         {hint && <span className="text-white/80">{hint}</span>}

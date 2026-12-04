@@ -87,7 +87,7 @@ export default function Landing() {
             {/* the product, live: a mock of the dashboard */}
             <div className="lp-stage" aria-hidden>
               <div className="lp-app">
-                <div className="lp-app-bar"><i /><i /><i /><span>Wealth · 2026</span></div>
+                <div className="lp-app-bar"><i /><i /><i /><span>Wealth · {new Date().getFullYear()}</span></div>
                 <div className="lp-app-body">
                   <div className="lp-kpis">
                     <div><small>Net worth</small><b>${fmt(net)}</b></div>
@@ -102,7 +102,7 @@ export default function Landing() {
                     <path className="lp-line" d="M0 104 C40 98 60 92 90 84 S150 74 180 56 S250 30 320 12" fill="none" stroke="#34d399" strokeWidth="2.5" strokeLinecap="round" pathLength={1} />
                     <circle className="lp-dot" cx="320" cy="12" r="4.5" fill="#34d399" />
                   </svg>
-                  <div className="lp-savebar"><div><span className="sheen" style={{ width: `${pct}%` }} /></div><small>Savings goal · {Math.round(pct)}%</small></div>
+                  <div className="lp-savebar"><div><span className="sheen" style={{ width: `${pct}%` }} /></div><small>Savings goal · {pct.toFixed(2)}%</small></div>
                 </div>
               </div>
               <div className="lp-chip lp-chip-a"><ShieldCheck size={14} />TFSA room used <b>$7,000</b></div>

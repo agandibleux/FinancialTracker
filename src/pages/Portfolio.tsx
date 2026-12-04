@@ -34,7 +34,7 @@ function Mix({ title, data }: { title: string; data: { name: string; value: numb
         </PieChart>
       </ResponsiveContainer>
       <ul className="mt-2 space-y-1 text-sm">
-        {data.map((x, i) => <li key={x.name} className="flex justify-between"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />{x.name}</span><b className="tabular">{x.pct.toFixed(1)}%</b></li>)}
+        {data.map((x, i) => <li key={x.name} className="flex justify-between"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />{x.name}</span><b className="tabular">{x.pct.toFixed(2)}%</b></li>)}
       </ul>
     </Card>
   );
@@ -48,7 +48,7 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
   const total = known.reduce((t, y) => t + (y.profit ?? 0), 0);
   const cum = known.reduce((f, y) => f * (1 + (y.returnPct ?? 0) / 100), 1) - 1;
   const best = known.length ? known.reduce((a, b) => ((b.returnPct ?? 0) > (a.returnPct ?? 0) ? b : a)) : null;
-  const money0 = (n: number | null) => (n === null ? '–' : money(n, 0));
+  const money0 = (n: number | null) => (n === null ? '–' : money(n));
   return (
     <>
       {!stats.length ? (
@@ -56,15 +56,15 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Kpi label="Growth" value={`${stats.reduce((t, y) => t + y.growth, 0) >= 0 ? '+' : ''}${money(stats.reduce((t, y) => t + y.growth, 0), 0)}`} tone="blue" hint="all years, incl. deposits" />
-            <Kpi label="Market profit" value={known.length ? `${total >= 0 ? '+' : ''}${money(total, 0)}` : '–'} tone={total >= 0 ? 'green' : 'rose'} hint={known.length ? `${known.length} of ${stats.length} years` : 'enter deposits below'} />
+            <Kpi label="Growth" value={`${stats.reduce((t, y) => t + y.growth, 0) >= 0 ? '+' : ''}${money(stats.reduce((t, y) => t + y.growth, 0))}`} tone="blue" hint="all years, incl. deposits" />
+            <Kpi label="Market profit" value={known.length ? `${total >= 0 ? '+' : ''}${money(total)}` : '–'} tone={total >= 0 ? 'green' : 'rose'} hint={known.length ? `${known.length} of ${stats.length} years` : 'enter deposits below'} />
             <Kpi label="Cumulative return" value={known.length ? pct(cum * 100) : '–'} tone={cum >= 0 ? 'indigo' : 'rose'} hint="chained yearly returns" />
             <Kpi label="Best year" value={best ? `${best.year}` : '–'} tone="violet" hint={best ? pct(best.returnPct ?? 0) : undefined} />
           </div>
           <Card title="Growth per year" subtitle="Value change over the year, deposits included. Return (%) below excludes deposits.">
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={stats.map(y => ({ name: y.partial ? `${y.year}*` : `${y.year}`, Growth: Math.round(y.growth), Profit: y.profit === null ? null : Math.round(y.profit) }))}>
-                <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} tickFormatter={v => `$${v / 1000}k`} />
+                <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} tickFormatter={v => `$${(v / 1000).toFixed(2)}k`} />
                 <Tooltip content={<ChartTooltip />} /><Legend />
                 <Bar dataKey="Growth" fill="#1f5c44" radius={[4, 4, 0, 0]} /><Bar dataKey="Profit" fill="#10b981" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -80,9 +80,9 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
                   {[...stats].reverse().map(y => (
                     <tr key={y.year} className="border-b border-slate-100">
                       <td className="px-3 py-2 font-semibold">{y.year}{y.partial ? '*' : ''}</td>
-                      <td className="px-3 py-2 text-right">{money(y.start, 0)}</td>
-                      <td className="px-3 py-2 text-right font-medium">{money(y.end, 0)}</td>
-                      <td className={`px-3 py-2 text-right ${tone(y.growth)}`}>{money(y.growth, 0)}</td>
+                      <td className="px-3 py-2 text-right">{money(y.start)}</td>
+                      <td className="px-3 py-2 text-right font-medium">{money(y.end)}</td>
+                      <td className={`px-3 py-2 text-right ${tone(y.growth)}`}>{money(y.growth)}</td>
                       <td className={`px-3 py-2 text-right ${tone(y.growthPct)}`}>{y.start ? pct(y.growthPct) : '–'}</td>
                       <td className="px-3 py-2 text-right">{money0(y.contributions)}{y.exact ? ' ✓' : ''}</td>
                       <td className={`px-3 py-2 text-right ${tone(y.profit ?? 0)}`}>{money0(y.profit)}</td>
@@ -116,7 +116,7 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
                         <td className="px-3 py-1">{y.year}</td>
                         <td className="px-3 py-1 text-right">{cell('start', y.start)}</td>
                         <td className="px-3 py-1 text-right">{y.exact ? <span className="text-slate-600">{money0(y.contributions)} ✓</span> : cell('deposit', y.contributions)}</td>
-                        <td className="px-3 py-1 text-right">{money(y.end, 0)}</td>
+                        <td className="px-3 py-1 text-right">{money(y.end)}</td>
                         <td className={`px-3 py-1 text-right ${tone(y.profit ?? 0)}`}>{money0(y.profit)}</td>
                       </tr>
                     );
@@ -348,7 +348,7 @@ export default function Portfolio() {
 
               <Card title="Current vs ideal weight" subtitle="Where new money should go: the most negative drift.">
                 <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={sorted.map(r => ({ name: r.ticker, Current: +r.weight.toFixed(1), Ideal: r.target_pct }))}>
+                  <BarChart data={sorted.map(r => ({ name: r.ticker, Current: +r.weight.toFixed(2), Ideal: r.target_pct }))}>
                     <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" stroke="#94a3b8" fontSize={11} /><YAxis stroke="#94a3b8" fontSize={11} unit="%" />
                     <Tooltip /><Legend />
                     <Bar dataKey="Current" fill="#1f5c44" radius={[4, 4, 0, 0]} /><Bar dataKey="Ideal" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -377,7 +377,7 @@ export default function Portfolio() {
                   const fld = (label: string, input: ReactNode, span = '') => <label className={`block min-w-0 space-y-1 ${span}`}><span className="block text-[11px] font-medium text-slate-500">{label}</span>{input}</label>;
                   const num = (label: string, k: keyof Holding) => fld(label, numField(h, k, '!py-2 w-full'));
                   const geo = h.usa + h.can + h.other_geo, cls = h.stocks + h.bonds + h.other_cls;
-                  const sumPill = (v: number) => <span className={`tabular rounded-full px-2 py-0.5 text-[11px] font-semibold ${Math.abs(v - 100) < 0.5 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{+v.toFixed(1)}% / 100</span>;
+                  const sumPill = (v: number) => <span className={`tabular rounded-full px-2 py-0.5 text-[11px] font-semibold ${Math.abs(v - 100) < 0.5 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{+v.toFixed(2)}% / 100</span>;
                   const group = 'text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400';
                   return (
                     <div key={base.id} className={`cq overflow-hidden rounded-3xl border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition ${dirty ? 'border-amber-300 ring-4 ring-amber-100' : 'border-slate-200/70'}`}>

@@ -95,7 +95,7 @@ export default function Allocation() {
   const headline = noRoom ? `Add your ${year} room to get a plan`
     : plan.needed <= 0.5 ? 'Every account is maxed'
     : plan.gap <= 0.5 ? 'You can max everything'
-    : `${money(plan.gap, 0)} short of maxing out`;
+    : `${money(plan.gap)} short of maxing out`;
 
   /* ---- this month's split (unchanged logic) ---- */
   const [ym, setYm] = useState({ year: thisYear, month: now.getMonth() + 1 });
@@ -141,7 +141,7 @@ export default function Allocation() {
       <section className="hero-ink rounded-3xl p-5 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
           <HeroRing pct={noRoom ? 0 : plan.pctFilled} size={148} stroke={13}>
-            <div><p className="tabular text-3xl font-semibold tracking-tight">{noRoom ? '—' : `${Math.round(plan.pctFilled)}%`}</p><p className="text-xs text-white/70">already used</p></div>
+            <div><p className="tabular text-3xl font-semibold tracking-tight">{noRoom ? '—' : `${plan.pctFilled.toFixed(2)}%`}</p><p className="text-xs text-white/70">already used</p></div>
           </HeroRing>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">{year} contribution room · {monthsLabel}</p>
@@ -149,7 +149,7 @@ export default function Allocation() {
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80">
               {noRoom ? `Enter your TFSA, RRSP and FHSA room for ${year} below. Everything else is calculated for you.`
                 : plan.needed <= 0.5 ? 'Nothing left to contribute this year.'
-                : <>You have <b className="text-white">{money(plan.needed, 0)}</b> of room left. Savings above your emergency fund can cover <b className="text-white">{money(plan.fundedBySavings, 0)}</b>, and predicted savings the rest.</>}
+                : <>You have <b className="text-white">{money(plan.needed)}</b> of room left. Savings above your emergency fund can cover <b className="text-white">{money(plan.fundedBySavings)}</b>, and predicted savings the rest.</>}
             </p>
           </div>
         </div>
@@ -163,7 +163,7 @@ export default function Allocation() {
             ].map(([label, v, suf]) => (
               <div key={label as string} className="bg-white/[.06] px-4 py-3.5">
                 <dt className="text-xs text-white/65">{label}</dt>
-                <dd className="tabular mt-1 text-xl font-semibold"><CountUp value={v as number} format={n => money(n, 0)} />{suf}</dd>
+                <dd className="tabular mt-1 text-xl font-semibold"><CountUp value={v as number} format={n => money(n)} />{suf}</dd>
               </div>
             ))}
           </dl>
@@ -174,15 +174,15 @@ export default function Allocation() {
       <Card title="What you can draw on" subtitle="Only your savings accounts and predicted savings are used to fill room">
         <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
           {[
-            ['Savings accounts', money(cash, 0), 'balance today'],
-            ['Kept for emergencies', money(Math.min(cash, target), 0), `${em.targetMonths} months of living costs`],
-            ['Available to invest', money(excess, 0), excess > 0 ? 'above your emergency fund' : 'emergency fund not full yet'],
-            [`Predicted savings ${isThis ? `rest of ${year}` : year}`, money(predictedSavings(year), 0), `${money(surplus, 0)}/month`],
+            ['Savings accounts', money(cash), 'balance today'],
+            ['Kept for emergencies', money(Math.min(cash, target)), `${em.targetMonths} months of living costs`],
+            ['Available to invest', money(excess), excess > 0 ? 'above your emergency fund' : 'emergency fund not full yet'],
+            [`Predicted savings ${isThis ? `rest of ${year}` : year}`, money(predictedSavings(year)), `${money(surplus)}/month`],
           ].map(([l, v, h]) => (
             <div key={l}><dt className="text-xs text-slate-400">{l}</dt><dd className="tabular mt-1 text-2xl font-semibold tracking-tight text-slate-900">{v}</dd><dd className="text-xs text-slate-500">{h}</dd></div>
           ))}
         </dl>
-        {em.state === 'under' && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" />Your emergency fund is {money(-em.diff, 0)} short, so nothing is taken from savings. Contributions come from predicted savings only.</p>}
+        {em.state === 'under' && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" />Your emergency fund is {money(-em.diff)} short, so nothing is taken from savings. Contributions come from predicted savings only.</p>}
       </Card>
 
       {/* advice + room editor */}
@@ -222,7 +222,7 @@ export default function Allocation() {
         </div>
 
         <div className="space-y-4 sm:space-y-6 lg:col-span-2">
-          <Card title="What to do" subtitle={noRoom ? undefined : `Based on ${money(surplus, 0)}/month predicted savings and ${money(excess, 0)} above your emergency fund`}>
+          <Card title="What to do" subtitle={noRoom ? undefined : `Based on ${money(surplus)}/month predicted savings and ${money(excess)} above your emergency fund`}>
             {noRoom ? <p className="text-sm text-slate-500">Advice appears once you've entered some room.</p> : (
               <ol className="space-y-3">
                 {plan.advice.map((a, i) => (
@@ -295,7 +295,7 @@ export default function Allocation() {
           <div className="mt-4 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/60">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-slate-800">Split between your non-registered accounts</p>
-              <span className={`tabular rounded-full px-2.5 py-0.5 text-xs font-semibold ${Math.abs(splitSum - 100) < 0.05 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>Total {splitSum.toFixed(1)}%{Math.abs(splitSum - 100) < 0.05 ? ' ✓' : ' · scaled to 100%'}</span>
+              <span className={`tabular rounded-full px-2.5 py-0.5 text-xs font-semibold ${Math.abs(splitSum - 100) < 0.05 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>Total {splitSum.toFixed(2)}%{Math.abs(splitSum - 100) < 0.05 ? ' ✓' : ' · scaled to 100%'}</span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {nonreg.map(a => (
@@ -333,18 +333,18 @@ function AccountCard({ r }: { r: RoomRowOut }) {
         </div>
         <Badge tone={tone}>{r.status === 'maxed' ? 'Maxed' : r.status === 'on-track' ? 'On track' : 'Short'}</Badge>
       </div>
-      <p className="tabular mt-4 text-2xl font-semibold tracking-tight text-slate-900">{money(r.remaining, 0)}<span className="ml-1.5 text-sm font-normal text-slate-400">left of {money(r.room, 0)}</span></p>
+      <p className="tabular mt-4 text-2xl font-semibold tracking-tight text-slate-900">{money(r.remaining)}<span className="ml-1.5 text-sm font-normal text-slate-400">left of {money(r.room)}</span></p>
       <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${t} funding split`}>
         <div style={{ width: pct(r.contributed), background: color }} />
         <div style={{ width: pct(r.fromSavings), background: color, opacity: 0.55 }} />
         <div style={{ width: pct(r.fromMonthly), background: color, opacity: 0.28 }} />
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
-        <div><dt className="text-slate-400">Done</dt><dd className="tabular font-medium text-slate-800">{money(r.contributed, 0)}</dd></div>
-        <div><dt className="text-slate-400">From savings</dt><dd className="tabular font-medium text-slate-800">{money(r.fromSavings, 0)}</dd></div>
-        <div><dt className="text-slate-400">Monthly</dt><dd className="tabular font-medium text-slate-800">{money(r.perMonth, 0)}</dd></div>
+        <div><dt className="text-slate-400">Done</dt><dd className="tabular font-medium text-slate-800">{money(r.contributed)}</dd></div>
+        <div><dt className="text-slate-400">From savings</dt><dd className="tabular font-medium text-slate-800">{money(r.fromSavings)}</dd></div>
+        <div><dt className="text-slate-400">Monthly</dt><dd className="tabular font-medium text-slate-800">{money(r.perMonth)}</dd></div>
       </dl>
-      {r.shortfall > 0.5 && <p className="mt-3 text-xs font-medium text-amber-600">{money(r.shortfall, 0)} can't be covered yet</p>}
+      {r.shortfall > 0.5 && <p className="mt-3 text-xs font-medium text-amber-600">{money(r.shortfall)} can't be covered yet</p>}
     </div>
   );
 }

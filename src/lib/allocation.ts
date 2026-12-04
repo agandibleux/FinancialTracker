@@ -106,7 +106,7 @@ export function planRoom(inp: { rows: RoomRowIn[]; monthsLeft: number; monthlySu
     rows, needed, fundedBySavings, fundedByMonthly, gap, extraPerMonth: gap / months, perMonth: fundedByMonthly / months,
     pctFilled: totalRoom > 0 ? (done / totalRoom) * 100 : 0, advice: [],
   };
-  const f = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
+  const f = (n: number) => `$${n.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const names = (xs: RoomRowOut[]) => xs.map(r => r.key.replace('|', ' ')).join(', ');
   for (const r of rows) if (r.over > 0.005) plan.advice.push({ tone: 'warn', text: `${r.key.replace('|', ' ')} is over its room by ${f(r.over)} — withdraw the excess to avoid CRA penalties.` });
   if (needed <= 0.005) { plan.advice.push({ tone: 'good', text: 'All your room is used. Nothing to do.' }); return plan; }

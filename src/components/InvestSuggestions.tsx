@@ -14,9 +14,9 @@ const isApplied = (y: number, m: number, a: number) => { try { return localStora
 /** a holding's current weight in its account, ignoring cash */
 const pctNow = (h: Holding, all: Holding[]) => {
   const v = (x: Holding) => (isCash(x) ? 0 : x.shares * x.price), t = all.reduce((s, x) => s + v(x), 0);
-  return t ? `${((v(h) / t) * 100).toFixed(1)}%` : '0%';
+  return t ? `${((v(h) / t) * 100).toFixed(2)}%` : '0%';
 };
-const pct = (n: number) => `${n.toFixed(1)}%`;
+const pct = (n: number) => `${n.toFixed(2)}%`;
 
 export interface BuyItem { account: Account; label: string; amount: number; /** registered room left this year for this account's owner, if it applies */ roomLeft?: number }
 
@@ -46,7 +46,7 @@ function AccountBuys({ item, holdings, rows, sug, year, month, locked }: { item:
   const cash = o.cash ?? calcCash;
 
   const headline = lines.length
-    ? `Put ${lines.map(l => `${money(l.bought * l.price, 0)} into ${l.ticker}`).join(' and ')}`
+    ? `Put ${lines.map(l => `${money(l.bought * l.price)} into ${l.ticker}`).join(' and ')}`
     : amount + existingCash > 0 ? 'Nothing to buy: no holding has an Ideal % and a price.' : 'Enter an amount going into this account.';
 
   const apply = () => {
@@ -91,18 +91,18 @@ function AccountBuys({ item, holdings, rows, sug, year, month, locked }: { item:
         <div className="min-w-0">
           <h3 className="truncate text-base font-semibold text-slate-900">{label}</h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            {roomLeft !== undefined ? <>Room left in {year}: <b className="tabular text-slate-700">{money(roomLeft, 0)}</b> → <b className="tabular text-slate-700">{money(Math.max(0, roomLeft - amount), 0)}</b> after this</> : 'No contribution limit'}
+            {roomLeft !== undefined ? <>Room left in {year}: <b className="tabular text-slate-700">{money(roomLeft)}</b> → <b className="tabular text-slate-700">{money(Math.max(0, roomLeft - amount))}</b> after this</> : 'No contribution limit'}
             {existingCash > 0 && <> · includes {money(existingCash)} cash already in the account</>}
           </p>
         </div>
-        <p className="tabular text-2xl font-bold tracking-tight text-emerald-700">{money(amount, 0)}</p>
+        <p className="tabular text-2xl font-bold tracking-tight text-emerald-700">{money(amount)}</p>
       </header>
 
       {held.length > 0 && (
         <div className="border-b border-slate-100 bg-slate-50/60 px-5 py-4">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-800">Ideal % for this account</p>
-            <p className={`tabular rounded-full px-2.5 py-0.5 text-xs font-semibold ${idealOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>Total {idealSum.toFixed(1)}%{idealOk ? ' ✓' : ' · must be 100% to save'}</p>
+            <p className={`tabular rounded-full px-2.5 py-0.5 text-xs font-semibold ${idealOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>Total {idealSum.toFixed(2)}%{idealOk ? ' ✓' : ' · must be 100% to save'}</p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {held.map(h => (
@@ -241,16 +241,16 @@ function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, afte
               <div className="absolute inset-y-0 left-0 rounded-full bg-sky-500" style={{ width: `${Math.min(100, before[k])}%` }} />
               <div className="absolute -inset-y-1 w-0.5 rounded bg-slate-700" style={{ left: `${Math.min(100, target[k])}%` }} />
             </div>
-            <p className="tabular mt-1.5 text-xs text-slate-500">now {before[k].toFixed(1)}%{after && <> → <b className="text-slate-800">{after[k].toFixed(1)}%</b></>} · target {target[k]}%</p>
+            <p className="tabular mt-1.5 text-xs text-slate-500">now {before[k].toFixed(2)}%{after && <> → <b className="text-slate-800">{after[k].toFixed(2)}%</b></>} · target {target[k]}%</p>
           </div>
         ))}
       </div>
       <details className="mt-3 text-xs text-slate-600">
-        <summary className="cursor-pointer select-none font-medium text-slate-500">What this counts: {rows.length} holdings, {money(rows.reduce((t, r) => t + r.value, 0), 0)}, every account, ideal or not</summary>
+        <summary className="cursor-pointer select-none font-medium text-slate-500">What this counts: {rows.length} holdings, {money(rows.reduce((t, r) => t + r.value, 0))}, every account, ideal or not</summary>
         <ul className="tabular mt-2 space-y-1">
-          {rows.map((r, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{r.name}</span><span className="shrink-0">{money(r.value, 0)} · {r.split === 0 ? <b className="text-amber-700">split not set</b> : `${r.split.toFixed(0)}% ${labels[keys[0]]}`}</span></li>)}
+          {rows.map((r, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{r.name}</span><span className="shrink-0">{money(r.value)} · {r.split === 0 ? <b className="text-amber-700">split not set</b> : `${r.split.toFixed(2)}% ${labels[keys[0]]}`}</span></li>)}
         </ul>
-        {missing.length > 0 && <p className="mt-2 text-amber-700">Not counted (no holdings entered): {missing.map(m => `${m.name} ${money(m.value, 0)}`).join(', ')}. Add its holdings on the ETF page so it is included.</p>}
+        {missing.length > 0 && <p className="mt-2 text-amber-700">Not counted (no holdings entered): {missing.map(m => `${m.name} ${money(m.value)}`).join(', ')}. Add its holdings on the ETF page so it is included.</p>}
       </details>
       {over && <p className="mt-2 text-xs text-amber-700">The first two can't add up to more than 100%.</p>}
       <div className="mt-2 flex justify-end"><button type="button" className="text-xs text-indigo-600 underline" onClick={() => setPref({ ...pref, a: Math.round(before[keys[0]]), b: Math.round(before[keys[1]]) })}>use my current mix</button></div>

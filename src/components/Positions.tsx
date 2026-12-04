@@ -17,8 +17,8 @@ function driftNote(r: Row) {
   if (!r.target_pct) return null;
   if (Math.abs(r.drift) < 2) return { text: 'On target', cls: 'bg-emerald-50 text-emerald-700' };
   return r.drift > 0
-    ? { text: `${r.drift.toFixed(1)} pts over`, cls: 'bg-amber-50 text-amber-700' }
-    : { text: `${Math.abs(r.drift).toFixed(1)} pts under`, cls: 'bg-sky-50 text-sky-700' };
+    ? { text: `${r.drift.toFixed(2)} pts over`, cls: 'bg-amber-50 text-amber-700' }
+    : { text: `${Math.abs(r.drift).toFixed(2)} pts under`, cls: 'bg-sky-50 text-sky-700' };
 }
 
 function Stat({ label, children, cls = '' }: { label: string; children: React.ReactNode; cls?: string }) {
@@ -55,12 +55,12 @@ function PositionCard({ r, i, scale, onSell }: { r: Row; i: number; scale: numbe
         {/* weight vs ideal */}
         <div className="min-w-0">
           <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-            <span className="tabular font-medium text-slate-700">{r.weight.toFixed(1)}% <span className="font-normal text-slate-400">of portfolio{r.target_pct ? ` · ideal ${r.target_pct}%` : ''}</span></span>
+            <span className="tabular font-medium text-slate-700">{r.weight.toFixed(2)}% <span className="font-normal text-slate-400">of portfolio{r.target_pct ? ` · ideal ${r.target_pct}%` : ''}</span></span>
             {note && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${note.cls}`}>{note.text}</span>}
           </div>
           <div className="relative h-2.5 rounded-full bg-slate-100">
             <div className="grow h-full rounded-full" style={{ width: `${fill}%`, background: `linear-gradient(90deg, ${c}aa, ${c})` }} />
-            {mark !== null && <span className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-slate-800 ring-2 ring-white" style={{ left: `${mark}%` }} title={`Ideal ${r.target_pct}%`} />}
+            {mark !== null && <span className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-full bg-slate-800 ring-2 ring-white" style={{ left: `${mark}%` }} title={`Ideal ${Number(r.target_pct).toFixed(2)}%`} />}
           </div>
         </div>
 
@@ -91,7 +91,7 @@ function PositionCard({ r, i, scale, onSell }: { r: Row; i: number; scale: numbe
           <Stat label="Avg cost">{r.avg_price.toFixed(2)}</Stat>
           <Stat label="Price">{r.price.toFixed(2)}</Stat>
           <Stat label="Yield">{r.yield_pct.toFixed(2)}%</Stat>
-          <Stat label="MER">{r.expense_ratio ? `${r.expense_ratio}%` : '–'}</Stat>
+          <Stat label="MER">{r.expense_ratio ? `${Number(r.expense_ratio).toFixed(2)}%` : '–'}</Stat>
           <Stat label="Cost basis">{money(r.cost)}</Stat>
         </dl>
       )}
