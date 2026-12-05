@@ -440,3 +440,21 @@ describe('mortgage', () => {
     expect(be).toBeGreaterThan(3); expect(be).toBeLessThan(8);
   });
 });
+
+import { effectiveReturn, termLeft } from './mortgage';
+describe('mortgage inputs', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 500000, ratePct: 5, renewalPct: 5, originalPrincipal: 500000, budget: 500 };
+  it('renewal date replaces the typed term', () => {
+    expect(termLeft({ ...m, termYears: 5, renewalDate: '2028-06-15' }, new Date(2026, 5, 15))).toBeCloseTo(2, 1);
+    expect(termLeft({ ...m, termYears: 3, renewalDate: '' })).toBe(3);
+    expect(termLeft({ ...m, termYears: 3, renewalDate: '2000-01-01' })).toBe(3);
+  });
+  it('investing is tax-free inside room and taxed beyond it', () => {
+    expect(effectiveReturn({ ...m, investReturn: 6, registeredRoom: 10000 })).toBeCloseTo(6);
+    expect(effectiveReturn({ ...m, investReturn: 6, registeredRoom: 0, taxRate: 40 })).toBeCloseTo(4.8);
+  });
+  it('a stated yearly lump sum drives the lump strategy', () => {
+    const a = analyse({ ...m, lumpPerYear: 5000 })!;
+    expect(a.list.find(s => s.id === 'lump')!.prepayPerYear).toBe(5000);
+  });
+});

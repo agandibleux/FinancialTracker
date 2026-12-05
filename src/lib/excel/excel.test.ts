@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
+import { MORTGAGE_DEFAULTS } from '../mortgage';
 import { buildWorkbook, type ExportData } from './buildWorkbook';
 
 const data: ExportData = {
@@ -49,7 +50,7 @@ describe('buildWorkbook', () => {
       accounts: [{ id: 1, person_id: 1, type: 'TFSA', name: 'TFSA main', balance: 40000 }, { id: 2, person_id: 1, type: 'CASH', name: 'Savings', balance: 9000 }],
       history: [{ account_id: 1, date: '2026-01-31', balance: 30000 }, { account_id: 1, date: '2026-02-28', balance: 32000 }],
       retire: { age: 36.5, retireAge: 55 },
-      mortgage: { balance: 400000, ratePct: 5, variable: false, amortYears: 25, termYears: 5, renewalPct: 5, freq: 'monthly', payment: 0, originalPrincipal: 450000, privilegePct: 15, budget: 500, investReturn: 6 },
+      mortgage: { ...MORTGAGE_DEFAULTS, balance: 400000, ratePct: 5, renewalPct: 5, originalPrincipal: 450000 },
       holdingHistory: [{ account_id: 1, date: '2026-01-31', ticker: 'VEQT', shares: 10, price: 30, avg_price: 28 }],
     };
     const buf = await buildWorkbook(rich, ExcelJS).xlsx.writeBuffer();

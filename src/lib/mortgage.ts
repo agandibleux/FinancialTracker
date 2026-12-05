@@ -12,11 +12,33 @@ export const FREQ: Record<Freq, { label: string; ppy: number; accel: number }> =
 export interface MortgageInputs {
   balance: number; ratePct: number; variable: boolean; amortYears: number; termYears: number; renewalPct: number;
   freq: Freq; payment: number; originalPrincipal: number; privilegePct: number; budget: number; investReturn: number;
+  /** yyyy-mm-dd; when set it replaces "years left in term" */ renewalDate: string;
+  /** lump sums you expect per year (bonus, refund); 0 = use budget x 12 */ lumpPerYear: number;
+  penalty: 'unknown' | '3m' | 'ird';
+  registeredRoom: number; taxRate: number; risk: 'low' | 'medium' | 'high';
+  debts: { name: string; balance: number; rate: number }[];
 }
 export const MORTGAGE_DEFAULTS: MortgageInputs = {
   balance: 0, ratePct: 4.5, variable: false, amortYears: 25, termYears: 5, renewalPct: 4.5,
   freq: 'monthly', payment: 0, originalPrincipal: 0, privilegePct: 15, budget: 500, investReturn: 6,
+  renewalDate: '', lumpPerYear: 0, penalty: 'unknown', registeredRoom: 0, taxRate: 35, risk: 'medium', debts: [],
 };
+
+/** Years until the term ends: from the renewal date when given, else the number typed in. */
+export function termLeft(m: MortgageInputs, now = new Date()): number {
+  const d = new Date(`${m.renewalDate}T00:00:00`);
+  if (m.renewalDate && !Number.isNaN(d.getTime()) && d > now) return (d.getTime() - now.getTime()) / (365.2425 * 24 * 3600 * 1000);
+  return m.termYears;
+}
+export const loanOf = (m: MortgageInputs): Loan => ({ balance: m.balance, ratePct: m.ratePct, variable: m.variable, amortYears: m.amortYears, termYears: Math.min(termLeft(m), m.amortYears), renewalPct: m.renewalPct });
+
+/** Investment return you can count on after tax: tax-free while registered room lasts, taxed (about half as capital gains) beyond it. */
+export function effectiveReturn(m: MortgageInputs): number {
+  const yearly = m.budget * 12;
+  if (yearly <= 0) return m.investReturn;
+  const free = Math.min(1, m.registeredRoom / yearly);
+  return m.investReturn * (free + (1 - free) * (1 - (m.taxRate / 100) * 0.5));
+}
 const KEY = 'planner-mortgage';
 export function loadMortgage(): MortgageInputs {
   try { return { ...MORTGAGE_DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return MORTGAGE_DEFAULTS; }
@@ -78,7 +100,7 @@ export interface Analysis { base: Result; basePayment: number; baseMonthlyEq: nu
 
 export function analyse(m: MortgageInputs): Analysis | null {
   if (m.balance <= 0 || m.amortYears <= 0) return null;
-  const loan: Loan = { balance: m.balance, ratePct: m.ratePct, variable: m.variable, amortYears: m.amortYears, termYears: Math.min(m.termYears, m.amortYears), renewalPct: m.renewalPct };
+  const loan = loanOf(m);
   const basePay = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
   const monthlyEq = monthlyEquivalent(basePay, m.freq);
   const base = simulate(loan, { freq: m.freq, payment: basePay });
@@ -105,8 +127,9 @@ export function analyse(m: MortgageInputs): Analysis | null {
   }
   list.push(mk('extra', 'Add extra to every payment', `Add ${fmt((yearBudget) / ppy)} to each ${FREQ[m.freq].label.toLowerCase()} payment (${fmt(m.budget)} a month).`,
     { freq: m.freq, payment: basePay, extraPerPeriod: yearBudget / ppy }, yearBudget, yearBudget));
-  list.push(mk('lump', 'One lump sum a year', `Pay ${fmt(yearBudget)} once a year (e.g. with a bonus or tax refund), up to your prepayment limit.`,
-    { freq: m.freq, payment: basePay, lumpAnnual: yearBudget, lumpCap: cap }, Math.min(yearBudget, cap), Math.min(yearBudget, cap)));
+  const lumpWanted = m.lumpPerYear > 0 ? m.lumpPerYear : yearBudget;
+  list.push(mk('lump', 'One lump sum a year', `Pay ${fmt(Math.min(lumpWanted, cap))} once a year (e.g. with a bonus or tax refund), up to your prepayment limit.`,
+    { freq: m.freq, payment: basePay, lumpAnnual: lumpWanted, lumpCap: cap }, Math.min(lumpWanted, cap), Math.min(lumpWanted, cap)));
   for (const pct of [10, 20]) {
     const out = annualBase * (pct / 100);
     list.push(mk(`up${pct}`, `Raise payment ${pct}%`, `Ask your lender to increase the regular payment by ${pct}% (${fmt(basePay * (1 + pct / 100))} per payment).`,
@@ -121,7 +144,7 @@ const fmt = (n: number) => new Intl.NumberFormat('en-CA', { style: 'currency', c
 
 /** Same cash out the door each month: pay the mortgage down faster, or invest the extra. Ending wealth when the original schedule would have finished. */
 export function prepayVsInvest(m: MortgageInputs, extraMonthly: number, returnPct: number) {
-  const loan: Loan = { balance: m.balance, ratePct: m.ratePct, variable: m.variable, amortYears: m.amortYears, termYears: Math.min(m.termYears, m.amortYears), renewalPct: m.renewalPct };
+  const loan = loanOf(m);
   const pay = monthlyEquivalent(m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq), m.freq);
   const base = simulate(loan, { freq: 'monthly', payment: pay });
   const fast = simulate(loan, { freq: 'monthly', payment: pay, extraPerPeriod: extraMonthly });
@@ -139,7 +162,7 @@ export function prepayVsInvest(m: MortgageInputs, extraMonthly: number, returnPc
 
 /** Payment and cost if the renewal rate lands above or below your assumption. */
 export function renewalStress(m: MortgageInputs, deltas = [-1, 0, 1, 2, 3]) {
-  const loan: Loan = { balance: m.balance, ratePct: m.ratePct, variable: m.variable, amortYears: m.amortYears, termYears: Math.min(m.termYears, m.amortYears), renewalPct: m.renewalPct };
+  const loan = loanOf(m);
   const pay = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
   const keep = simulate(loan, { freq: m.freq, payment: pay });
   return deltas.map(d => {
