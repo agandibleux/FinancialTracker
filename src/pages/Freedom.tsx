@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarClock, Hourglass, Landmark, Minus, PiggyBank, Plus, Sailboat, Scissors, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, Flag, Hourglass, Landmark, Minus, PiggyBank, Plus, Sailboat, Scissors, SlidersHorizontal, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { useAccounts, useMonths } from '../api';
 import { money } from '../lib/calc';
 import { addMonths, ageOn, baseline, coastNumber, fiNumber, fmtDuration, monthsToTarget, retirementPlan, trajectory, type Realism } from '../lib/freedom';
 import ExportMenu from '../components/ExportMenu';
-import { Card, ChartTooltip, EmptyState, GRID, HeroRing, Kpi, PageHeader } from '../components/ui';
+import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const k = (v: number) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${(v / 1000).toFixed(2)}k`);
@@ -154,15 +154,20 @@ function RetireCard(p: { invested: number; monthly: number; income: number; annu
   );
 }
 
+type Tab = 'clock' | 'plan';
+
 export default function Freedom() {
   const months = useMonths().data ?? [];
   const accounts = useAccounts().data ?? [];
   const b = useMemo(() => baseline(months, accounts), [months, accounts]);
+  const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem('freedom-tab') === 'plan' ? 'plan' : 'clock'));
+  const setTab = (t: Tab) => { setTabState(t); localStorage.setItem('freedom-tab', t); };
   const [ret, setRet] = useState(5);
   const [swr, setSwr] = useState(4);
   const [spendAdj, setSpendAdj] = useState(0);
   const [extra, setExtra] = useState(0);
   const [retireIn, setRetireIn] = useState(25);
+  const [openDials, setOpenDials] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
 
   if (b.months < 3 || b.spend <= 0) return (
     <div className="space-y-6"><PageHeader title="Freedom clock" subtitle="How long until your investments can pay for your life." />
@@ -179,6 +184,14 @@ export default function Freedom() {
   const years = Math.min(60, Math.max(10, m == null ? 40 : Math.ceil(m / 12) + 5));
   const line = trajectory(b.invested, monthly, ret, years);
   const data = line.map((v, i) => ({ name: `${new Date().getFullYear() + i}`, Invested: Math.round(v) }));
+  const fmtDate = (d: Date) => d.toLocaleString('en-CA', { month: 'short', year: 'numeric' });
+
+  // 25 / 50 / 75 / 100% of the freedom number: when each is reached
+  const milestones = [0.25, 0.5, 0.75, 1].map(f => {
+    const reached = b.invested >= target * f;
+    const mm = reached ? 0 : monthsToTarget(b.invested, monthly, ret, target * f);
+    return { f, reached, when: reached ? null : mm == null ? null : addMonths(new Date(), mm), amount: target * f };
+  });
 
   // how much each choice moves the date
   const scen = [
@@ -191,63 +204,117 @@ export default function Freedom() {
     return { ...s, m: monthsToTarget(b.invested, s.save, ret, t) };
   });
   const baseM = scen[0].m;
+  const maxM = Math.max(1, ...scen.map(s => s.m ?? 0));
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Freedom clock" subtitle="The day your investments can pay for your lifestyle, using the 4% rule and your real spending."
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader title="Freedom clock" subtitle="Two views of the same question: when can your money pay for your life, and does your chosen retirement age work?"
         actions={<ExportMenu />} />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Freedom in" value={fmtDuration(m)} tone="green" icon={Hourglass} hint={date ? date.toLocaleString('en-CA', { month: 'long', year: 'numeric' }) : 'raise savings or return'} />
-        <Kpi label="Freedom number" value={money(target)} tone="indigo" icon={Landmark} hint={`${money(annualSpend, 0)}/yr ÷ ${swr.toFixed(2)}%`} />
-        <Kpi label="Invested today" value={money(b.invested)} tone="blue" icon={Wallet} hint={`${(progress * 100).toFixed(2)}% of the way`} />
-        <Kpi label="Coast number" value={money(coast)} tone="amber" icon={Sailboat} hint={b.invested >= coast ? 'You can stop saving and still arrive' : `to stop saving, in ${retireIn} yrs`} />
-      </div>
+      <Tabs tabs={[{ id: 'clock' as Tab, label: 'Freedom clock', icon: Hourglass }, { id: 'plan' as Tab, label: 'My retirement plan', icon: Flag }]} value={tab} onChange={setTab} />
 
-      <RetireCard invested={b.invested} monthly={monthly} income={b.income} annualSpend={annualSpend} ret={ret} swr={swr} />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card title="Road to freedom" subtitle="Invested money if you keep this up (real return, today's dollars)">
-          <div className="h-72">
-            <ResponsiveContainer>
-              <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
-                <defs><linearGradient id="fz" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1f5c44" stopOpacity={0.35} /><stop offset="100%" stopColor="#1f5c44" stopOpacity={0.02} /></linearGradient></defs>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="name" {...axis} interval="preserveStartEnd" /><YAxis {...axis} tickFormatter={k} width={64} />
-                <Tooltip content={<ChartTooltip />} />
-                <ReferenceLine y={target} stroke="#e3a21a" strokeDasharray="5 4" label={{ value: 'Freedom number', fill: '#a86d08', fontSize: 11, position: 'insideTopLeft' }} />
-                <Area type="monotone" dataKey="Invested" stroke="#1f5c44" strokeWidth={2.5} fill="url(#fz)" />
-              </AreaChart>
-            </ResponsiveContainer>
+      {/* assumptions shared by both views */}
+      <section className="cq rounded-2xl border border-slate-300/60 bg-[var(--card)]">
+        <button type="button" onClick={() => setOpenDials(o => !o)} aria-expanded={openDials} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left sm:px-6">
+          <span className="flex min-w-0 items-center gap-2.5"><SlidersHorizontal size={17} className="shrink-0 text-slate-500" />
+            <span className="min-w-0"><span className="block text-[15px] font-semibold text-slate-900">Assumptions</span>
+              <span className="block truncate text-xs text-slate-500">{ret.toFixed(2)}% return · {swr.toFixed(2)}% withdrawal · lifestyle {spendAdj > 0 ? '+' : ''}{spendAdj}% · {money(monthly, 0)}/month saved</span></span></span>
+          <ChevronDown size={18} className={`shrink-0 text-slate-400 transition ${openDials ? 'rotate-180' : ''}`} />
+        </button>
+        {openDials && (
+          <div className="border-t border-slate-200/70 px-4 pb-5 pt-4 sm:px-6">
+            <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
+              <Slider label="Real return per year" value={ret} min={0} max={10} step={0.25} onChange={setRet} fmt={n => `${n.toFixed(2)}%`} />
+              <Slider label="Safe withdrawal rate" value={swr} min={2.5} max={5} step={0.25} onChange={setSwr} fmt={n => `${n.toFixed(2)}%`} />
+              <Slider label="Lifestyle in freedom" value={spendAdj} min={-40} max={60} step={5} onChange={setSpendAdj} fmt={n => `${n > 0 ? '+' : ''}${n}%`} />
+              <Slider label="Extra saved per month" value={extra} min={0} max={3000} step={50} onChange={setExtra} fmt={n => money(n, 0)} />
+              {tab === 'clock' && <Slider label="Coast: stop saving in" value={retireIn} min={5} max={40} step={1} onChange={setRetireIn} fmt={n => `${n} years`} />}
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500">Based on your last 6 months: saving {money(b.saved)}/month, spending {money(b.spend)}/month. Home equity and cash are not counted as invested. All figures are in today's dollars.</p>
           </div>
-        </Card>
+        )}
+      </section>
 
-        <Card title="Dials" subtitle="Based on your last 6 months">
-          <div className="space-y-5">
-            <Slider label="Real return per year" value={ret} min={0} max={10} step={0.25} onChange={setRet} fmt={n => `${n.toFixed(2)}%`} />
-            <Slider label="Safe withdrawal rate" value={swr} min={2.5} max={5} step={0.25} onChange={setSwr} fmt={n => `${n.toFixed(2)}%`} />
-            <Slider label="Lifestyle in freedom" value={spendAdj} min={-40} max={60} step={5} onChange={setSpendAdj} fmt={n => `${n > 0 ? '+' : ''}${n.toFixed(2)}%`} />
-            <Slider label="Extra saved per month" value={extra} min={0} max={3000} step={50} onChange={setExtra} fmt={n => money(n)} />
-            <Slider label="Coast target age gap" value={retireIn} min={5} max={40} step={1} onChange={setRetireIn} fmt={n => `${n} years`} />
+      {tab === 'plan' && <RetireCard invested={b.invested} monthly={monthly} income={b.income} annualSpend={annualSpend} ret={ret} swr={swr} />}
+
+      {tab === 'clock' && (<>
+        {/* hero: the day money can pay for your life */}
+        <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
+          <i className="hero-grain" aria-hidden />
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">Your freedom day</p>
+          <div className="mt-3 flex items-center justify-between gap-4 sm:gap-8">
+            <div className="min-w-0">
+              <p className="display tabular text-[48px] leading-none sm:text-[72px]">{fmtDuration(m)}</p>
+              <p className="mt-2 text-base text-[#b9cbbf]">{date ? <>from now, around <b className="text-[#f6f1e4]">{date.toLocaleString('en-CA', { month: 'long', year: 'numeric' })}</b></> : 'Raise your savings or return to get there.'}</p>
+            </div>
+            <HeroRing pct={progress * 100} size={112} stroke={11} className="sm:scale-[1.2] sm:origin-right">
+              <div><p className="tabular text-2xl font-semibold leading-none">{Math.round(progress * 100)}%</p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#b9cbbf]">of the way</p></div>
+            </HeroRing>
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-slate-500">Saving {money(b.saved)}/month, spending {money(b.spend)}/month. Home equity and cash are not counted as invested.</p>
-        </Card>
-      </div>
+          <div className="mt-6 grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
+            {[['Invested today', money(b.invested, 0), Wallet], ['Freedom number', money(target, 0), Landmark], ['Saving per month', money(monthly, 0), PiggyBank]].map(([l, v, Icon]) => {
+              const I = Icon as LucideIcon;
+              return (
+                <div key={l as string} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-3">
+                  <I size={18} className="shrink-0 text-[#e3a21a]" />
+                  <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">{l as string}</p><p className="tabular truncate text-lg font-semibold">{v as string}</p></div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-[#b9cbbf]">Freedom number = a year of your spending ({money(annualSpend, 0)}) ÷ {swr.toFixed(2)}%. Reach it and withdrawing {swr.toFixed(2)}% a year covers your lifestyle.</p>
+        </section>
 
-      <Card title="What moves the date" subtitle="Same assumptions, different choices">
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {scen.map(s => {
-            const diff = baseM != null && s.m != null ? baseM - s.m : null;
-            return (
-              <li key={s.label} className="rounded-xl border border-slate-300/60 p-4">
-                <p className="text-sm font-medium text-slate-600">{s.label}</p>
-                <p className="display mt-1 text-2xl text-slate-900">{fmtDuration(s.m)}</p>
-                {diff != null && diff > 0 && <p className="mt-1 text-sm font-semibold text-emerald-700">{fmtDuration(diff)} sooner</p>}
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
+        {/* milestones + chart */}
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Card title="Road to freedom" subtitle="Invested money if you keep this up">
+            <div className="h-64 sm:h-72">
+              <ResponsiveContainer>
+                <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
+                  <defs><linearGradient id="fz" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1f5c44" stopOpacity={0.35} /><stop offset="100%" stopColor="#1f5c44" stopOpacity={0.02} /></linearGradient></defs>
+                  <CartesianGrid stroke={GRID} vertical={false} />
+                  <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={28} /><YAxis {...axis} tickFormatter={k} width={64} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <ReferenceLine y={target} stroke="#e3a21a" strokeDasharray="5 4" label={{ value: 'Freedom number', fill: '#a86d08', fontSize: 11, position: 'insideTopLeft' }} />
+                  <Area type="monotone" dataKey="Invested" stroke="#1f5c44" strokeWidth={2.5} fill="url(#fz)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+
+          <Card title="Milestones" subtitle="Share of your freedom number">
+            <ol className="relative space-y-4">
+              {milestones.map((x, i) => (
+                <li key={x.f} className="relative flex gap-3">
+                  {i < milestones.length - 1 && <span className="absolute left-[13px] top-7 h-[calc(100%-4px)] w-px bg-slate-200" aria-hidden />}
+                  <span className={`z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-white ${x.reached ? 'bg-[#1f5c44]' : 'bg-slate-300'}`}>{x.reached ? <Check size={15} /> : <span className="text-[10px] font-bold">{x.f * 100}</span>}</span>
+                  <div className="min-w-0 flex-1"><div className="flex items-baseline justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{x.f === 1 ? 'Freedom' : `${x.f * 100}%`}</p><p className="tabular text-sm text-slate-600">{money(x.amount, 0)}</p></div>
+                    <p className={`text-xs ${x.reached ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}>{x.reached ? 'Reached' : x.when ? fmtDate(x.when) : 'Out of reach at this pace'}</p></div>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-5 flex gap-3 rounded-xl bg-amber-50/80 p-3 text-sm text-amber-900"><Sailboat size={18} className="mt-0.5 shrink-0" />
+              <p><b>Coast number {money(coast, 0)}.</b> {b.invested >= coast ? `You could stop saving today and still reach freedom in ${retireIn} years.` : `Have this invested and you can stop saving and still arrive in ${retireIn} years.`}</p></div>
+          </Card>
+        </div>
+
+        {/* what moves the date */}
+        <Card title="What moves the date" subtitle="Same assumptions, different choices. Shorter bar is better.">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {scen.map((sc, i) => {
+              const diff = baseM != null && sc.m != null ? baseM - sc.m : null;
+              return (
+                <li key={sc.label} className={`rounded-2xl border p-4 ${i === 0 ? 'border-slate-300/60 bg-slate-50/60' : diff && diff > 0 ? 'border-emerald-300/70 bg-emerald-50/40' : 'border-slate-300/60'}`}>
+                  <p className="text-sm font-medium text-slate-600">{sc.label}</p>
+                  <p className="display tabular mt-1 text-2xl text-slate-900">{fmtDuration(sc.m)}</p>
+                  <div className="mt-2 h-1.5 rounded-full bg-slate-200/70"><div className="h-full rounded-full" style={{ width: `${((sc.m ?? maxM) / maxM) * 100}%`, background: i === 0 ? '#a89b6e' : '#1f5c44' }} /></div>
+                  <p className="mt-2 min-h-5 text-sm font-semibold text-emerald-700">{diff != null && diff > 0 ? `${fmtDuration(diff)} sooner` : ''}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </>)}
     </div>
   );
 }
