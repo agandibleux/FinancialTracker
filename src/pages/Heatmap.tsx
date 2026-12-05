@@ -1,0 +1,63 @@
+import { useMemo, useState } from 'react';
+import { useAllExpenses, useCategories, useMonths } from '../api';
+import { MONTHS, money } from '../lib/calc';
+import { heatmap, intensity } from '../lib/lens';
+import { Card, EmptyState, PageHeader } from '../components/ui';
+
+export default function Heatmap() {
+  const months = useMonths().data ?? [];
+  const cats = useCategories().data ?? [];
+  const expenses = useAllExpenses().data ?? [];
+  const [mode, setMode] = useState<'row' | 'all'>('row');
+  const [span, setSpan] = useState(12);
+  const h = useMemo(() => heatmap(months, expenses, cats, span), [months, expenses, cats, span]);
+  const [hover, setHover] = useState<string | null>(null);
+
+  if (h.months.length < 3 || !h.rows.length) return (
+    <div className="space-y-6"><PageHeader title="Spending heatmap" subtitle="Every category, every month, one glance." />
+      <EmptyState title="Not enough history yet" text="Log at least 3 finished months with expenses." /></div>
+  );
+  // hot = darker amber/red; blank cells stay quiet
+  const bg = (t: number) => (t <= 0 ? 'transparent' : `rgba(${t > 0.75 ? '180,80,58' : '227,162,26'},${(0.12 + t * 0.78).toFixed(2)})`);
+  const monthTotals = h.months.map((_, i) => h.rows.reduce((s, r) => s + r.cells[i], 0));
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Spending heatmap" subtitle="Hot cells are where money ran. Compare each category with itself to find odd months, or with everything to find big money." />
+      <Card title="Categories × months" right={
+        <div className="flex flex-wrap gap-2 text-xs font-semibold">
+          <div className="inline-flex gap-1 rounded-lg bg-slate-200/60 p-0.5">
+            {([['row', 'Vs itself'], ['all', 'Vs everything']] as const).map(([v, l]) => <button key={v} onClick={() => setMode(v)} className={`min-h-0 rounded-md px-2.5 py-1 ${mode === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{l}</button>)}
+          </div>
+          <div className="inline-flex gap-1 rounded-lg bg-slate-200/60 p-0.5">
+            {[6, 12, 24].map(v => <button key={v} onClick={() => setSpan(v)} className={`min-h-0 rounded-md px-2.5 py-1 ${span === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{v}m</button>)}
+          </div>
+        </div>}>
+        <div className="-mx-2 overflow-x-auto px-2">
+          <table className="w-full min-w-[44rem] border-separate border-spacing-1 text-xs">
+            <thead><tr><th className="sticky left-0 bg-[var(--card)] text-left font-semibold text-slate-500">Category</th>
+              {h.months.map(m => <th key={`${m.year}-${m.month}`} className="font-semibold text-slate-500">{MONTHS[m.month - 1]}<span className="block font-normal text-slate-400">{String(m.year).slice(2)}</span></th>)}
+              <th className="text-right font-semibold text-slate-500">Avg</th></tr></thead>
+            <tbody>
+              {h.rows.map(r => (
+                <tr key={r.id}>
+                  <th className="sticky left-0 whitespace-nowrap bg-[var(--card)] pr-2 text-left font-medium text-slate-700">{r.name}</th>
+                  {r.cells.map((v, i) => (
+                    <td key={i} onMouseEnter={() => setHover(`${r.name} · ${MONTHS[h.months[i].month - 1]} ${h.months[i].year}: ${money(v)}`)} onMouseLeave={() => setHover(null)}
+                      className="tabular h-9 min-w-[3.25rem] rounded-md text-center text-[11px] text-slate-800" style={{ background: bg(intensity(v, r, h.rows, mode)) }}>
+                      {v > 0 ? Math.round(v) : ''}
+                    </td>
+                  ))}
+                  <td className="tabular text-right font-semibold text-slate-700">{money(r.avg, 0)}</td>
+                </tr>
+              ))}
+              <tr><th className="sticky left-0 bg-[var(--card)] pr-2 pt-2 text-left font-semibold text-slate-900">Total shown</th>
+                {monthTotals.map((v, i) => <td key={i} className="tabular pt-2 text-center font-semibold text-slate-900">{Math.round(v)}</td>)}<td /></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 min-h-5 text-sm text-slate-600" aria-live="polite">{hover ?? 'Hover a cell for the exact amount.'}</p>
+      </Card>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { BarChart3, CalendarDays, FileSpreadsheet, LayoutDashboard, Landmark, PiggyBank, Scale, Settings as Cog, TrendingUp, Menu, Activity, Target, CandlestickChart, ChartLine as LineChartIcon, Hourglass, FlaskConical, Sparkles, type LucideIcon } from 'lucide-react';
+import { BarChart3, CalendarDays, FileSpreadsheet, LayoutDashboard, Landmark, PiggyBank, Scale, Settings as Cog, TrendingUp, Menu, Activity, Target, CandlestickChart, ChartLine as LineChartIcon, Hourglass, FlaskConical, Sparkles, Clock, Grid3x3, Telescope, type LucideIcon } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import MonthlyEntry from './pages/MonthlyEntry';
 import Import from './pages/Import';
@@ -16,6 +16,9 @@ import Charts from './pages/Charts';
 import Freedom from './pages/Freedom';
 import Lab from './pages/Lab';
 import Insights from './pages/Insights';
+import LifeHours from './pages/LifeHours';
+import Heatmap from './pages/Heatmap';
+import Forecast from './pages/Forecast';
 import { SyncChip } from './components/SyncUI';
 import { UserMenu } from './components/UserMenu';
 import { useQueryClient } from '@tanstack/react-query';
@@ -41,10 +44,10 @@ function useAutoPrices() {
 }
 
 const GROUPS: { title: string; items: [string, string, LucideIcon][] }[] = [
-  { title: 'Overview', items: [['/', 'Dashboard', LayoutDashboard], ['/trends', 'Trends', Activity], ['/insights', 'Insights', Sparkles], ['/budget', '50/30/20', Target], ['/reports', 'Yearly report', BarChart3]] },
+  { title: 'Overview', items: [['/', 'Dashboard', LayoutDashboard], ['/trends', 'Trends', Activity], ['/insights', 'Insights', Sparkles], ['/heatmap', 'Heatmap', Grid3x3], ['/forecast', 'Crystal ball', Telescope], ['/budget', '50/30/20', Target], ['/reports', 'Yearly report', BarChart3]] },
   { title: 'Monthly', items: [['/month', 'Monthly entry', CalendarDays], ['/import', 'Import', FileSpreadsheet]] },
   { title: 'Accounts & portfolio', items: [['/accounts', 'Accounts', Landmark], ['/portfolio', 'ETF portfolio', CandlestickChart], ['/charts', 'Charts', LineChartIcon]] },
-  { title: 'Planning', items: [['/wealth', 'Wealth projection', TrendingUp], ['/allocation', 'Allocation', Scale], ['/freedom', 'Freedom clock', Hourglass], ['/lab', 'What-if lab', FlaskConical]] },
+  { title: 'Planning', items: [['/wealth', 'Wealth projection', TrendingUp], ['/allocation', 'Allocation', Scale], ['/freedom', 'Freedom clock', Hourglass], ['/lab', 'What-if lab', FlaskConical], ['/hours', 'Life hours', Clock]] },
   { title: 'Setup', items: [['/settings', 'Settings', Cog]] },
 ];
 
@@ -113,6 +116,9 @@ export default function App() {
             <Route path="/insights" element={<Insights />} />
             <Route path="/freedom" element={<Freedom />} />
             <Route path="/lab" element={<Lab />} />
+            <Route path="/heatmap" element={<Heatmap />} />
+            <Route path="/forecast" element={<Forecast />} />
+            <Route path="/hours" element={<LifeHours />} />
             <Route path="/budget" element={<Budget />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/wealth" element={<Wealth />} />

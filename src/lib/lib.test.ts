@@ -336,3 +336,36 @@ describe('addTopups', () => {
   });
 });
 
+
+import { dailyAllowance, forecast, heatmap, hourlyRate } from './lens';
+import type { MonthSummary } from './types';
+
+const ms = (y: number, m: number, income: number, expenses: number): MonthSummary =>
+  ({ year: y, month: m, note: '', income, expenses, fixed: 0, utility: 0, variable: 0, living: expenses, predicted: income - expenses, actual: null, to_cash: 0, to_investments: 0 });
+
+describe('lens', () => {
+  const now = new Date(2026, 5, 15);
+  const hist = [1, 2, 3, 4, 5].map(m => ms(2026, m, 5000, 3000));
+  it('hourly rate uses the average month length', () => {
+    expect(hourlyRate(5200, 40)).toBeCloseTo(5200 / (40 * 52 / 12), 6);
+    expect(hourlyRate(5000, 0)).toBe(0);
+  });
+  it('forecasts the run rate and starts with the current month', () => {
+    const f = forecast(hist, 3, now);
+    expect(f).toHaveLength(3);
+    expect([f[0].month, f[2].month]).toEqual([6, 8]);
+    expect(f[0].expenses).toBeCloseTo(3000);
+    expect(f[0].low).toBeLessThanOrEqual(f[0].expenses);
+  });
+  it('needs 3 finished months', () => { expect(forecast(hist.slice(0, 2), 3, now)).toEqual([]); });
+  it('daily allowance keeps the savings goal', () => {
+    const a = dailyAllowance(5000, 1000, 20, new Date(2026, 5, 21)); // June: 30 days, 10 left incl. today
+    expect(a.daysLeft).toBe(10);
+    expect(a.perDay).toBeCloseTo(300);
+  });
+  it('heatmap sums by category and month', () => {
+    const h = heatmap(hist, [{ year: 2026, month: 1, category_id: 1, amount: 40 }, { year: 2026, month: 1, category_id: 1, amount: 10 }, { year: 2026, month: 3, category_id: 1, amount: 5 }], cats, 12, 14, now);
+    expect(h.rows[0].cells[0]).toBe(50);
+    expect(h.rows[0].total).toBe(55);
+  });
+});
