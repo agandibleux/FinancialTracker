@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarClock, Check, ChevronDown, Flag, Hourglass, Landmark, Minus, PiggyBank, Plus, Sailboat, Scissors, SlidersHorizontal, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
+import { Cake, CalendarClock, Check, ChevronDown, Flag, Hourglass, Landmark, Minus, PiggyBank, Plus, Sailboat, Scissors, SlidersHorizontal, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { useAccounts, useMonths } from '../api';
 import { money } from '../lib/calc';
 import { addMonths, ageOn, baseline, coastNumber, fiNumber, fmtDuration, monthsToTarget, retirementPlan, trajectory, type Realism } from '../lib/freedom';
@@ -45,6 +45,51 @@ function Lever({ icon: Icon, title, big, text }: { icon: LucideIcon; title: stri
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{title}</p>
         <p className="display tabular mt-0.5 text-xl leading-tight text-slate-900">{big}</p><p className="mt-0.5 text-sm leading-snug text-slate-600">{text}</p></div>
     </li>
+  );
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Month, day and year as three clear fields (a native date picker is clumsy on phones and looks different on every device). */
+function BirthField({ value, onChange, age }: { value: string; onChange: (v: string) => void; age: number | null }) {
+  const split = (v: string) => { const [y = '', m = '', d = ''] = v.split('-'); return { y, m: m ? String(Number(m)) : '', d: d ? String(Number(d)) : '' }; };
+  const [f, setF] = useState(() => split(value));
+  useEffect(() => { if (value && value !== joined(f)) setF(split(value)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [value]);
+  const joined = (x: { y: string; m: string; d: string }) => {
+    const y = Number(x.y), m = Number(x.m), d = Number(x.d);
+    if (x.y.length !== 4 || !m || !d || y < 1900) return '';
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d || dt > new Date()) return '';
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  };
+  const set = (patch: Partial<typeof f>) => {
+    const next = { ...f, ...patch };
+    setF(next);
+    const v = joined(next);
+    if (v) onChange(v); else if (!next.y && !next.m && !next.d) onChange('');
+  };
+  const incomplete = !joined(f) && (f.y || f.m || f.d);
+  const box = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f5c44] focus:ring-4 focus:ring-[#1f5c44]/15';
+  return (
+    <div className="rounded-2xl border border-slate-300/60 bg-slate-50/60 p-4 sm:p-5">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#10281f] text-[#e3a21a]"><Cake size={19} /></span>
+        <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold text-slate-900">Date of birth</p>
+          <p className="text-xs text-slate-500">Used to count the years to your retirement. Saved with your data.</p></div>
+        {age != null && <span className="shrink-0 rounded-full bg-[#10281f] px-3 py-1.5 text-sm font-semibold text-[#f6f1e4]"><span className="tabular">{age.toFixed(1)}</span> yrs</span>}
+      </div>
+      <div className="mt-4 grid grid-cols-[minmax(0,1.6fr)_minmax(0,.8fr)_minmax(0,1fr)] gap-2.5 sm:max-w-lg">
+        <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">Month</span>
+          <select value={f.m} onChange={e => set({ m: e.target.value })} className={`${box} appearance-none bg-[length:16px] bg-[right_.75rem_center] bg-no-repeat pr-8`}
+            style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
+            <option value="">Month</option>{MONTH_NAMES.map((n, i) => <option key={n} value={String(i + 1)}>{n}</option>)}</select></label>
+        <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">Day</span>
+          <input inputMode="numeric" autoComplete="bday-day" maxLength={2} placeholder="DD" value={f.d} onChange={e => set({ d: e.target.value.replace(/\D/g, '') })} className={`${box} tabular text-center`} /></label>
+        <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">Year</span>
+          <input inputMode="numeric" autoComplete="bday-year" maxLength={4} placeholder="YYYY" value={f.y} onChange={e => set({ y: e.target.value.replace(/\D/g, '') })} className={`${box} tabular text-center`} /></label>
+      </div>
+      {incomplete && <p className="mt-2 text-xs text-amber-700">Enter a full, valid date in the past to save it.</p>}
+    </div>
   );
 }
 
@@ -102,10 +147,7 @@ function RetireCard(p: { invested: number; monthly: number; income: number; annu
       </div>
 
       <div className="space-y-5 p-4 sm:p-6">
-        <label className="block max-w-xs text-sm"><span className="font-medium text-slate-700">Date of birth</span>
-          <input type="date" value={birth} max={new Date().toISOString().slice(0, 10)} onChange={e => setBirth(e.target.value)}
-            className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-[var(--card)] px-3 py-2 text-sm" />
-          <span className="mt-1 block text-xs text-slate-500">Saved with your data.{age != null && ` You are ${age.toFixed(1)} years old.`}</span></label>
+        <BirthField value={birth} onChange={setBirth} age={age} />
 
         {age == null && <p className="text-sm text-slate-500">Enter your date of birth to see your plan.</p>}
         {age != null && !plan && <p className="text-sm text-slate-500">Pick an age above your current age ({age.toFixed(1)}).</p>}
