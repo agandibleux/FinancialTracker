@@ -40,10 +40,13 @@ export function effectiveReturn(m: MortgageInputs): number {
   return m.investReturn * (free + (1 - free) * (1 - (m.taxRate / 100) * 0.5));
 }
 const KEY = 'planner-mortgage';
+/** Newest copy first (the synced one the page keeps), then the older device-only copy. */
 export function loadMortgage(): MortgageInputs {
-  try { return { ...MORTGAGE_DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return MORTGAGE_DEFAULTS; }
+  for (const k of ['kv-local:mortgage', KEY]) {
+    try { const raw = localStorage.getItem(k); if (raw) return { ...MORTGAGE_DEFAULTS, ...JSON.parse(raw) }; } catch { /* try the next one */ }
+  }
+  return MORTGAGE_DEFAULTS;
 }
-export const saveMortgage = (m: MortgageInputs) => localStorage.setItem(KEY, JSON.stringify(m));
 
 const ear = (ratePct: number, variable: boolean) => (variable ? Math.pow(1 + ratePct / 1200, 12) - 1 : Math.pow(1 + ratePct / 200, 2) - 1);
 export const periodRate = (ratePct: number, variable: boolean, ppy: number) => Math.pow(1 + ear(ratePct, variable), 1 / ppy) - 1;
