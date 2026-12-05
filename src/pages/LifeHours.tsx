@@ -49,7 +49,7 @@ export default function LifeHours() {
             <ResponsiveContainer>
               <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
                 <CartesianGrid stroke={GRID} horizontal={false} />
-                <XAxis type="number" {...axis} /><YAxis type="category" dataKey="name" {...axis} width={110} />
+                <XAxis type="number" {...axis} /><YAxis type="category" dataKey="name" {...axis} width={92} />
                 <Tooltip content={<ChartTooltip fmt={(v: number) => hrs(v)} />} />
                 <Bar dataKey="Hours" radius={[0, 6, 6, 0]}>{data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Bar>
               </BarChart>

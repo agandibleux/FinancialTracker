@@ -62,6 +62,13 @@ export default function App() {
   const [more, setMore] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { setMore(false); window.scrollTo(0, 0); }, [pathname]);
+  // the phone menu is a modal sheet: freeze the page behind it so only the sheet scrolls
+  useEffect(() => {
+    if (!more) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [more]);
   const tab = (active: boolean) => `tab-item isolate flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition ${active ? 'text-[#10281f]' : 'text-slate-500'}`;
 
   return (
@@ -130,7 +137,7 @@ export default function App() {
 
       {/* phone: bottom tab bar + "More" sheet */}
       {more && <button aria-label="Close menu" className="fixed inset-0 z-40 bg-[#10281f]/50 md:hidden" onClick={() => setMore(false)} />}
-      <div className={`pb-safe fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-[var(--card)] px-4 pt-3 shadow-2xl transition-transform duration-300 md:hidden ${more ? 'translate-y-0' : 'translate-y-full'}`} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 5.5rem)' }}>
+      <div className={`pb-safe fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-[var(--card)] px-4 pt-3 shadow-2xl transition-transform duration-300 md:hidden ${more ? 'translate-y-0' : 'translate-y-full'}`} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 5.5rem)' }}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
         {GROUPS.map(g => (
           <div key={g.title} className="mb-3">
