@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useAllExpenses, useCategories, useMonths } from '../api';
 import { MONTHS, money } from '../lib/calc';
 import { heatmap, intensity } from '../lib/lens';
+import ExportMenu from '../components/ExportMenu';
+import { heatmapSheet } from '../lib/excel/pageSheets';
 import { Card, EmptyState, PageHeader } from '../components/ui';
 
 export default function Heatmap() {
@@ -23,7 +25,8 @@ export default function Heatmap() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Spending heatmap" subtitle="Hot cells are where money ran. Compare each category with itself to find odd months, or with everything to find big money." />
+      <PageHeader title="Spending heatmap" subtitle="Hot cells are where money ran. Compare each category with itself to find odd months, or with everything to find big money."
+        actions={<ExportMenu file="Spending-heatmap" build={() => heatmapSheet({ months: h.months, rows: h.rows })} />} />
       <Card title="Categories × months" right={
         <div className="flex flex-wrap gap-2 text-xs font-semibold">
           <div className="inline-flex gap-1 rounded-lg bg-slate-200/60 p-0.5">

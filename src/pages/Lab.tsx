@@ -4,6 +4,8 @@ import { FlaskConical, PiggyBank, Timer, TrendingUp } from 'lucide-react';
 import { useAccounts, useAllExpenses, useCategories, useMonths } from '../api';
 import { money, sum } from '../lib/calc';
 import { baseline, categoryAverages, fiNumber, fmtDuration, monthsToTarget, trajectory } from '../lib/freedom';
+import ExportMenu from '../components/ExportMenu';
+import { labSheet } from '../lib/excel/pageSheets';
 import { Card, ChartTooltip, EmptyState, GRID, Kpi, PageHeader, btnGhost } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -39,7 +41,8 @@ export default function Lab() {
   return (
     <div className="space-y-6">
       <PageHeader title="What-if lab" subtitle="Drag a category down and watch the money you keep compound into your future."
-        actions={any ? <button className={btnGhost} onClick={() => { setCut({}); setExtra(0); }}>Reset</button> : undefined} />
+        actions={<>{any && <button className={btnGhost} onClick={() => { setCut({}); setExtra(0); }}>Reset</button>}
+          <ExportMenu file="What-if-lab" build={() => labSheet({ cats: top.map(c => ({ name: c.name, avg: c.avg, cut: cut[c.id] ?? 0 })), invested: b.invested, saved: b.saved, extra, ret, horizon })} /></>} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Freed per month" value={money(freed + extra)} tone="green" icon={PiggyBank} hint={`${money((freed + extra) * 12, 0)} a year`} />

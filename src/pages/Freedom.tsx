@@ -4,6 +4,8 @@ import { Hourglass, Landmark, Sailboat, Wallet } from 'lucide-react';
 import { useAccounts, useMonths } from '../api';
 import { money } from '../lib/calc';
 import { addMonths, baseline, coastNumber, fiNumber, fmtDuration, monthsToTarget, trajectory } from '../lib/freedom';
+import ExportMenu from '../components/ExportMenu';
+import { freedomSheet } from '../lib/excel/pageSheets';
 import { Card, ChartTooltip, EmptyState, GRID, Kpi, PageHeader } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -58,7 +60,8 @@ export default function Freedom() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Freedom clock" subtitle="The day your investments can pay for your lifestyle, using the 4% rule and your real spending." />
+      <PageHeader title="Freedom clock" subtitle="The day your investments can pay for your lifestyle, using the 4% rule and your real spending."
+        actions={<ExportMenu file="Freedom-clock" build={() => freedomSheet({ invested: b.invested, monthlySpend: b.spend, spendAdj, monthly, ret, swr, years })} />} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Freedom in" value={fmtDuration(m)} tone="green" icon={Hourglass} hint={date ? date.toLocaleString('en-CA', { month: 'long', year: 'numeric' }) : 'raise savings or return'} />

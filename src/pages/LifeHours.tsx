@@ -5,6 +5,8 @@ import { useAllExpenses, useCategories, useMonths } from '../api';
 import { money } from '../lib/calc';
 import { baseline, categoryAverages } from '../lib/freedom';
 import { hourlyRate, hoursPerMonth } from '../lib/lens';
+import ExportMenu from '../components/ExportMenu';
+import { hoursSheet } from '../lib/excel/pageSheets';
 import { COLORS, Card, ChartTooltip, EmptyState, GRID, Kpi, PageHeader } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -31,7 +33,8 @@ export default function LifeHours() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Life hours" subtitle="Every dollar was paid for with minutes of your life. See what your spending really costs." />
+      <PageHeader title="Life hours" subtitle="Every dollar was paid for with minutes of your life. See what your spending really costs."
+        actions={<ExportMenu file="Life-hours" build={() => hoursSheet({ income: b.income, week, saved: b.saved, spend: b.spend, cats: rows })} />} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Your hour is worth" value={money(rate)} tone="green" icon={Clock} hint={`${hm.toFixed(2)} work hours a month`} />

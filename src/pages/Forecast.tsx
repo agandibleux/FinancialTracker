@@ -5,6 +5,8 @@ import { useMonths } from '../api';
 import { MONTHS, money } from '../lib/calc';
 import { completeMonths } from '../lib/freedom';
 import { dailyAllowance, forecast } from '../lib/lens';
+import ExportMenu from '../components/ExportMenu';
+import { forecastSheet } from '../lib/excel/pageSheets';
 import { Card, ChartTooltip, EmptyState, GRID, Kpi, PageHeader } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -32,7 +34,8 @@ export default function Forecast() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Crystal ball" subtitle="A forecast built from your run-rate and last year's seasonality, plus what you can safely spend today." />
+      <PageHeader title="Crystal ball" subtitle="A forecast built from your run-rate and last year's seasonality, plus what you can safely spend today."
+        actions={<ExportMenu file="Crystal-ball" build={() => forecastSheet({ goal, income: fc[0].income, spent, daysLeft: allow.daysLeft, points: fc })} />} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Safe to spend today" value={over ? money(0) : money(allow.perDay)} tone={over ? 'rose' : 'green'} icon={Gauge} hint={over ? `${money(-allow.room)} over this month's plan` : `${allow.daysLeft} days left, keeping ${goal.toFixed(2)}%`} />
