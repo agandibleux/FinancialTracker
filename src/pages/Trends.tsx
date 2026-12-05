@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, Cell, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
-import { useAllExpenses, useCategories, useMonths } from '../api';
+import { Area, AreaChart, Bar, BarChart, Cell, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowDownRight, ArrowUpRight, Minus, PiggyBank, TrendingUp, Wallet, Flame } from 'lucide-react';
+import { useAccountHistory, useAllExpenses, useCategories, useMonths } from '../api';
 import { MONTHS, money, movingAvg, sum } from '../lib/calc';
 import type { MonthSummary } from '../lib/types';
-import { COLORS, Card, ChartTooltip, CrossTable, GRID, MonthNav, PageHeader, inputCls } from '../components/ui';
+import { COLORS, Card, ChartTooltip, CrossTable, GRID, Kpi, MonthNav, PageHeader, Tabs, inputCls } from '../components/ui';
+
+type Section = 'all' | 'cash' | 'spending' | 'saving' | 'worth' | 'yoy';
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'all', label: 'Everything' }, { id: 'cash', label: 'Cash flow' }, { id: 'spending', label: 'Spending' },
+  { id: 'saving', label: 'Saving' }, { id: 'worth', label: 'Net worth' }, { id: 'yoy', label: 'Year over year' },
+];
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const k = (v: number) => `${v < 0 ? '-' : ''}$${(Math.abs(v) / 1000).toFixed(2)}k`;
@@ -42,6 +48,9 @@ export default function Trends() {
   const [metric, setMetric] = useState<MetricKey>('expenses');
   const [catId, setCatId] = useState<number | null>(null);
   const [sel, setSel] = useState<{ y: number; m: number } | null>(null);
+  const [section, setSection] = useState<Section>('all');
+  const history = useAccountHistory().data ?? [];
+  const show = (s: Section) => section === 'all' || section === s;
 
   // months we can trust: have income, and (unless asked) are already over
   const nowKey = new Date().getFullYear() * 12 + new Date().getMonth();
@@ -57,11 +66,58 @@ export default function Trends() {
       return {
         name: label(m), 'Money in': m.income, 'Money out': m.expenses, Saved: sv[i], 'Saved (3-month trend)': sAvg[i],
         'Money out (3-month trend)': oAvg[i], 'Living cost': lv[i], 'Living (3-month trend)': lAvg[i],
+        Fixed: m.fixed, Utilities: m.utility, 'Everyday': m.living, 'One-off': Math.max(0, m.expenses - m.fixed - m.utility - m.living),
+        'To cash': m.to_cash, 'To investments': m.to_investments, Income: m.income,
         rate: (sv[i] / m.income) * 100, change: prev && prev.expenses ? ((m.expenses - prev.expenses) / prev.expenses) * 100 : 0,
       };
     });
   }, [view, base]);
   const avgRate = series.length ? sum(series.map(s => s.rate)) / series.length : 0;
+
+  // running total saved over the period
+  const cumulative = useMemo(() => { let t = 0; return series.map(s => ({ name: s.name, 'Total saved': (t += s.Saved) })); }, [series]);
+
+  // headline numbers: last 3 months vs the 3 before
+  const kpis = useMemo(() => {
+    const n = Math.min(3, Math.floor(view.length / 2)) || 1;
+    const last = view.slice(-n), before = view.slice(-2 * n, -n);
+    const avg = (ms: MonthSummary[], f: (m: MonthSummary) => number) => (ms.length ? sum(ms.map(f)) / ms.length : 0);
+    const pct = (a: number, b: number) => (b ? ((a - b) / Math.abs(b)) * 100 : null);
+    const spend = avg(last, m => m.expenses), spendBefore = avg(before, m => m.expenses);
+    const inc = avg(last, m => m.income), incBefore = avg(before, m => m.income);
+    const rate = (ms: MonthSummary[]) => { const i = sum(ms.map(m => m.income)); return i ? (sum(ms.map(saved)) / i) * 100 : 0; };
+    const best = view.reduce((b, m) => (saved(m) > saved(b) ? m : b), view[0]);
+    return { n, spend, spendD: before.length ? pct(spend, spendBefore) : null, inc, incD: before.length ? pct(inc, incBefore) : null,
+      rate: rate(last), rateD: before.length ? rate(last) - rate(before) : null, best, total: sum(view.map(saved)) };
+  }, [view]);
+
+  // top spending categories: this period vs the same-length period before
+  const topCats = useMemo(() => {
+    const idx = base.indexOf(view[0]); const prevView = base.slice(Math.max(0, idx - view.length), idx);
+    const root = (id: number) => { const c = cats.find(x => x.id === id); return c?.parent_id ?? id; };
+    const tally = (ms: MonthSummary[]) => { const keys = new Set(ms.map(m => m.year * 12 + m.month)); const t = new Map<number, number>();
+      for (const e of expenses) if (keys.has(e.year * 12 + e.month)) t.set(root(e.category_id), (t.get(root(e.category_id)) ?? 0) + e.amount); return t; };
+    const now = tally(view), was = tally(prevView), all = sum([...now.values()]);
+    return [...now.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, v]) => ({
+      id, name: cats.find(c => c.id === id)?.name ?? '?', total: v, share: all ? (v / all) * 100 : 0, avg: v / view.length,
+      change: prevView.length && was.get(id) ? ((v - was.get(id)!) / was.get(id)!) * 100 : null,
+    }));
+  }, [view, base, expenses, cats]);
+
+  // net worth by month from account snapshots (latest balance of each account up to month end)
+  const worth = useMemo(() => {
+    if (!history.length) return [];
+    const byAcc = new Map<number, { date: string; balance: number }[]>();
+    for (const h of history) byAcc.set(h.account_id, [...(byAcc.get(h.account_id) ?? []), h]);
+    byAcc.forEach(v => v.sort((a, b) => a.date.localeCompare(b.date)));
+    return view.map(m => {
+      const end = `${m.year}-${String(m.month).padStart(2, '0')}-31`;
+      let total = 0, any = false;
+      byAcc.forEach(v => { const h = [...v].reverse().find(x => x.date <= end); if (h) { total += h.balance; any = true; } });
+      return { name: label(m), 'Net worth': any ? total : undefined };
+    });
+  }, [history, view]);
+  const worthPts = worth.filter(w => w['Net worth'] != null);
 
   // month vs previous month
   const cur = (sel && base.find(m => m.year === sel.y && m.month === sel.m)) || base[base.length - 1];
@@ -104,8 +160,19 @@ export default function Trends() {
           </select>
         </>} />
 
+      <Tabs tabs={SECTIONS} value={section} onChange={setSection} />
+
+      {section === 'all' && (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <Kpi label="Avg money out" tone="rose" icon={Flame} value={money(kpis.spend)} delta={kpis.spendD} goodWhenUp={false} hint={`last ${kpis.n} mo`} spark={series.map(s => s['Money out'])} />
+          <Kpi label="Avg money in" tone="green" icon={Wallet} value={money(kpis.inc)} delta={kpis.incD} hint={`last ${kpis.n} mo`} spark={series.map(s => s['Money in'])} />
+          <Kpi label="Savings rate" tone="blue" icon={PiggyBank} value={pctFmt(kpis.rate)} delta={kpis.rateD} hint="pts vs before" spark={series.map(s => s.rate)} />
+          <Kpi label="Total saved" tone="indigo" icon={TrendingUp} value={money(kpis.total)} hint={`best: ${MONTHS[kpis.best.month - 1]} ${kpis.best.year}`} spark={cumulative.map(c => c['Total saved'])} />
+        </div>
+      )}
+
       {/* month vs previous month */}
-      {cur && (
+      {section === 'all' && cur && (
         <Card title="Month vs previous month" subtitle={headline}
           right={<MonthNav year={cur.year} month={cur.month} months={base} onChange={(y, m) => setSel({ y, m })} />}>
           {prev ? (
@@ -139,7 +206,7 @@ export default function Trends() {
       )}
 
       <div className="grid gap-4 sm:gap-6 xl:grid-cols-2">
-        <Card title="Money in vs money out" subtitle="Where the two lines are far apart, you are saving.">
+        {show('cash') && <Card title="Money in vs money out" subtitle="Where the two lines are far apart, you are saving.">
           <ResponsiveContainer width="100%" height={290}>
             <LineChart data={series} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
@@ -149,9 +216,20 @@ export default function Trends() {
               <Line dataKey="Money out (3-month trend)" stroke="#f43f5e" strokeWidth={2} strokeDasharray="5 5" dot={false} />
             </LineChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
-        <Card title="Saved each month, with trend" subtitle="Bars = what you saved. Line = 3-month average, which smooths out one-off months.">
+        {show('cash') && <Card title="Where the money goes" subtitle="Each bar is one month of spending, split by type.">
+          <ResponsiveContainer width="100%" height={290}>
+            <BarChart data={series} margin={{ left: -8, top: 8 }}>
+              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: '#1f5c4411' }} /><Legend iconType="circle" iconSize={8} />
+              <Bar dataKey="Fixed" stackId="a" fill="#1f5c44" maxBarSize={36} /><Bar dataKey="Utilities" stackId="a" fill="#2b7a8c" maxBarSize={36} />
+              <Bar dataKey="Everyday" stackId="a" fill="#e3a21a" maxBarSize={36} /><Bar dataKey="One-off" stackId="a" fill="#b4503a" radius={[6, 6, 0, 0]} maxBarSize={36} />
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>}
+
+        {show('saving') && <Card title="Saved each month, with trend" subtitle="Bars = what you saved. Line = 3-month average, which smooths out one-off months.">
           <ResponsiveContainer width="100%" height={290}>
             <ComposedChart data={series} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
@@ -160,9 +238,9 @@ export default function Trends() {
               <Line dataKey="Saved (3-month trend)" stroke="#174a37" strokeWidth={3} dot={false} />
             </ComposedChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
-        <Card title="Savings rate" subtitle={`Share of your income that you save. Average over this period: ${avgRate.toFixed(2)}%.`}>
+        {show('saving') && <Card title="Savings rate" subtitle={`Share of your income that you save. Average over this period: ${avgRate.toFixed(2)}%.`}>
           <ResponsiveContainer width="100%" height={290}>
             <LineChart data={series} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v.toFixed(2)}%`} />
@@ -171,9 +249,29 @@ export default function Trends() {
               <Line name="Savings rate" dataKey="rate" stroke="#0f766e" strokeWidth={3} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
-        <Card title="Spending change vs the month before" subtitle="Red bars: you spent more than the previous month. Green bars: you spent less.">
+        {show('saving') && <Card title="Total saved, building up" subtitle="Running total of everything you saved over this period.">
+          <ResponsiveContainer width="100%" height={290}>
+            <AreaChart data={cumulative} margin={{ left: -8, top: 8 }}>
+              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
+              <Tooltip content={<ChartTooltip />} />
+              <Area dataKey="Total saved" stroke="#1f5c44" strokeWidth={3} fill="#1f5c44" fillOpacity={0.15} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </Card>}
+
+        {show('saving') && <Card title="Where your savings went" subtitle="Cash vs investments, month by month.">
+          <ResponsiveContainer width="100%" height={290}>
+            <BarChart data={series} margin={{ left: -8, top: 8 }}>
+              <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: '#1f5c4411' }} /><Legend iconType="circle" iconSize={8} />
+              <Bar dataKey="To cash" stackId="s" fill="#38bdf8" maxBarSize={36} /><Bar dataKey="To investments" stackId="s" fill="#1f5c44" radius={[6, 6, 0, 0]} maxBarSize={36} />
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>}
+
+        {show('spending') && <Card title="Spending change vs the month before" subtitle="Red bars: you spent more than the previous month. Green bars: you spent less.">
           <ResponsiveContainer width="100%" height={290}>
             <BarChart data={series} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `${v.toFixed(2)}%`} />
@@ -181,9 +279,9 @@ export default function Trends() {
               <Bar name="Change in money out" dataKey="change" radius={[6, 6, 0, 0]} maxBarSize={36}>{series.map((s, i) => <Cell key={i} fill={s.change > 0 ? '#f43f5e' : '#10b981'} />)}</Bar>
             </BarChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
-        <Card title="Living cost trend" subtitle="Everyday spending only (no fixed costs, utilities or one-offs).">
+        {show('spending') && <Card title="Living cost trend" subtitle="Everyday spending only (no fixed costs, utilities or one-offs).">
           <ResponsiveContainer width="100%" height={290}>
             <LineChart data={series} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
@@ -192,9 +290,40 @@ export default function Trends() {
               <Line dataKey="Living (3-month trend)" stroke="#b45309" strokeWidth={2} strokeDasharray="5 5" dot={false} />
             </LineChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
-        <Card title="Compare with last year" subtitle="Each line is a year – see how the same month looks year over year."
+        {show('spending') && <Card title="Biggest spending categories" className="xl:col-span-2" subtitle="Compared with the same number of months right before this period.">
+          <CrossTable>
+            <table className="w-full text-[15px]">
+              <thead><tr className="text-left text-sm text-slate-500">
+                <th className="px-3 py-2.5 font-medium">Category</th><th className="px-3 py-2.5 text-right font-medium">Total</th>
+                <th className="px-3 py-2.5 text-right font-medium">Per month</th><th className="px-3 py-2.5 text-right font-medium">Share</th><th className="px-3 py-2.5 text-right font-medium">vs before</th>
+              </tr></thead>
+              <tbody>{topCats.map(c => (
+                <tr key={c.id}>
+                  <td className="px-3 py-2.5 text-slate-700">{c.name}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-slate-900">{money(c.total)}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-slate-500">{money(c.avg)}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-slate-500">{c.share.toFixed(2)}%</td>
+                  <td className={`tabular px-3 py-2.5 text-right font-semibold ${c.change == null ? 'text-slate-400' : c.change > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{c.change == null ? '—' : `${c.change > 0 ? '+' : '−'}${Math.abs(c.change).toFixed(2)}%`}</td>
+                </tr>))}</tbody>
+            </table>
+          </CrossTable>
+        </Card>}
+
+        {show('worth') && <Card title="Net worth over time" className="xl:col-span-2" subtitle="Total of all your accounts, from the balances you have recorded.">
+          {worthPts.length > 1 ? (
+            <ResponsiveContainer width="100%" height={290}>
+              <AreaChart data={worth} margin={{ left: -8, top: 8 }}>
+                <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area dataKey="Net worth" stroke="#2b7a8c" strokeWidth={3} fill="#2b7a8c" fillOpacity={0.15} connectNulls />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : <p className="text-sm text-slate-500">Record account balances over a few months to see your net worth grow here.</p>}
+        </Card>}
+
+        {show('yoy') && <Card title="Compare with last year" subtitle="Each line is a year – see how the same month looks year over year."
           right={<select className={`${inputCls} !w-auto`} value={metric} onChange={e => setMetric(e.target.value as MetricKey)}>
             {(Object.keys(METRICS) as MetricKey[]).map(m => <option key={m} value={m}>{METRICS[m].label}</option>)}</select>}>
           <ResponsiveContainer width="100%" height={290}>
@@ -204,9 +333,9 @@ export default function Trends() {
               {years.map((y, i) => <Line key={y} dataKey={String(y)} stroke={COLORS[(i + 4) % COLORS.length]} strokeWidth={3} dot={{ r: 3 }} connectNulls />)}
             </LineChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
-        <Card title="One category over time" className="xl:col-span-2" subtitle="Pick any category – sub-categories (e.g. Hydro under Utilities) are added up."
+        {show('spending') && <Card title="One category over time" className="xl:col-span-2" subtitle="Pick any category – sub-categories (e.g. Hydro under Utilities) are added up."
           right={<select className={`${inputCls} !w-auto`} value={chosen?.id ?? ''} onChange={e => setCatId(Number(e.target.value))}>
             {options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}>
           <ResponsiveContainer width="100%" height={290}>
@@ -217,7 +346,7 @@ export default function Trends() {
               <Line dataKey="3-month trend" stroke="#174a37" strokeWidth={3} dot={false} />
             </ComposedChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
       </div>
     </div>
   );
