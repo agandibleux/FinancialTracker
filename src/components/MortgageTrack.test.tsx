@@ -45,3 +45,33 @@ describe('MortgageJourney', () => {
     expect(html).toContain('What you could do'); expect(html).not.toContain('Original plan');
   });
 });
+
+import MortgageSimulator from './MortgageSimulator';
+import { recommend } from '../lib/mortgageAdvice';
+import { NO_COMBO, runCombo, compareCombo } from '../lib/mortgage';
+import type { InvestReturns } from '../lib/investReturns';
+describe('MortgageSimulator and advice', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 400000, ratePct: 5, renewalPct: 5, originalPrincipal: 400000, budget: 300, registeredRoom: 10000 };
+  const ret: InvestReturns = { years: [{ year: 2024, returnPct: 9, partial: false }, { year: 2025, returnPct: 3, partial: false }, { year: 2026, returnPct: 4, partial: true }], ytd: 4, ytdYear: 2026, avg: 6, cagr: 5.9, best: 9, worst: 3, fullYears: 2 };
+  it('renders the controls, the three return scenarios and the recommendations', () => {
+    const a = analyse(m)!;
+    const html = renderToString(<MortgageSimulator m={m} a={a} retEff={4.5} ret={ret} cash={{ state: 'ok', monthsCovered: 4, targetMonths: 3 }} worseDebts={[]} />);
+    for (const w of ['Try your own plan', 'Extra every month', 'Lump sum every year', 'Lump sum today', 'Your average', 'What we recommend', 'Against your investing results']) expect(html).toContain(w);
+  });
+  const base = { m, ret, assumedReturn: 4.5, cash: { state: 'ok', monthsCovered: 4, targetMonths: 3 }, worseDebts: [] as string[], termLeftYears: 3, sim: { interestSaved: 20000, yearsSaved: 3, extraPerYear: 6000, withinPrivilege: true, firstYearPrepay: 6000, cap: 60000, any: true } };
+  it('recommends prepaying when it beats your average, investing when it does not', () => {
+    const win = recommend({ ...base, diffs: { ytd: 100, avg: 5000, assumed: 3000 } });
+    expect(win.some(x => x.title === 'Your plan makes sense')).toBe(true);
+    const lose = recommend({ ...base, diffs: { ytd: -100, avg: -5000, assumed: -3000 } });
+    expect(lose.some(x => x.title === 'Investing has been the better home')).toBe(true);
+  });
+  it('warns about the emergency fund, costly debt and the prepayment limit', () => {
+    const r = recommend({ ...base, cash: { state: 'under', monthsCovered: 1, targetMonths: 3 }, worseDebts: ['Card at 19.00%'], sim: { ...base.sim, withinPrivilege: false, firstYearPrepay: 90000 }, diffs: { ytd: null, avg: null, assumed: 1000 } });
+    for (const t of ['Emergency fund first', 'Pay costlier debt first', 'Above your prepayment limit']) expect(r.some(x => x.title === t)).toBe(true);
+  });
+  it('compares the simulated plan with the real figures', () => {
+    const c = { ...NO_COMBO, extraMonthly: 400 };
+    expect(runCombo(m, c).res.years).toBeLessThan(runCombo(m, NO_COMBO).res.years);
+    expect(compareCombo(m, c, 2).diff).toBeGreaterThan(0);
+  });
+});

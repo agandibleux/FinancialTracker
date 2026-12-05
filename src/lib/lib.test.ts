@@ -627,3 +627,44 @@ describe('editing the tracked history', () => {
     expect(t.balance).toBeLessThan(track(start, today).balance);
   });
 });
+
+import { compareCombo, NO_COMBO, runCombo } from './mortgage';
+import { investReturns } from './investReturns';
+describe('your own what-if', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 500000, ratePct: 5, renewalPct: 5, originalPrincipal: 500000, privilegePct: 15 };
+  it('no extras changes nothing; every kind of extra shortens the mortgage', () => {
+    const base = runCombo(m, NO_COMBO).res;
+    for (const c of [{ extraMonthly: 300 }, { lumpYearly: 5000 }, { lumpNow: 20000 }, { raisePct: 10 }, { accel: true }]) {
+      const r = runCombo(m, { ...NO_COMBO, ...c }).res;
+      expect(r.interest).toBeLessThan(base.interest); expect(r.years).toBeLessThan(base.years);
+    }
+    expect(runCombo(m, NO_COMBO).res.interest).toBeCloseTo(base.interest, 6);
+  });
+  it('flags a plan above the yearly prepayment limit', () => {
+    expect(runCombo(m, { ...NO_COMBO, extraMonthly: 500 }).withinPrivilege).toBe(true);
+    expect(runCombo(m, { ...NO_COMBO, extraMonthly: 500, lumpNow: 90000 }).withinPrivilege).toBe(false);
+  });
+  it('monthly extra agrees with the earlier prepay-vs-invest comparison', () => {
+    const a = compareCombo(m, { ...NO_COMBO, extraMonthly: 500 }, 6), p = prepayVsInvest(m, 500, 6);
+    expect(a.prepay).toBeCloseTo(p.prepay, 0); expect(a.invest).toBeCloseTo(p.invest, 0);
+  });
+  it('prepaying wins at a low return and investing at a high one, for a lump sum too', () => {
+    const c = { ...NO_COMBO, lumpNow: 30000 };
+    expect(compareCombo(m, c, 1).diff).toBeGreaterThan(0);
+    expect(compareCombo(m, c, 12).diff).toBeLessThan(0);
+  });
+});
+describe('investReturns', () => {
+  it('is empty without data', () => { const r = investReturns([], [], [], []); expect(r.ytd).toBeNull(); expect(r.avg).toBeNull(); });
+  it('averages full years and reports this year separately', () => {
+    const y = new Date().getFullYear();
+    const acc = [{ id: 1, person_id: 1, type: 'TFSA' as const, name: 'T', balance: 0 }];
+    const hist = [
+      { account_id: 1, date: `${y - 2}-12-31`, balance: 10000 }, { account_id: 1, date: `${y - 1}-12-31`, balance: 11000 },
+      { account_id: 1, date: `${y}-06-30`, balance: 11550 },
+    ];
+    const r = investReturns(acc, hist, [], [{ year: y - 1, month: 1, account_id: 1, amount: 0 }, { year: y, month: 1, account_id: 1, amount: 0 }]);
+    expect(r.years.length).toBeGreaterThan(0);
+    expect(r.ytd).toBeCloseTo(5, 0);
+  });
+});

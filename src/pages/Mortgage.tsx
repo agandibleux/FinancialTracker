@@ -8,11 +8,13 @@ import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
 import MortgageJourney from '../components/MortgageJourney';
+import MortgageSimulator from '../components/MortgageSimulator';
+import { investReturns } from '../lib/investReturns';
 import MortgageTrack from '../components/MortgageTrack';
 import { effectiveInputs, track } from '../lib/mortgageTrack';
-import { Activity } from 'lucide-react';
+import { Activity, Scale, SlidersHorizontal } from 'lucide-react';
 import { emergencyStatus } from '../lib/emergency';
-import { useAccounts, useMonths, useSettings } from '../api';
+import { useAccountHistory, useAccounts, useDeposits, useHoldingHistory, useMonths, useSettings } from '../api';
 import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs, btnCls, inputCls } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -182,6 +184,8 @@ export default function Mortgage() {
   const accounts = useAccounts().data ?? [];
   const months = useMonths().data ?? [];
   const settings = useSettings().data;
+  const history = useAccountHistory().data ?? [], snaps = useHoldingHistory().data ?? [], deposits = useDeposits().data ?? [];
+  const ret = useMemo(() => investReturns(accounts, history, snaps, deposits), [accounts, history, snaps, deposits]);
   // every change is saved on this device and synced to your other devices
   const set = (patch: Partial<MortgageInputs>) => setSaved({ ...raw, ...patch });
   const a = useMemo(() => analyse(m), [saved]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -191,7 +195,7 @@ export default function Mortgage() {
   const best = a?.best ?? null;
   const [editing, setEditing] = useState<boolean | null>(null);
   const [beMode, setBeMode] = useState<'monthly' | 'lump'>('monthly');
-  const [tab, setTab] = useState<'track' | 'faster' | 'balance' | 'renewal' | 'invest'>('track');
+  const [tab, setTab] = useState<'plan' | 'simulate' | 'invest' | 'track' | 'renewal'>('plan');
   const open = editing ?? !a; // open for a first-time visitor, folded once you have numbers
 
   const chart = useMemo(() => {
@@ -312,11 +316,13 @@ export default function Mortgage() {
         <p key={i} className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b className="shrink-0">!</b><span><b>{c.title}.</b> {c.text}</span></p>
       ))}
 
-      <Tabs tabs={[{ id: 'track' as const, label: 'Track', icon: Activity }, { id: 'faster' as const, label: 'Pay it off faster', icon: PiggyBank }, { id: 'balance' as const, label: 'Balance', icon: CalendarCheck }, { id: 'renewal' as const, label: 'Renewal' }, { id: 'invest' as const, label: 'Invest instead' }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: 'plan' as const, label: 'Plan', icon: PiggyBank }, { id: 'simulate' as const, label: 'Simulate', icon: SlidersHorizontal }, { id: 'invest' as const, label: 'Invest vs prepay', icon: Scale }, { id: 'track' as const, label: 'Track', icon: Activity }, { id: 'renewal' as const, label: 'Renewal', icon: CalendarCheck }]} value={tab} onChange={setTab} />
+
+      {tab === 'simulate' && <MortgageSimulator m={m} a={a} retEff={retEff} ret={ret} cash={{ state: cash.state, monthsCovered: cash.monthsCovered, targetMonths: cash.targetMonths }} worseDebts={worse.map(d => `${d.name || 'A debt'} at ${d.rate.toFixed(2)}%`)} />}
 
       {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} />}
 
-      {tab === 'faster' && (<>
+      {tab === 'plan' && (<>
         <MortgageJourney a={a} best={best} m={m} />
 
         <Card title="Your savings, split smartly" subtitle={bl.months >= 3 ? `You save about ${money(bl.saved, 0)} a month (average of your last ${bl.months} months)` : 'Needs 3 finished months of data'}>
@@ -376,9 +382,7 @@ export default function Mortgage() {
           <ul className="space-y-2 text-sm">{rest.map((c, i) => (
             <li key={i} className={`flex gap-3 rounded-xl p-3 ${c.tone === 'ok' ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100/70 text-slate-700'}`}><b className="shrink-0">{c.tone === 'ok' ? '✓' : 'i'}</b><span><b>{c.title}.</b> {c.text}</span></li>))}</ul>
         </Fold>}
-      </>)}
 
-      {tab === 'balance' && (
         <Card title="Balance over time" subtitle="What you owe, year by year">
           <div className="h-72">
             <ResponsiveContainer>
@@ -393,7 +397,7 @@ export default function Mortgage() {
             </ResponsiveContainer>
           </div>
         </Card>
-      )}
+      </>)}
 
       {tab === 'renewal' && (
         <Card title="If rates are different at renewal" subtitle={`Your term ends in ${yrs(Math.min(termLeft(m), m.amortYears))}. You assumed ${m.renewalPct.toFixed(2)}%.`}>

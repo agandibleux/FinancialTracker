@@ -255,3 +255,46 @@ export function breakEven(m: MortgageInputs, mode: 'monthly' | 'lump', amount: n
   if (at(0).diff > 0 && at(30).diff < 0) { let lo = 0, hi = 30; for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (at(mid).diff > 0) lo = mid; else hi = mid; } be = (lo + hi) / 2; }
   return { curve, breakeven: be, at, years: H / 12, freeYears: T / 12, amount: mode === 'lump' ? lump : amount };
 }
+
+/* ---------- your own what-if ---------- */
+export interface Combo { extraMonthly: number; lumpYearly: number; lumpNow: number; raisePct: number; accel: boolean }
+export const NO_COMBO: Combo = { extraMonthly: 0, lumpYearly: 0, lumpNow: 0, raisePct: 0, accel: false };
+
+/** Runs one combination of extra monthly money, a yearly lump sum, a lump sum today, a bigger payment and accelerated payments. */
+export function runCombo(m: MortgageInputs, c: Combo) {
+  const loan = loanOf(m);
+  const basePay = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
+  const monthlyEq = monthlyEquivalent(basePay, m.freq);
+  const accel = c.accel && !FREQ[m.freq].accel;
+  const freq: Freq = accel ? 'acc-biweekly' : m.freq, ppy = FREQ[freq].ppy;
+  const payment = (accel ? paymentFor(monthlyEq, 'acc-biweekly') : basePay) * (1 + c.raisePct / 100);
+  const res = simulate({ ...loan, balance: Math.max(0, loan.balance - c.lumpNow) }, { freq, payment, extraPerPeriod: (c.extraMonthly * 12) / ppy, lumpAnnual: c.lumpYearly || undefined });
+  const annualBase = monthlyEq * 12;
+  const accelOutlay = accel ? paymentFor(monthlyEq, 'acc-biweekly') * 26 - annualBase : 0;
+  const raiseOutlay = (accel ? paymentFor(monthlyEq, 'acc-biweekly') * 26 : annualBase) * (c.raisePct / 100);
+  const prepayPerYear = c.extraMonthly * 12 + c.lumpYearly;
+  const cap = ((m.originalPrincipal > 0 ? m.originalPrincipal : m.balance) * m.privilegePct) / 100;
+  return {
+    res, payment: payment + (c.extraMonthly * 12) / ppy, freq,
+    extraPerYear: c.extraMonthly * 12 + c.lumpYearly + accelOutlay + raiseOutlay,
+    prepayPerYear, cap, withinPrivilege: prepayPerYear + c.lumpNow <= cap + 1, firstYearPrepay: prepayPerYear + c.lumpNow,
+  };
+}
+
+/** Same cash out of your pocket either way: prepay with this combination, or invest the difference. Ending wealth when the unchanged mortgage would have finished. */
+export function compareCombo(m: MortgageInputs, c: Combo, returnPct: number) {
+  const loan = loanOf(m);
+  const pay = monthlyEquivalent(m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq), m.freq);
+  const base = simulate(loan, { freq: 'monthly', payment: pay });
+  const extra = c.extraMonthly + (c.accel ? pay / 12 : 0) + pay * (c.raisePct / 100);
+  const fast = simulate({ ...loan, balance: Math.max(0, loan.balance - c.lumpNow) }, { freq: 'monthly', payment: pay, extraPerPeriod: c.extraMonthly + (c.accel ? pay / 12 : 0) + pay * (c.raisePct / 100), lumpAnnual: c.lumpYearly || undefined });
+  const H = base.periods, T = Math.min(fast.periods, H), r = Math.pow(1 + returnPct / 100, 1 / 12) - 1;
+  let a = 0, b = c.lumpNow; // prepay path invests nothing until paid off; invest path starts with the lump sum
+  for (let k = 1; k <= H; k++) {
+    const yearEnd = k % 12 === 0;
+    a *= 1 + r; b *= 1 + r;
+    if (k > T) a += pay + extra + (yearEnd ? c.lumpYearly : 0);
+    b += extra + (yearEnd ? c.lumpYearly : 0);
+  }
+  return { prepay: a, invest: b, diff: a - b, months: H, freeMonths: H - T };
+}
