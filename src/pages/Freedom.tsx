@@ -3,9 +3,8 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { Hourglass, Landmark, Sailboat, Wallet } from 'lucide-react';
 import { useAccounts, useMonths } from '../api';
 import { money } from '../lib/calc';
-import { addMonths, baseline, coastNumber, fiNumber, fmtDuration, monthsToTarget, trajectory } from '../lib/freedom';
+import { addMonths, ageOn, baseline, coastNumber, fiNumber, fmtDuration, monthsToTarget, retirementPlan, trajectory, type Realism } from '../lib/freedom';
 import ExportMenu from '../components/ExportMenu';
-import { freedomSheet } from '../lib/excel/pageSheets';
 import { Card, ChartTooltip, EmptyState, GRID, Kpi, PageHeader } from '../components/ui';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -17,6 +16,59 @@ function Slider({ label, value, min, max, step, onChange, fmt }: { label: string
       <span className="flex items-baseline justify-between text-sm"><span className="font-medium text-slate-700">{label}</span><b className="tabular text-slate-900">{fmt(value)}</b></span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(+e.target.value)} className="mt-2 w-full accent-[#1f5c44]" />
     </label>
+  );
+}
+
+const VERDICT: Record<Realism, { label: string; color: string; text: string }> = {
+  'on-track': { label: 'On track', color: '#1f5c44', text: 'At your current pace you reach your freedom number before that age.' },
+  reachable: { label: 'Realistic with changes', color: '#2b7a8c', text: 'Needs a higher monthly saving, but within a normal share of your income.' },
+  stretch: { label: 'A stretch', color: '#e3a21a', text: 'Possible, but it asks a lot: high savings or a better return than planned.' },
+  unrealistic: { label: 'Unrealistic at this age', color: '#b4503a', text: 'The numbers do not close. Pick a later age, a leaner retirement, or save much more.' },
+};
+const LS = 'planner-birthdate', LS_AGE = 'planner-retire-age';
+
+function RetireCard(p: { invested: number; monthly: number; income: number; annualSpend: number; ret: number; swr: number }) {
+  const [birth, setBirth] = useState(() => localStorage.getItem(LS) ?? '');
+  const [retireAge, setRetireAge] = useState(() => Number(localStorage.getItem(LS_AGE)) || 55);
+  const age = ageOn(birth);
+  const plan = age == null ? null : retirementPlan({ age, retireAge, invested: p.invested, monthly: p.monthly, income: p.income, annualSpend: p.annualSpend, retPct: p.ret, swrPct: p.swr });
+  const v = plan ? VERDICT[plan.verdict] : null;
+  const money0 = (n: number) => money(n, 0);
+  return (
+    <Card title="Retire at the age you choose" subtitle="Tell us when you were born and when you want to stop. We check if it is realistic and what it takes."
+      right={v && <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: v.color }}>{v.label}</span>}>
+      <div className="grid gap-5 md:grid-cols-2">
+        <label className="block text-sm"><span className="font-medium text-slate-700">Date of birth</span>
+          <input type="date" value={birth} max={new Date().toISOString().slice(0, 10)} onChange={e => { setBirth(e.target.value); localStorage.setItem(LS, e.target.value); }}
+            className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-[var(--card)] px-3 py-2 text-sm" />
+          <span className="mt-1 block text-xs text-slate-500">Stays on this device only.{age != null && ` You are ${age.toFixed(2)} years old.`}</span></label>
+        <label className="block text-sm"><span className="flex justify-between font-medium text-slate-700">Retire at age<b className="tabular text-slate-900">{retireAge}</b></span>
+          <input type="range" min={30} max={75} step={1} value={retireAge} onChange={e => { setRetireAge(+e.target.value); localStorage.setItem(LS_AGE, e.target.value); }} className="mt-3 w-full accent-[#1f5c44]" /></label>
+      </div>
+
+      {age == null && <p className="mt-4 text-sm text-slate-500">Enter your date of birth to see your plan.</p>}
+      {age != null && !plan && <p className="mt-4 text-sm text-slate-500">Pick an age above your current age ({age.toFixed(2)}).</p>}
+      {plan && v && (<>
+        <p className="mt-5 text-[15px] text-slate-700"><b style={{ color: v.color }}>{v.label}.</b> {v.text}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[['Years to go', `${plan.yearsLeft.toFixed(2)}`], ['You will have', money0(plan.projected)], ['You need', money0(plan.target)], [plan.gap > 0 ? 'Shortfall' : 'Surplus', money0(Math.abs(plan.projected - plan.target))]].map(([l, x]) => (
+            <div key={l} className="rounded-xl border border-slate-300/60 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{l}</p><p className="display mt-1 text-2xl text-slate-900">{x}</p></div>
+          ))}
+        </div>
+        <div className="mt-3 h-2.5 rounded-full bg-slate-200/70"><div className="h-full rounded-full" style={{ width: `${Math.min(100, plan.funded * 100)}%`, background: v.color }} /></div>
+        <p className="mt-1 text-xs text-slate-500">{(plan.funded * 100).toFixed(2)}% funded at age {retireAge} (in today's dollars)</p>
+
+        {plan.verdict !== 'on-track' ? (<>
+          <h3 className="mt-6 text-sm font-semibold text-slate-900">What it takes. Any one of these closes the gap:</h3>
+          <ul className="mt-2 space-y-2 text-sm text-slate-700">
+            <li className="rounded-xl bg-slate-100/70 p-3"><b>Save more:</b> {money(plan.needMonthly)} a month, {money(plan.extraMonthly)} more than today{Number.isFinite(plan.extraShareOfIncome) && ` (${(plan.extraShareOfIncome * 100).toFixed(2)}% of your income)`}.</li>
+            <li className="rounded-xl bg-slate-100/70 p-3"><b>Retire later:</b> {plan.laterAge == null ? 'not within 80 years at this pace.' : `at age ${plan.laterAge.toFixed(2)}, that is ${(plan.laterAge - retireAge).toFixed(2)} years after your target.`}</li>
+            <li className="rounded-xl bg-slate-100/70 p-3"><b>Live leaner:</b> {money(plan.affordableSpend, 0)} a month in retirement is what your plan can fund{plan.spendCutPct > 0 && `, ${plan.spendCutPct.toFixed(2)}% below your lifestyle today`}.</li>
+            <li className="rounded-xl bg-slate-100/70 p-3"><b>Earn more on your money:</b> {plan.needReturn == null ? 'no realistic return gets you there.' : `${plan.needReturn.toFixed(2)}% a year after inflation (you assume ${p.ret.toFixed(2)}%).${plan.needReturn > 8 ? ' That is above what markets reliably give.' : ''}`}</li>
+          </ul>
+        </>) : <p className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">You could even retire sooner. Slide the age down to find your earliest date.</p>}
+      </>)}
+    </Card>
   );
 }
 
@@ -61,7 +113,7 @@ export default function Freedom() {
   return (
     <div className="space-y-6">
       <PageHeader title="Freedom clock" subtitle="The day your investments can pay for your lifestyle, using the 4% rule and your real spending."
-        actions={<ExportMenu file="Freedom-clock" build={() => freedomSheet({ invested: b.invested, monthlySpend: b.spend, spendAdj, monthly, ret, swr, years })} />} />
+        actions={<ExportMenu />} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Freedom in" value={fmtDuration(m)} tone="green" icon={Hourglass} hint={date ? date.toLocaleString('en-CA', { month: 'long', year: 'numeric' }) : 'raise savings or return'} />
@@ -69,6 +121,8 @@ export default function Freedom() {
         <Kpi label="Invested today" value={money(b.invested)} tone="blue" icon={Wallet} hint={`${(progress * 100).toFixed(2)}% of the way`} />
         <Kpi label="Coast number" value={money(coast)} tone="amber" icon={Sailboat} hint={b.invested >= coast ? 'You can stop saving and still arrive' : `to stop saving, in ${retireIn} yrs`} />
       </div>
+
+      <RetireCard invested={b.invested} monthly={monthly} income={b.income} annualSpend={annualSpend} ret={ret} swr={swr} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card title="Road to freedom" subtitle="Invested money if you keep this up (real return, today's dollars)">

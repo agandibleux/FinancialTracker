@@ -369,3 +369,34 @@ describe('lens', () => {
     expect(h.rows[0].total).toBe(55);
   });
 });
+
+import { ageOn, requiredMonthly, requiredReturn, retirementPlan } from './freedom';
+
+describe('retirement plan', () => {
+  it('computes age from a birth date', () => {
+    expect(ageOn('1990-06-15', new Date(2026, 5, 15))).toBeCloseTo(36, 1);
+    expect(ageOn('2999-01-01')).toBeNull();
+    expect(ageOn('')).toBeNull();
+  });
+  it('required saving reaches the target', () => {
+    const need = requiredMonthly(50000, 900000, 5, 240);
+    const r = Math.pow(1.05, 1 / 12) - 1, g = Math.pow(1 + r, 240);
+    expect(50000 * g + need * (g - 1) / r).toBeCloseTo(900000, 0);
+    expect(requiredMonthly(2e6, 9e5, 5, 240)).toBe(0);
+  });
+  it('required return is found, or null when out of reach', () => {
+    const p = requiredReturn(50000, 1000, 900000, 240)!;
+    expect(p).toBeGreaterThan(5);
+    expect(requiredReturn(0, 0, 1e9, 12)).toBeNull();
+  });
+  it('rates the plan', () => {
+    const base = { age: 35, invested: 50000, income: 6000, annualSpend: 36000, retPct: 5, swrPct: 4 };
+    expect(retirementPlan({ ...base, retireAge: 35, monthly: 1000 })).toBeNull();
+    expect(retirementPlan({ ...base, retireAge: 60, monthly: 3000 })!.verdict).toBe('on-track');
+    expect(retirementPlan({ ...base, retireAge: 45, monthly: 500 })!.verdict).toBe('unrealistic');
+    const mid = retirementPlan({ ...base, retireAge: 58, monthly: 500 })!;
+    expect(['reachable', 'stretch']).toContain(mid.verdict);
+    expect(mid.extraMonthly).toBeGreaterThan(0);
+    expect(mid.laterAge).toBeGreaterThan(58);
+  });
+});

@@ -168,3 +168,65 @@ export function buildInsights(months: MonthSummary[], expenses: AnyExpense[], ca
   if (top && tot > 0) out.push({ tone: 'info', title: `${top.c.name} is your biggest line`, body: `${((top.now / tot) * 100).toFixed(2)}% of ${mName}'s spending (${$(top.now)}).` });
   return out;
 }
+
+/* ---------- retire at a chosen age ---------- */
+/** Age in years (with decimals) on `now`, from a yyyy-mm-dd birth date; null if the date is missing or in the future. */
+export function ageOn(birth: string, now = new Date()): number | null {
+  const d = new Date(`${birth}T00:00:00`);
+  if (!birth || Number.isNaN(d.getTime()) || d > now) return null;
+  return (now.getTime() - d.getTime()) / (365.2425 * 24 * 3600 * 1000);
+}
+
+/** Monthly saving needed so `start` grows to `target` in `months` (end-of-month deposits); 0 if growth alone gets there. */
+export function requiredMonthly(start: number, target: number, annualPct: number, months: number): number {
+  if (months <= 0) return start >= target ? 0 : Infinity;
+  const r = Math.pow(1 + annualPct / 100, 1 / 12) - 1, g = Math.pow(1 + r, months);
+  const need = r === 0 ? (target - start) / months : ((target - start * g) * r) / (g - 1);
+  return Math.max(0, need);
+}
+
+/** Yearly real return (%) at which the current saving reaches `target` in `months`; null if even 25% is not enough. */
+export function requiredReturn(start: number, monthly: number, target: number, months: number): number | null {
+  if (months <= 0) return start >= target ? 0 : null;
+  const reaches = (p: number) => { const m = monthsToTarget(start, monthly, p, target, 80); return m != null && m <= months; };
+  if (reaches(0)) return 0;
+  if (!reaches(25)) return null;
+  let lo = 0, hi = 25;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (reaches(mid)) hi = mid; else lo = mid; }
+  return hi;
+}
+
+export type Realism = 'on-track' | 'reachable' | 'stretch' | 'unrealistic';
+export interface RetirementPlan {
+  yearsLeft: number; months: number; target: number; projected: number; funded: number; gap: number;
+  needMonthly: number; extraMonthly: number; extraShareOfIncome: number;
+  laterAge: number | null;            // age at which today's plan gets there
+  affordableSpend: number;            // monthly spending today's plan could fund in retirement
+  spendCutPct: number;                // how much lower that is than the wanted lifestyle
+  needReturn: number | null;
+  verdict: Realism;
+}
+
+export function retirementPlan(a: { age: number; retireAge: number; invested: number; monthly: number; income: number; annualSpend: number; retPct: number; swrPct: number }): RetirementPlan | null {
+  const months = Math.round((a.retireAge - a.age) * 12);
+  if (months <= 0) return null;
+  const target = fiNumber(a.annualSpend, a.swrPct);
+  const r = Math.pow(1 + a.retPct / 100, 1 / 12) - 1;
+  const atRetire = a.invested * Math.pow(1 + r, months) + (r === 0 ? a.monthly * months : (a.monthly * (Math.pow(1 + r, months) - 1)) / r);
+  const needMonthly = requiredMonthly(a.invested, target, a.retPct, months);
+  const extra = Math.max(0, needMonthly - a.monthly);
+  const share = a.income > 0 ? needMonthly / a.income : Infinity;
+  const mDone = monthsToTarget(a.invested, a.monthly, a.retPct, target);
+  const funded = target > 0 ? atRetire / target : 1;
+  const affordable = (atRetire * (a.swrPct / 100)) / 12;
+  const wanted = a.annualSpend / 12;
+  const needReturn = requiredReturn(a.invested, a.monthly, target, months);
+  const verdict: Realism = funded >= 1 ? 'on-track' : share <= 0.3 ? 'reachable' : share <= 0.5 && (needReturn == null || needReturn <= 9) ? 'stretch' : 'unrealistic';
+  return {
+    yearsLeft: months / 12, months, target, projected: atRetire, funded, gap: Math.max(0, target - atRetire),
+    needMonthly, extraMonthly: extra, extraShareOfIncome: share,
+    laterAge: mDone == null ? null : a.age + mDone / 12,
+    affordableSpend: affordable, spendCutPct: wanted > 0 ? Math.max(0, (1 - affordable / wanted) * 100) : 0,
+    needReturn, verdict,
+  };
+}

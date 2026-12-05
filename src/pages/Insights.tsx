@@ -3,7 +3,6 @@ import { CircleAlert, CircleCheck, Info, Sparkles } from 'lucide-react';
 import { useAccounts, useAllExpenses, useCategories, useMonths, useSettings } from '../api';
 import { buildInsights, healthScore, type InsightTone } from '../lib/freedom';
 import ExportMenu from '../components/ExportMenu';
-import { insightsSheet } from '../lib/excel/pageSheets';
 import { Card, EmptyState, PageHeader, Ring } from '../components/ui';
 
 const TONE: Record<InsightTone, { icon: typeof Info; box: string; ico: string }> = {
@@ -31,7 +30,7 @@ export default function Insights() {
   return (
     <div className="space-y-6">
       <PageHeader title="Insights" subtitle="Plain-language findings from your last finished month and the months before it."
-        actions={<ExportMenu file="Insights" build={() => insightsSheet({ score: health.score, parts: health.parts, items })} />} />
+        actions={<ExportMenu />} />
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <Card title="Money health" subtitle="Four habits, 25 points each">
           <div className="flex flex-col items-center">

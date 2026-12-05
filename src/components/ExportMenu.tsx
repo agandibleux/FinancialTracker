@@ -1,24 +1,22 @@
 import { useState } from 'react';
-import { ClipboardCopy, FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, Sheet } from 'lucide-react';
 import { toast } from '../lib/toast';
 import { btnGhost } from './ui';
-import type { SheetSpec } from '../lib/excel/sheetExport';
 
-/** Two one-click exports of what's on screen: an .xlsx with live formulas, or tab-separated text to paste into Google Sheets. */
-export default function ExportMenu({ build, file }: { build: () => SheetSpec; file: string }) {
+/** Exports the whole tool (all data, holdings, spending, trends and the analysis pages) as one workbook with live formulas. */
+export default function ExportMenu() {
   const [busy, setBusy] = useState(false);
-  const xlsx = async () => {
+  const run = async (forSheets: boolean) => {
     setBusy(true);
-    try { const m = await import('../lib/excel/sheetExport'); await m.exportSheets([build()], file); toast('Excel file downloaded'); }
-    catch (e) { toast(`Could not export: ${(e as Error).message}`, 'error'); }
+    try {
+      const { exportToExcel } = await import('../lib/excel/exportExcel');
+      await exportToExcel();
+      toast(forSheets ? 'Downloaded. In Google Sheets: File → Import → Upload this file' : 'Excel file downloaded');
+    } catch (e) { toast(`Could not export: ${(e as Error).message}`, 'error'); }
     finally { setBusy(false); }
   };
-  const copy = async () => {
-    try { const m = await import('../lib/excel/sheetExport'); await navigator.clipboard.writeText(m.toTsv(build())); toast('Copied. Paste into Google Sheets (cell A1)'); }
-    catch (e) { toast(`Could not copy: ${(e as Error).message}`, 'error'); }
-  };
   return (<>
-    <button className={btnGhost} disabled={busy} onClick={xlsx}><FileSpreadsheet size={16} />{busy ? 'Preparing…' : 'Excel'}</button>
-    <button className={btnGhost} onClick={copy}><ClipboardCopy size={16} />Google Sheets</button>
+    <button className={btnGhost} disabled={busy} onClick={() => run(false)}><FileSpreadsheet size={16} />{busy ? 'Preparing…' : 'Export all · Excel'}</button>
+    <button className={btnGhost} disabled={busy} onClick={() => run(true)}><Sheet size={16} />Google Sheets</button>
   </>);
 }

@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { renderSheet, toTsv, type SheetSpec } from './sheetExport';
-import { forecastSheet, freedomSheet, heatmapSheet, hoursSheet, insightsSheet, labSheet } from './pageSheets';
+import { forecastSheet, freedomSheet, heatmapSheet, insightsSheet, labSheet } from './pageSheets';
 
 const months = Array.from({ length: 14 }, (_, i) => ({ year: 2025 + Math.floor(i / 12), month: (i % 12) + 1 }));
 const specs: SheetSpec[] = [
   freedomSheet({ invested: 50000, monthlySpend: 3000, spendAdj: 0, monthly: 1000, ret: 5, swr: 4, years: 10 }),
   labSheet({ cats: [{ name: 'Food', avg: 800, cut: 10 }, { name: 'Fun', avg: 300, cut: 0 }], invested: 50000, saved: 1000, extra: 100, ret: 5, horizon: 5 }),
   heatmapSheet({ months, rows: [{ name: 'Food', cells: months.map(() => 100) }, { name: 'Fun', cells: months.map((_, i) => i * 10) }] }),
-  hoursSheet({ income: 6000, week: 40, saved: 1000, spend: 3000, cats: [{ name: 'Food', avg: 800 }] }),
   forecastSheet({ goal: 20, income: 6000, spent: 1000, daysLeft: 10, points: [{ year: 2026, month: 6, expenses: 3000, low: 2800, high: 3200, income: 6000 }] }),
   insightsSheet({ score: 70, parts: [{ label: 'A', value: 20, max: 25, hint: 'x' }, { label: 'B', value: 50, max: 25, hint: 'y' }], items: [{ tone: 'good', title: 't', body: 'b' }] }),
 ];

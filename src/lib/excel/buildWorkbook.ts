@@ -2,13 +2,15 @@ import type { Workbook, Worksheet } from 'exceljs';
 import { MONTHS, sum } from '../calc';
 import { emergencyStatus } from '../emergency';
 import { buildProjection } from '../projection';
-import { ACCOUNT_META, type AccountBalance, type AnyExpense, type Category, type CreditCard, type DepositRow, type Holding, type MonthDetail, type MonthSummary, type Person, type Room, type Settings, type Snapshot, type WealthYear } from '../types';
+import { ACCOUNT_META, type AccountBalance, type AnyExpense, type Category, type CreditCard, type DepositRow, type Holding, type HoldingSnapshot, type MonthDetail, type MonthSummary, type Person, type Room, type Settings, type Snapshot, type WealthYear } from '../types';
+import { extraSheets } from './extraSheets';
+import { renderSheet } from './sheetExport';
 import { C, FMT, align, argb, border, fill, font } from './theme';
 
 export interface ExportData {
   people: Person[]; categories: Category[]; months: MonthSummary[]; details: MonthDetail[];
   expenses: AnyExpense[]; accounts: AccountBalance[]; history: Snapshot[]; holdings: Holding[];
-  rooms: Room[]; wealth: WealthYear[]; deposits: DepositRow[]; cards: CreditCard[]; settings: Settings;
+  rooms: Room[]; wealth: WealthYear[]; deposits: DepositRow[]; cards: CreditCard[]; settings: Settings; holdingHistory?: HoldingSnapshot[]; retire?: { age: number; retireAge: number };
 }
 type ExcelNS = typeof import('exceljs');
 type Col = { header: string; key: string; width?: number; fmt?: string; total?: boolean; align?: 'left' | 'right' | 'center' };
@@ -194,6 +196,10 @@ export function buildWorkbook(d: ExportData, ExcelJS: ExcelNS): Workbook {
     { key: 'year', header: 'Year', width: 8, align: 'left' }, m('start', 'Start', 16, false), m('projectedEnd', 'Projected end', 16, false),
     m('actualEnd', 'Actual end', 16, false), m('variance', 'Variance', 16, false), { key: 'state', header: 'Status', width: 12 },
   ], proj.map(p => ({ ...p, state: p.isActual ? 'Actual' : 'Projected' })));
+
+  // ---- Everything else: categories, cards, ETF exposure, trends, 50/30/20, net worth and the analysis pages ----
+  for (const spec of extraSheets(d)) renderSheet(wb, spec);
+  wb.calcProperties.fullCalcOnLoad = true;
 
   // ---- Notes ----
   const notes = wb.addWorksheet('About', { properties: { tabColor: { argb: C.muted } }, views: [{ showGridLines: false }] });

@@ -25,7 +25,7 @@ describe('buildWorkbook', () => {
     const buf = await buildWorkbook(data, ExcelJS).xlsx.writeBuffer();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as ArrayBuffer);
-    expect(wb.worksheets.map(w => w.name)).toEqual(['Summary', 'Monthly', 'Income', 'Expenses', 'Investments', 'Account history', 'Holdings', 'Contribution room', 'Projection', 'About']);
+    expect(wb.worksheets.map(w => w.name)).toEqual(['Summary', 'Monthly', 'Income', 'Expenses', 'Investments', 'Account history', 'Holdings', 'Contribution room', 'Projection', 'Categories', 'ETF exposure', 'Trends', '50-30-20', 'Net worth trend', 'About']);
     const m = wb.getWorksheet('Monthly')!;
     expect(m.getCell('A4').font?.bold).toBe(true);
     expect(typeof m.getCell('B5').value).toBe('number');
@@ -36,5 +36,34 @@ describe('buildWorkbook', () => {
   it('does not crash on an empty database', async () => {
     const empty: ExportData = { ...data, months: [], details: [], expenses: [], accounts: [], history: [], holdings: [], rooms: [], wealth: [], deposits: [] };
     await expect(buildWorkbook(empty, ExcelJS).xlsx.writeBuffer()).resolves.toBeTruthy();
+  });
+
+  it('full export: every formula in every sheet points at a filled cell, analysis pages included', async () => {
+    const months = Array.from({ length: 9 }, (_, i) => ({ year: 2026, month: i + 1, note: '', income: 6000, expenses: 3500 + i * 50, fixed: 1500, utility: 400, variable: 1600 + i * 50, living: 2000, one_off: 100, predicted: 2500 - i * 50, actual: null, to_cash: 0, to_investments: 0 }));
+    const rich: ExportData = {
+      ...data, months,
+      details: months.map(m => ({ year: m.year, month: m.month, note: '', income: [], expenses: [], savings: null, cards: [{ card_id: 1, amount: 200, excluded: 0 }] })),
+      categories: [...data.categories, { id: 2, name: 'Food', kind: 'variable', parent_id: null, counts_as_living: 1, default_amount: 0, archived: 0 }],
+      expenses: months.flatMap(m => [{ year: m.year, month: m.month, category_id: 1, amount: 1500 }, { year: m.year, month: m.month, category_id: 2, amount: 600 + m.month * 10 }]),
+      cards: [{ id: 1, name: 'Visa', credit_limit: 5000 }],
+      accounts: [{ id: 1, person_id: 1, type: 'TFSA', name: 'TFSA main', balance: 40000 }, { id: 2, person_id: 1, type: 'CASH', name: 'Savings', balance: 9000 }],
+      history: [{ account_id: 1, date: '2026-01-31', balance: 30000 }, { account_id: 1, date: '2026-02-28', balance: 32000 }],
+      retire: { age: 36.5, retireAge: 55 },
+      holdingHistory: [{ account_id: 1, date: '2026-01-31', ticker: 'VEQT', shares: 10, price: 30, avg_price: 28 }],
+    };
+    const buf = await buildWorkbook(rich, ExcelJS).xlsx.writeBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf as ArrayBuffer);
+    const names = wb.worksheets.map(w => w.name);
+    for (const n of ['Credit cards', 'Holding history', 'Freedom clock', 'What-if lab', 'Heatmap', 'Crystal ball', 'Insights']) expect(names).toContain(n);
+    let formulas = 0;
+    for (const ws of wb.worksheets) ws.eachRow(row => row.eachCell(cell => {
+      const v = cell.value as { formula?: string } | null;
+      if (!v || typeof v !== 'object' || !('formula' in v) || !v.formula) return;
+      formulas++;
+      for (const m of v.formula.replace(/"[^"]*"/g, '').replace(/\$?[A-Z]{1,2}\$?\d+:\$?[A-Z]{1,2}\$?\d+/g, '').matchAll(/\$?([A-Z]{1,2})\$?(\d+)/g))
+        expect(ws.getCell(`${m[1]}${m[2]}`).value, `${ws.name}: ${v.formula} -> ${m[1]}${m[2]} is empty`).not.toBeNull();
+    }));
+    expect(formulas).toBeGreaterThan(100);
   });
 });

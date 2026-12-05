@@ -1,13 +1,13 @@
 import { MONTHS } from '../calc';
 import { Grid, FMT_NUM, FMT_PCT, colL, type SheetSpec } from './sheetExport';
 
-const $ = '$#,##0.00;[Red]-$#,##0.00';
-const inp = (v: number, fmt = $) => ({ v, input: true, fmt });
-const h = (...t: string[]) => t.map(v => ({ v, head: true }));
-const note = (v: string) => ({ v, note: true });
-const f = (formula: string, fmt = $, v?: number, o: { total?: boolean; b?: boolean } = {}) => ({ f: formula, fmt, v, ...o });
+export const $ = '$#,##0.00;[Red]-$#,##0.00';
+export const inp = (v: number, fmt = $) => ({ v, input: true, fmt });
+export const h = (...t: string[]) => t.map(v => ({ v, head: true }));
+export const note = (v: string) => ({ v, note: true });
+export const f = (formula: string, fmt = $, v?: number, o: { total?: boolean; b?: boolean } = {}) => ({ f: formula, fmt, v, ...o });
 
-export function freedomSheet(a: { invested: number; monthlySpend: number; spendAdj: number; monthly: number; ret: number; swr: number; years: number }): SheetSpec {
+export function freedomSheet(a: { invested: number; monthlySpend: number; spendAdj: number; monthly: number; ret: number; swr: number; years: number; income?: number; retire?: { age: number; retireAge: number } }): SheetSpec {
   const g = new Grid();
   g.add(...h('Inputs (edit the yellow cells)', 'Value'));
   const inv = g.add('Invested today', inp(a.invested));
@@ -16,6 +16,9 @@ export function freedomSheet(a: { invested: number; monthlySpend: number; spendA
   const mo = g.add('Saved per month', inp(a.monthly));
   const ret = g.add('Real return per year', inp(a.ret / 100, FMT_PCT));
   const swr = g.add('Safe withdrawal rate', inp(a.swr / 100, FMT_PCT));
+  const age = a.retire ? g.add('Your age today', inp(+a.retire.age.toFixed(2), '0.00')) : 0;
+  const ra = a.retire ? g.add('Age you want to retire', inp(a.retire.retireAge, '0')) : 0;
+  const inc = a.retire ? g.add('Income per month', inp(a.income ?? 0)) : 0;
   g.blank();
   g.add(...h('Results', 'Value'));
   const ann = g.add('Annual spending', f(`B${sp}*12*(1+B${adj})`));
@@ -25,6 +28,19 @@ export function freedomSheet(a: { invested: number; monthlySpend: number; spendA
   const mn = g.add('Months to freedom', f(`IFERROR(IF(B${inv}>=B${fi},0,ROUNDUP(NPER(B${mr},-B${mo},-B${inv},B${fi}),0)),"never")`, '0'));
   g.add('Years to freedom', f(`IFERROR(B${mn}/12,"never")`, FMT_NUM, undefined, { b: true }));
   g.add('Freedom date', f(`IFERROR(EDATE(TODAY(),B${mn}),"never")`, 'mmmm yyyy'));
+  if (a.retire) {
+    g.blank();
+    g.add(...h('Retire at your chosen age', 'Value'));
+    const n = g.add('Months until then', f(`MAX(0,ROUND((B${ra}-B${age})*12,0))`, '0'));
+    const pj = g.add('You will have then', f(`B${inv}*(1+B${mr})^B${n}+IF(B${mr}=0,B${mo}*B${n},B${mo}*((1+B${mr})^B${n}-1)/B${mr})`));
+    g.add('You need', f(`B${fi}`));
+    g.add('Funded', f(`IF(B${fi}=0,1,B${pj}/B${fi})`, FMT_PCT, undefined, { b: true }));
+    g.add('Shortfall (negative = surplus)', f(`B${fi}-B${pj}`));
+    const need = g.add('Monthly saving needed', f(`IF(B${n}=0,"n/a",MAX(0,(B${fi}-B${inv}*(1+B${mr})^B${n})*B${mr}/((1+B${mr})^B${n}-1)))`, $, undefined, { b: true }));
+    g.add('Extra per month vs today', f(`IFERROR(MAX(0,B${need}-B${mo}),"n/a")`));
+    g.add('Share of income needed', f(`IFERROR(B${need}/B${inc},"n/a")`, FMT_PCT));
+    g.add('Spending you could fund per month', f(`B${pj}*B${swr}/12`));
+  }
   g.blank();
   g.add(...h('Year', 'Invested', 'Freedom number', 'Reached'));
   const y0 = new Date().getFullYear();
@@ -79,31 +95,6 @@ export function heatmapSheet(a: { months: { year: number; month: number }[]; row
   void tC;
   g.add({ v: 'Total', total: true }, ...a.months.map((_, i) => f(`SUM(${colL(i + 1)}${r0}:${colL(i + 1)}${r1})`, '$#,##0', undefined, { total: true })), f(`SUM(${colL(n + 1)}${r0}:${colL(n + 1)}${r1})`, '$#,##0', undefined, { total: true }), f(`SUM(${colL(n + 2)}${r0}:${colL(n + 2)}${r1})`, '$#,##0', undefined, { total: true }));
   return { name: 'Heatmap', title: 'Spending heatmap', subtitle: 'Colour scale: white = low, amber = high. Totals, averages and peaks are formulas.', widths: [26, ...a.months.map(() => 10), 12, 12, 12], rows: g.rows, heat: `B${r0}:${last}${r1}` };
-}
-
-export function hoursSheet(a: { income: number; week: number; saved: number; spend: number; cats: { name: string; avg: number }[] }): SheetSpec {
-  const g = new Grid();
-  g.add(...h('Inputs (edit the yellow cells)', 'Value'));
-  const inc = g.add('Average income per month', inp(a.income));
-  const wk = g.add('Work hours per week', inp(a.week, '0'));
-  const sp = g.add('Living cost per month', inp(a.spend));
-  const sv = g.add('Saved per month', inp(a.saved));
-  const pr = g.add('Price of something to check', inp(100));
-  g.blank();
-  g.add(...h('Results', 'Value'));
-  const hm = g.add('Work hours per month', f(`B${wk}*52/12`, FMT_NUM));
-  const rate = g.add('Your hour is worth', f(`B${inc}/B${hm}`, $, undefined, { b: true }));
-  g.add('Hours spent living', f(`B${sp}/B${rate}`, FMT_NUM));
-  g.add('Hours that become savings', f(`MAX(0,B${sv})/B${rate}`, FMT_NUM));
-  g.add('Work days a year just for living', f(`B${sp}/B${rate}/(B${wk}/5)*12`, FMT_NUM));
-  g.add('Price check: hours of your life', f(`B${pr}/B${rate}`, FMT_NUM, undefined, { b: true }));
-  g.blank();
-  g.add(...h('Category', 'Average per month', 'Hours per month', 'Work days per year', 'Share of income'));
-  const r0 = g.next;
-  for (const c of a.cats) { const r = g.next; g.add(c.name, { v: c.avg, fmt: $ }, f(`B${r}/$B$${rate}`, FMT_NUM), f(`C${r}/($B$${wk}/5)*12`, FMT_NUM), f(`B${r}/$B$${inc}`, FMT_PCT)); }
-  const r1 = g.next - 1;
-  g.add({ v: 'Total', total: true }, f(`SUM(B${r0}:B${r1})`, $, undefined, { total: true }), f(`SUM(C${r0}:C${r1})`, FMT_NUM, undefined, { total: true }), f(`SUM(D${r0}:D${r1})`, FMT_NUM, undefined, { total: true }), f(`SUM(E${r0}:E${r1})`, FMT_PCT, undefined, { total: true }));
-  return { name: 'Life hours', title: 'Life hours', subtitle: 'Money converted into hours of your working life.', widths: [34, 20, 18, 20, 16], rows: g.rows };
 }
 
 export function forecastSheet(a: { goal: number; income: number; spent: number; daysLeft: number; points: { year: number; month: number; expenses: number; low: number; high: number; income: number }[] }): SheetSpec {
