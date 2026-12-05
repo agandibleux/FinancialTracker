@@ -36,7 +36,14 @@ export function termLeft(m: MortgageInputs, now = new Date()): number {
   if (m.renewalDate && !Number.isNaN(d.getTime()) && d > now) return (d.getTime() - now.getTime()) / (365.2425 * 24 * 3600 * 1000);
   return m.termYears;
 }
-export const loanOf = (m: MortgageInputs): Loan => ({ balance: m.balance, ratePct: m.ratePct, variable: m.variable, amortYears: m.amortYears, termYears: Math.min(termLeft(m), m.amortYears), renewalPct: m.renewalPct });
+export function loanOf(m: MortgageInputs, now = new Date()): Loan {
+  const termYears = Math.min(termLeft(m, now), m.amortYears);
+  const futureRates = (m.rateChanges ?? [])
+    .map(c => ({ afterYears: (new Date(`${c.date}T00:00:00`).getTime() - now.getTime()) / (365.2425 * 86400000), ratePct: c.ratePct }))
+    .filter(c => Number.isFinite(c.afterYears) && c.afterYears > 0 && c.afterYears < termYears)
+    .sort((a, b) => a.afterYears - b.afterYears);
+  return { balance: m.balance, ratePct: m.ratePct, variable: m.variable, amortYears: m.amortYears, termYears, renewalPct: m.renewalPct, futureRates, followsRate: m.paymentFollowsRate };
+}
 
 /** Investment return you can count on after tax: tax-free while registered room lasts, taxed (about half as capital gains) beyond it. */
 export function effectiveReturn(m: MortgageInputs): number {
@@ -68,7 +75,11 @@ export function regularPayment(balance: number, ratePct: number, variable: boole
 export const monthlyEquivalent = (payment: number, freq: Freq) => { const f = FREQ[freq]; return f.accel ? payment * f.accel : (payment * f.ppy) / 12; };
 export const paymentFor = (monthlyEq: number, freq: Freq) => { const f = FREQ[freq]; return f.accel ? monthlyEq / f.accel : (monthlyEq * 12) / f.ppy; };
 
-export interface Loan { balance: number; ratePct: number; variable: boolean; amortYears: number; termYears: number; renewalPct: number }
+export interface Loan {
+  balance: number; ratePct: number; variable: boolean; amortYears: number; termYears: number; renewalPct: number;
+  /** planned variable-rate moves: `afterYears` from now, before the term ends */ futureRates?: { afterYears: number; ratePct: number }[];
+  /** the payment is re-set whenever the rate moves */ followsRate?: boolean;
+}
 export interface Result {
   periods: number; years: number; interest: number; paid: number; payment: number; finalPayment: number;
   yearly: number[]; never: boolean; lumpsPaid: number;
@@ -79,7 +90,8 @@ export interface Plan { freq: Freq; payment: number; extraPerPeriod?: number; lu
 /** Runs the loan period by period. Payments stay the same at renewal unless the new rate needs more. */
 export function simulate(loan: Loan, plan: Plan, maxYears = 60): Result {
   const f = FREQ[plan.freq], ppy = f.ppy, maxP = maxYears * ppy, termP = Math.round(loan.termYears * ppy);
-  let bal = loan.balance, rate = loan.ratePct, i = periodRate(rate, loan.variable, ppy), pay = plan.payment;
+  let bal = loan.balance, rate = loan.ratePct, i = periodRate(rate, loan.variable, ppy), pay = plan.payment, fi = 0;
+  const fut = loan.futureRates ?? [];
   let interest = 0, paid = 0, lumps = 0, p = 0;
   const yearly = [bal];
   const yInt: number[] = [], yPrin: number[] = [];
@@ -87,6 +99,10 @@ export function simulate(loan: Loan, plan: Plan, maxYears = 60): Result {
   const extra = plan.extraPerPeriod ?? 0, lumpCap = plan.lumpCap ?? Infinity;
   while (bal > 0.005 && p < maxP) {
     p++;
+    while (fi < fut.length && fut[fi].afterYears <= (p - 1) / ppy + 1e-9) {
+      rate = fut[fi].ratePct; i = periodRate(rate, loan.variable, ppy); fi++;
+      if (loan.followsRate) pay = regularPayment(bal, rate, loan.variable, Math.max(1 / 12, loan.amortYears - (p - 1) / ppy), plan.freq);
+    }
     if (p === termP + 1 && loan.renewalPct !== loan.ratePct) {
       rate = loan.renewalPct; i = periodRate(rate, loan.variable, ppy);
       const left = Math.max(1 / 12, loan.amortYears - loan.termYears);

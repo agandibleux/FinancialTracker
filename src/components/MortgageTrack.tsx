@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { money } from '../lib/calc';
 import { FREQ, type Analysis, type MortgageInputs } from '../lib/mortgage';
-import { isoDay, type Track } from '../lib/mortgageTrack';
+import { isoDay, parseDay, type Track } from '../lib/mortgageTrack';
 import { fmtDuration } from '../lib/freedom';
 import { Card, ChartTooltip, GRID, HeroRing, btnCls, btnGhost, inputCls } from './ui';
 
@@ -36,10 +36,121 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block text-sm"><span className="font-medium text-slate-700">{label}</span><span className="mt-1 block">{children}</span></label>;
 }
 
+const monthsFirst = (n = 1) => { const d = new Date(); return isoDay(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
+
+/** Current rate, every change (past and planned), a quick way to log one, and "what if" nudges. */
+function RateCard({ raw, set, t }: { raw: MortgageInputs; set: (p: Partial<MortgageInputs>) => void; t: Track }) {
+  const today = isoDay(new Date());
+  const [rd, setRd] = useState(today), [rr, setRr] = useState('');
+  const add = (date: string, ratePct: number) => set({ rateChanges: [...raw.rateChanges, { date, ratePct: +ratePct.toFixed(3) }].sort((x, y) => x.date.localeCompare(y.date)) });
+  const rows = [{ date: raw.balanceDate, ratePct: raw.ratePct, start: true, i: -1 }, ...raw.rateChanges.map((c, i) => ({ ...c, start: false, i }))];
+  const planned = raw.rateChanges.filter(c => c.date > today).length;
+  const last = raw.rateChanges.length ? raw.rateChanges[raw.rateChanges.length - 1].ratePct : raw.ratePct;
+  return (
+    <Card title="Interest rate" subtitle={raw.variable ? 'Variable: log each change when your lender moves it, or try a future one.' : 'Fixed: nothing to log until renewal. You can still try a future rate below.'}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your rate today</p><p className="display tabular text-5xl text-slate-900">{t.rate.toFixed(2)}%</p>
+          {planned > 0 && <p className="mt-1 text-sm font-semibold text-amber-700">{planned} planned change{planned > 1 ? 's' : ''}, ending at {last.toFixed(2)}%</p>}</div>
+        <div className="min-w-[15rem] flex-1 sm:max-w-sm">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Rate changed or will change</p>
+          <div className="grid grid-cols-[1fr_5.5rem_auto] gap-2">
+            <input className={inputCls} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date the rate changes" />
+            <input className={inputCls} inputMode="decimal" placeholder="New %" value={rr} onChange={e => setRr(e.target.value)} aria-label="New rate" />
+            <button className={btnCls} disabled={!rr || !rd} onClick={() => { add(rd, num(rr)); setRr(''); }}><Plus size={16} />Set</button>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">A date in the future is treated as planned and shows as a dashed line.</p>
+        </div>
+      </div>
+
+      <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">What if the rate moves next month?</p>
+      <div className="flex flex-wrap gap-2">
+        {[-0.5, -0.25, 0.25, 0.5, 1].map(dl => (
+          <button key={dl} className={btnGhost} onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{Math.abs(dl).toFixed(2)}%</button>
+        ))}
+      </div>
+
+      <ul className="mt-5 divide-y divide-slate-200 text-sm">
+        {rows.map((c, k) => {
+          const future = !c.start && c.date > today;
+          return (
+            <li key={k} className="flex items-center justify-between gap-3 py-2">
+              <span className="flex items-center gap-2 text-slate-700">{c.date ? nice(c.date) : '—'}
+                {c.start && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">start</span>}
+                {future && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">planned</span>}</span>
+              <span className="flex items-center gap-2"><b className="tabular text-slate-900">{c.ratePct.toFixed(2)}%</b>
+                {!c.start && <button aria-label="Remove this rate change" className="min-h-0 rounded p-1 text-slate-400 hover:text-rose-600" onClick={() => set({ rateChanges: raw.rateChanges.filter((_, j) => j !== c.i) })}><X size={14} /></button>}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={raw.paymentFollowsRate} onChange={e => set({ paymentFollowsRate: e.target.checked })} /><span>My payment changes when the rate changes<span className="block text-xs text-slate-500">Leave off if your payment stays fixed and only the interest share moves.</span></span></label>
+    </Card>
+  );
+}
+
+const yearTick = (v: number) => new Date(v).getFullYear().toString();
+const DAYMS = 86400000;
+
+/** Rate history as steps, with planned changes dashed. */
+function RateChart({ raw, t }: { raw: MortgageInputs; t: Track }) {
+  const now = Date.now(), d0 = parseDay(raw.balanceDate)!.getTime();
+  const ch = [...raw.rateChanges].map(c => ({ t: parseDay(c.date)!.getTime(), r: c.ratePct })).filter(c => c.t > d0).sort((x, y) => x.t - y.t);
+  const past = ch.filter(c => c.t <= now), fut = ch.filter(c => c.t > now);
+  const pts: { t: number; past?: number; planned?: number }[] = [{ t: d0, past: raw.ratePct }, ...past.map(c => ({ t: c.t, past: c.r })), { t: now, past: t.rate, planned: t.rate }, ...fut.map(c => ({ t: c.t, planned: c.r }))];
+  if (fut.length) pts.push({ t: fut[fut.length - 1].t + 120 * DAYMS, planned: fut[fut.length - 1].r });
+  const vals = pts.flatMap(p => [p.past, p.planned]).filter((x): x is number => x != null);
+  const lo = Math.max(0, Math.floor((Math.min(...vals) - 0.5) * 4) / 4), hi = Math.ceil((Math.max(...vals) + 0.5) * 4) / 4;
+  return (
+    <Card title="Rate over time" subtitle="History, today and what you planned">
+      <div className="h-56">
+        <ResponsiveContainer>
+          <LineChart data={pts} margin={{ left: 0, right: 12, top: 8 }}>
+            <CartesianGrid stroke={GRID} vertical={false} />
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={yearTick} {...axis} minTickGap={30} />
+            <YAxis {...axis} domain={[lo, hi]} tickFormatter={v => `${v}%`} width={44} />
+            <Tooltip content={(p: any) => <ChartTooltip active={p.active} payload={p.payload} label={p.label ? nice(isoDay(new Date(p.label))) : ''} fmt={(v: number) => `${v.toFixed(2)}%`} />} />
+            <ReferenceLine x={now} stroke="#94a3b8" strokeDasharray="3 3" label={{ value: 'today', fill: '#64748b', fontSize: 11, position: 'insideTopRight' }} />
+            <Line type="stepAfter" dataKey="past" name="Rate" stroke={PRIN} strokeWidth={3} dot={{ r: 3 }} connectNulls />
+            <Line type="stepAfter" dataKey="planned" name="Planned" stroke={INT} strokeWidth={3} strokeDasharray="6 4" dot={{ r: 3 }} connectNulls />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  );
+}
+
+/** What you owed (solid) and what the current rate path says you will owe (dashed). */
+function BalancePath({ raw, t, a }: { raw: MortgageInputs; t: Track; a: Analysis }) {
+  const now = new Date(), nowMs = now.getTime(), d0 = parseDay(raw.balanceDate)!.getTime();
+  const hist = [{ t: d0, past: t.startBalance }, ...t.rows.map(r => ({ t: parseDay(r.date)!.getTime(), past: Math.round(r.balance) }))];
+  const fut = a.base.yearly.map((v, i) => ({ t: nowMs + i * 365.2425 * DAYMS, ahead: Math.round(v) }));
+  const orig = a.ahead ? a.original.yearly.map((v, i) => ({ t: nowMs + i * 365.2425 * DAYMS, original: Math.round(v) })) : [];
+  const data = [...hist, { t: nowMs, past: Math.round(t.balance), ahead: Math.round(t.balance), ...(a.ahead ? { original: Math.round(t.balance) } : {}) }, ...fut.slice(1), ...orig.slice(1)];
+  const hasPlanned = raw.rateChanges.some(c => c.date > isoDay(now));
+  return (
+    <Card title="Balance: past and future" subtitle={hasPlanned ? 'The dashed line includes your planned rate changes.' : 'Solid is what really happened. Dashed is where you are heading at today\'s rate.'}>
+      <div className="h-64">
+        <ResponsiveContainer>
+          <LineChart data={data} margin={{ left: 0, right: 12, top: 8 }}>
+            <CartesianGrid stroke={GRID} vertical={false} />
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={yearTick} {...axis} minTickGap={30} />
+            <YAxis {...axis} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} width={52} />
+            <Tooltip content={(p: any) => <ChartTooltip active={p.active} payload={p.payload} label={p.label ? nice(isoDay(new Date(p.label))) : ''} fmt={(v: number) => money(v, 0)} />} />
+            <Legend />
+            <ReferenceLine x={nowMs} stroke="#94a3b8" strokeDasharray="3 3" />
+            {a.ahead && <Line type="monotone" dataKey="original" name="Original plan" stroke="#cbd5e1" strokeWidth={2} dot={false} connectNulls />}
+            <Line type="monotone" dataKey="ahead" name="Projected" stroke={INT} strokeWidth={3} strokeDasharray="6 4" dot={false} connectNulls />
+            <Line type="monotone" dataKey="past" name="History" stroke={PRIN} strokeWidth={3} dot={false} connectNulls />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  );
+}
+
 export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageInputs; set: (p: Partial<MortgageInputs>) => void; t: Track; eff: MortgageInputs; a: Analysis }) {
   const today = isoDay(new Date());
   const [next, setNext] = useState(raw.nextPayment || '');
-  const [rd, setRd] = useState(today), [rr, setRr] = useState('');
   const [pd, setPd] = useState(today), [pa, setPa] = useState('');
   const [stmt, setStmt] = useState('');
   const [all, setAll] = useState(false);
@@ -82,6 +193,10 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
     </section>
 
     {t.belowInterest && <p className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b>!</b><span><b>Your payment no longer covers the interest.</b> The balance can grow. Ask your lender to raise the payment, or turn on "my payment follows the rate" if that is how your mortgage works.</span></p>}
+
+    <RateCard raw={raw} set={set} t={t} />
+    <RateChart raw={raw} t={t} />
+    <BalancePath raw={raw} t={t} a={a} />
 
     <Card title="Where your money went" subtitle={`${t.paymentsMade} payment${t.paymentsMade === 1 ? '' : 's'} since ${nice(raw.balanceDate)}`}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -133,25 +248,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
     </Card>
 
     <Card title="Keep it up to date" subtitle="Log changes when they happen. Everything above recalculates.">
-      <div className="grid gap-5 md:grid-cols-2">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Rate changed</h3>
-          <p className="text-xs text-slate-500">Variable rate moved? Enter the date and the new rate.</p>
-          <div className="mt-2 grid grid-cols-[1fr_6rem_auto] gap-2">
-            <input className={inputCls} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date of the rate change" />
-            <input className={inputCls} inputMode="decimal" placeholder="New %" value={rr} onChange={e => setRr(e.target.value)} aria-label="New rate" />
-            <button className={btnGhost} disabled={!rr || !rd} onClick={() => { set({ rateChanges: [...raw.rateChanges, { date: rd, ratePct: num(rr) }].sort((x, y) => x.date.localeCompare(y.date)) }); setRr(''); }}><Plus size={16} />Add</button>
-          </div>
-          <ul className="mt-2 space-y-1 text-sm">
-            <li className="flex justify-between text-slate-500"><span>{nice(raw.balanceDate)} (start)</span><b className="tabular">{raw.ratePct.toFixed(2)}%</b></li>
-            {raw.rateChanges.map((c, i) => (
-              <li key={i} className="flex items-center justify-between"><span className="text-slate-700">{nice(c.date)}</span><span className="flex items-center gap-2"><b className="tabular">{c.ratePct.toFixed(2)}%</b>
-                <button aria-label="Remove this rate change" className="min-h-0 rounded p-1 text-slate-400 hover:text-rose-600" onClick={() => set({ rateChanges: raw.rateChanges.filter((_, j) => j !== i) })}><X size={14} /></button></span></li>
-            ))}
-          </ul>
-          <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={raw.paymentFollowsRate} onChange={e => set({ paymentFollowsRate: e.target.checked })} /><span>My payment changes when the rate changes<span className="block text-xs text-slate-500">Leave off if your payment stays fixed and only the interest share moves.</span></span></label>
-        </div>
-
+      <div>
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Extra payment made</h3>
           <p className="text-xs text-slate-500">A lump sum or prepayment you actually paid.</p>

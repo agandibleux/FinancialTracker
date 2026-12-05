@@ -401,7 +401,7 @@ describe('retirement plan', () => {
   });
 });
 
-import { analyse, MORTGAGE_DEFAULTS, prepayVsInvest, regularPayment, renewalStress, simulate } from './mortgage';
+import { analyse, loanOf, MORTGAGE_DEFAULTS, prepayVsInvest, regularPayment, renewalStress, simulate } from './mortgage';
 
 describe('mortgage', () => {
   const m = { ...MORTGAGE_DEFAULTS, balance: 500000, ratePct: 5, renewalPct: 5, originalPrincipal: 500000 };
@@ -573,5 +573,27 @@ describe('already paying more than required', () => {
     const a = analyse(m)!;
     expect(a.ahead).toBe(false);
     expect(a.original).toBe(a.base);
+  });
+});
+
+describe('planned future rate changes', () => {
+  const now = new Date(2026, 5, 15);
+  const m = { ...MORTGAGE_DEFAULTS, balance: 300000, ratePct: 5, renewalPct: 5, variable: true, amortYears: 25, termYears: 5, payment: 0 };
+  const sim = (mm: typeof m, payment?: number) => { const l = loanOf(mm, now); return simulate(l, { freq: 'monthly', payment: payment ?? regularPayment(300000, 5, true, 25, 'monthly') }); };
+  it('a future increase costs more, a future decrease costs less, and past dates are ignored', () => {
+    const flat = sim(m);
+    expect(sim({ ...m, rateChanges: [{ date: '2027-06-15', ratePct: 7 }] }).interest).toBeGreaterThan(flat.interest);
+    expect(sim({ ...m, rateChanges: [{ date: '2027-06-15', ratePct: 3 }] }).interest).toBeLessThan(flat.interest);
+    expect(sim({ ...m, rateChanges: [{ date: '2025-01-01', ratePct: 9 }] }).interest).toBeCloseTo(flat.interest, 4);
+  });
+  it('only changes before the term ends apply', () => {
+    expect(loanOf({ ...m, rateChanges: [{ date: '2040-01-01', ratePct: 9 }] }, now).futureRates).toHaveLength(0);
+    expect(loanOf({ ...m, rateChanges: [{ date: '2027-01-01', ratePct: 6 }] }, now).futureRates).toHaveLength(1);
+  });
+  it('payment follows the rate when asked, otherwise the term simply runs longer', () => {
+    const rc = [{ date: '2027-06-15', ratePct: 8 }];
+    const keep = sim({ ...m, rateChanges: rc }), follow = sim({ ...m, rateChanges: rc, paymentFollowsRate: true });
+    expect(follow.finalPayment).toBeGreaterThan(keep.finalPayment);
+    expect(keep.years).toBeGreaterThan(follow.years);
   });
 });

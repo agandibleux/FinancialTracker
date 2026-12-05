@@ -9,7 +9,12 @@ describe('MortgageTrack', () => {
   it('renders the tracker with the interest and principal split', () => {
     const eff = effectiveInputs(raw), t = track(raw), a = analyse(eff)!;
     const html = renderToString(<MortgageTrack raw={raw} set={() => {}} t={t} eff={eff} a={a} />);
-    for (const w of ['You owe today', 'Interest paid', 'Principal paid', 'Your next payment', 'Payment history', 'Rate changed', 'Extra payment made']) expect(html).toContain(w);
+    for (const w of ['You owe today', 'Interest paid', 'Principal paid', 'Your next payment', 'Payment history', 'Rate changed', 'Rate over time', 'Balance: past and future', 'What if the rate moves next month', 'Extra payment made']) expect(html).toContain(w);
+  });
+  it('shows planned future rate changes as planned', () => {
+    const r = { ...raw, rateChanges: [{ date: '2026-04-01', ratePct: 6 }, { date: '2099-01-01', ratePct: 7.25 }] };
+    const html = renderToString(<MortgageTrack raw={r} set={() => {}} t={track(r)} eff={effectiveInputs(r)} a={analyse(effectiveInputs(r))!} />);
+    expect(html).toContain('planned'); expect(html).toContain('7.25');
   });
   it('shows the start card when tracking is off', () => {
     const r = { ...raw, balanceDate: '' };
