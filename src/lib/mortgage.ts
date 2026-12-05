@@ -174,3 +174,51 @@ export function renewalStress(m: MortgageInputs, deltas = [-1, 0, 1, 2, 3]) {
     return { rate, payment: r.finalPayment, years: r.years, interest: r.interest, extraInterest: r.interest - keep.interest };
   });
 }
+
+export interface SplitInput { avgSaved: number; cashShortfall: number; ratePct: number; returnAfterTax: number; risk: MortgageInputs['risk']; higherDebt: boolean }
+export interface Split {
+  saved: number; emergency: number; debt: number; mortgage: number; invest: number;
+  monthsToFill: number | null; spread: number; mortgageShare: number; lean: 'mortgage' | 'invest' | 'balanced';
+}
+/** Splits your average monthly savings: emergency fund first, then costly debt, then mortgage vs investing by which pays more. */
+export function suggestSplit(i: SplitInput): Split {
+  const saved = Math.max(0, i.avgSaved);
+  const emergency = i.cashShortfall > 0 ? Math.min(saved * 0.5, i.cashShortfall) : 0;
+  let rest = saved - emergency;
+  const debt = i.higherDebt ? rest * 0.6 : 0;
+  rest -= debt;
+  const spread = i.ratePct - i.returnAfterTax;
+  let share = spread >= 1.5 ? 0.8 : spread >= 0 ? 0.6 : spread > -1.5 ? 0.4 : 0.2;
+  share = Math.min(1, Math.max(0, share + (i.risk === 'low' ? 0.15 : i.risk === 'high' ? -0.15 : 0)));
+  const mortgage = rest * share;
+  return {
+    saved, emergency, debt, mortgage, invest: rest - mortgage,
+    monthsToFill: emergency > 0 ? Math.ceil(i.cashShortfall / emergency) : null,
+    spread, mortgageShare: share, lean: share >= 0.6 ? 'mortgage' : share <= 0.4 ? 'invest' : 'balanced',
+  };
+}
+
+/** At which investing return does prepaying stop making sense? Compares equal cash out the door, as ending wealth when the original schedule would have finished. */
+export function breakEven(m: MortgageInputs, mode: 'monthly' | 'lump', amount: number, lumpCap = Infinity) {
+  const loan = loanOf(m);
+  const pay = monthlyEquivalent(m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq), m.freq);
+  const base = simulate(loan, { freq: 'monthly', payment: pay });
+  const lump = Math.min(amount, lumpCap);
+  const fast = simulate(loan, mode === 'monthly' ? { freq: 'monthly', payment: pay, extraPerPeriod: amount } : { freq: 'monthly', payment: pay, lumpAnnual: lump });
+  const H = base.periods, T = fast.periods;
+  const at = (ret: number) => {
+    const r = Math.pow(1 + ret / 100, 1 / 12) - 1;
+    let a = 0, b = 0;
+    for (let k = 1; k <= H; k++) {
+      const yearEnd = k % 12 === 0;
+      a *= 1 + r; b *= 1 + r;
+      if (k > T) a += pay + (mode === 'monthly' ? amount : 0) + (yearEnd && mode === 'lump' ? lump : 0);
+      if (mode === 'monthly') b += amount; else if (yearEnd) b += lump;
+    }
+    return { prepay: a, invest: b, diff: a - b };
+  };
+  const curve = Array.from({ length: 25 }, (_, i) => ({ ret: i * 0.5, ...at(i * 0.5) }));
+  let be: number | null = null;
+  if (at(0).diff > 0 && at(30).diff < 0) { let lo = 0, hi = 30; for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (at(mid).diff > 0) lo = mid; else hi = mid; } be = (lo + hi) / 2; }
+  return { curve, breakeven: be, at, years: H / 12, freeYears: T / 12, amount: mode === 'lump' ? lump : amount };
+}

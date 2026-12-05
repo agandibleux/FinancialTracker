@@ -458,3 +458,48 @@ describe('mortgage inputs', () => {
     expect(a.list.find(s => s.id === 'lump')!.prepayPerYear).toBe(5000);
   });
 });
+
+import { suggestSplit } from './mortgage';
+describe('suggestSplit', () => {
+  const base = { avgSaved: 2000, cashShortfall: 0, ratePct: 5, returnAfterTax: 4, risk: 'medium' as const, higherDebt: false };
+  it('adds up to the savings and leans to the mortgage when it pays more', () => {
+    const s = suggestSplit(base);
+    expect(s.emergency + s.debt + s.mortgage + s.invest).toBeCloseTo(2000);
+    expect(s.lean).toBe('mortgage');
+    expect(suggestSplit({ ...base, returnAfterTax: 8 }).lean).toBe('invest');
+  });
+  it('fills the emergency fund first, capped at half of savings', () => {
+    const s = suggestSplit({ ...base, cashShortfall: 10000 });
+    expect(s.emergency).toBe(1000);
+    expect(s.monthsToFill).toBe(10);
+    expect(suggestSplit({ ...base, cashShortfall: 300 }).emergency).toBe(300);
+  });
+  it('sends money to higher-rate debt before the mortgage', () => {
+    const s = suggestSplit({ ...base, higherDebt: true });
+    expect(s.debt).toBeCloseTo(1200);
+    expect(s.mortgage + s.invest).toBeCloseTo(800);
+  });
+  it('risk comfort shifts the share', () => {
+    expect(suggestSplit({ ...base, risk: 'low' }).mortgageShare).toBeGreaterThan(suggestSplit({ ...base, risk: 'high' }).mortgageShare);
+  });
+});
+
+import { breakEven } from './mortgage';
+describe('breakEven', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 500000, ratePct: 5, renewalPct: 5, originalPrincipal: 500000, budget: 500 };
+  it('monthly mode agrees with prepayVsInvest', () => {
+    const b = breakEven(m, 'monthly', 500), p = prepayVsInvest(m, 500, 6);
+    expect(b.at(6).prepay).toBeCloseTo(p.prepay, 0);
+    expect(b.at(6).invest).toBeCloseTo(p.invest, 0);
+    expect(b.breakeven).toBeCloseTo(p.breakeven!, 1);
+  });
+  it('lump sums have a break-even near the mortgage rate and prepaying wins below it', () => {
+    const b = breakEven(m, 'lump', 6000);
+    expect(b.breakeven).toBeGreaterThan(3); expect(b.breakeven).toBeLessThan(8);
+    expect(b.at(1).diff).toBeGreaterThan(0);
+    expect(b.at(15).diff).toBeLessThan(0);
+  });
+  it('respects the prepayment limit', () => {
+    expect(breakEven(m, 'lump', 99999, 50000).amount).toBe(50000);
+  });
+});

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CalendarCheck, ChevronDown, Pencil, Percent, PiggyBank, Trophy, Wallet } from 'lucide-react';
 import { money } from '../lib/calc';
-import { FREQ, MORTGAGE_DEFAULTS, analyse, effectiveReturn, loadMortgage, termLeft, prepayVsInvest, renewalStress, type Freq, type MortgageInputs } from '../lib/mortgage';
-import { addMonths, fmtDuration } from '../lib/freedom';
+import { FREQ, MORTGAGE_DEFAULTS, analyse, effectiveReturn, loadMortgage, termLeft, breakEven, prepayVsInvest, renewalStress, suggestSplit, type Freq, type MortgageInputs } from '../lib/mortgage';
+import { addMonths, baseline, fmtDuration } from '../lib/freedom';
+import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
 import { emergencyStatus } from '../lib/emergency';
@@ -83,6 +84,91 @@ function Fold({ title, hint, children }: { title: string; hint?: string; childre
   );
 }
 
+/** The point where prepaying stops beating investing, drawn as a scale and a curve. */
+function BreakEvenCard({ m, a, retEff, mode, setMode }: { m: MortgageInputs; a: NonNullable<ReturnType<typeof analyse>>; retEff: number; mode: 'monthly' | 'lump'; setMode: (v: 'monthly' | 'lump') => void }) {
+  const lumpWanted = m.lumpPerYear > 0 ? m.lumpPerYear : m.budget * 12;
+  const amount = mode === 'monthly' ? m.budget : lumpWanted;
+  const be = useMemo(() => (amount > 0 ? breakEven(m, mode, amount, a.cap) : null), [m, mode, amount, a.cap]);
+  if (!be) return null;
+  const here = be.at(retEff), prepayWins = here.diff >= 0;
+  const MAX = 12, pos = (v: number) => `${Math.min(100, Math.max(0, (v / MAX) * 100))}%`;
+  const data = be.curve.filter(c => c.ret <= MAX).map(c => ({ ret: c.ret, name: `${c.ret.toFixed(1)}%`, pos: Math.max(0, c.diff), neg: Math.min(0, c.diff) }));
+  const marks = [
+    { v: m.ratePct, label: 'Mortgage rate', color: '#1f5c44', up: true },
+    ...(be.breakeven != null ? [{ v: be.breakeven, label: 'Break-even', color: '#10281f', up: false }] : []),
+    { v: retEff, label: 'Your investing return', color: '#e3a21a', up: true },
+  ];
+  return (
+    <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
+      <i className="hero-grain" aria-hidden />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">Break-even point</p>
+          <p className="display tabular mt-2 text-[44px] leading-none sm:text-[64px]">{be.breakeven != null ? `${be.breakeven.toFixed(2)}%` : '—'}</p>
+          <p className="mt-2 max-w-md text-[15px] leading-snug text-[#cfe6d8]">
+            {be.breakeven != null
+              ? <>Prepaying beats investing <b className="text-[#f6f1e4]">as long as your investments earn less than this</b> after tax and inflation. Above it, investing wins.</>
+              : 'Prepaying wins at every realistic return, or investing wins at every one. Adjust your numbers to see a crossover.'}
+          </p>
+        </div>
+        <div className="inline-flex rounded-xl bg-white/10 p-1 text-sm font-semibold" role="group" aria-label="What to compare">
+          {([['monthly', 'Monthly extra'], ['lump', 'Yearly lump sum']] as const).map(([v, l]) => (
+            <button key={v} type="button" onClick={() => setMode(v)} aria-pressed={mode === v} className={`min-h-9 rounded-lg px-3 py-1.5 transition ${mode === v ? 'bg-[#f6f1e4] text-[#10281f]' : 'text-[#cfe6d8]'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* scale: green = prepay wins, amber = invest wins */}
+      <div className="mt-8 px-1">
+        <div className="relative h-3 rounded-full" style={{ background: be.breakeven != null ? `linear-gradient(90deg,#3f9a72 0%,#3f9a72 ${(be.breakeven / MAX) * 100}%,#e3a21a ${(be.breakeven / MAX) * 100}%,#e3a21a 100%)` : '#3f9a72' }}>
+          {marks.map(mk => (
+            <div key={mk.label} className="absolute top-1/2" style={{ left: pos(mk.v), transform: 'translate(-50%,-50%)' }}>
+              <i className="block h-5 w-5 rounded-full border-[3px] border-[#10281f] shadow-lg" style={{ background: mk.color === '#10281f' ? '#f6f1e4' : mk.color }} />
+            </div>
+          ))}
+        </div>
+        <div className="relative mt-1 h-14 text-[11px] leading-tight text-[#cfe6d8]">
+          {[...marks].sort((x, y) => x.v - y.v).map((mk, i) => (
+            <div key={mk.label} className="absolute text-center" style={{ left: pos(mk.v), transform: 'translateX(-50%)', top: i % 2 ? 26 : 2, width: '6.5rem' }}>
+              <b className="tabular text-[#f6f1e4]">{mk.v.toFixed(2)}%</b><br />{mk.label}
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-between text-[10px] uppercase tracking-wider text-[#8aa497]"><span>0% · prepay wins</span><span>{MAX}% · invest wins</span></div>
+      </div>
+
+      <div className={`mt-5 rounded-xl px-4 py-3 text-sm ${prepayWins ? 'bg-emerald-400/15 text-[#d9f2e4]' : 'bg-amber-300/15 text-[#fbe7b5]'}`}>
+        <b>{prepayWins ? 'At your return, prepaying wins' : 'At your return, investing wins'}</b> by {money(Math.abs(here.diff), 0)} by the time your original mortgage would have ended
+        ({mode === 'monthly' ? `${money(amount, 0)} a month` : `${money(be.amount, 0)} a year`}; mortgage-free {yrs(be.years - be.freeYears)} sooner).
+        {!prepayWins && ' That needs the market to actually deliver it.'}
+      </div>
+
+      <div className="mt-5 rounded-xl bg-white/[.06] p-3">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#b9cbbf]">Who wins at each investing return</p>
+        <div className="h-48 sm:h-56">
+          <ResponsiveContainer>
+            <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
+              <defs>
+                <linearGradient id="bePos" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3f9a72" stopOpacity={0.7} /><stop offset="100%" stopColor="#3f9a72" stopOpacity={0.05} /></linearGradient>
+                <linearGradient id="beNeg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stopColor="#e3a21a" stopOpacity={0.7} /><stop offset="100%" stopColor="#e3a21a" stopOpacity={0.05} /></linearGradient>
+              </defs>
+              <CartesianGrid stroke="rgba(255,255,255,.08)" vertical={false} />
+              <XAxis dataKey="ret" type="number" domain={[0, MAX]} ticks={[0, 2, 4, 6, 8, 10, 12]} tickFormatter={v => `${v}%`} stroke="#8aa497" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis tickFormatter={v => `${v < 0 ? '−' : ''}$${Math.abs(v / 1000).toFixed(0)}k`} stroke="#8aa497" fontSize={11} tickLine={false} axisLine={false} width={52} />
+              <Tooltip content={(t: any) => <ChartTooltip active={t.active} payload={t.payload} label={`Investing return ${Number(t.label).toFixed(1)}%`} fmt={(v: number) => money(Math.abs(v), 0)} />} />
+              <ReferenceLine y={0} stroke="#f6f1e4" strokeOpacity={0.5} />
+              {be.breakeven != null && <ReferenceLine x={be.breakeven} stroke="#f6f1e4" strokeDasharray="4 3" />}
+              <ReferenceLine x={Math.min(MAX, retEff)} stroke="#e3a21a" />
+              <Area type="monotone" dataKey="pos" name="Prepaying ahead by" stroke="#3f9a72" fill="url(#bePos)" strokeWidth={2} />
+              <Area type="monotone" dataKey="neg" name="Investing ahead by" stroke="#e3a21a" fill="url(#beNeg)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Mortgage() {
   const [saved, setSaved] = useKv<Partial<MortgageInputs>>('mortgage', loadMortgage());
   const m: MortgageInputs = { ...MORTGAGE_DEFAULTS, ...saved };
@@ -97,6 +183,7 @@ export default function Mortgage() {
   const stress = useMemo(() => (a ? renewalStress(m) : []), [a, saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = a?.best ?? null;
   const [editing, setEditing] = useState<boolean | null>(null);
+  const [beMode, setBeMode] = useState<'monthly' | 'lump'>('monthly');
   const [tab, setTab] = useState<'faster' | 'balance' | 'renewal' | 'invest'>('faster');
   const open = editing ?? !a; // open for a first-time visitor, folded once you have numbers
 
@@ -166,6 +253,13 @@ export default function Mortgage() {
   if (m.registeredRoom > 0) checks.push({ tone: 'info', title: 'Tax-free room available', text: `${money(m.registeredRoom, 0)} of room: investing inside it keeps all the growth. After tax your investing return is ${retEff.toFixed(2)}% vs ${m.ratePct.toFixed(2)}% saved on the mortgage.` });
   if (best && best.prepayPerYear > 0) checks.push({ tone: 'info', title: 'Stay under your limit', text: `The best plan prepays ${money(best.prepayPerYear, 0)} a year; your limit is ${money(a.cap, 0)}. Going over means ${m.penalty === '3m' ? 'a penalty of about 3 months of interest on the excess' : m.penalty === 'ird' ? 'an interest rate differential penalty, which can be large' : 'a penalty (check whether it is 3 months of interest or IRD)'}.` });
   if (termLeft(m) <= 1) checks.push({ tone: 'info', title: 'Renewal is close', text: 'At renewal you can usually prepay any amount with no penalty and compare lenders. Plan your lump sum for that date.' });
+  // how much of your average monthly savings could go where
+  const bl = baseline(months, accounts);
+  const split = suggestSplit({ avgSaved: bl.saved, cashShortfall: Math.max(0, -cash.diff), ratePct: m.ratePct, returnAfterTax: retEff, risk: m.risk, higherDebt: worse.length > 0 });
+  const ratios = (settings?.ratios ?? []).filter(r => isInvested(r.account) && r.pct > 0);
+  const ratioSum = ratios.reduce((t, r) => t + r.pct, 0);
+  const bar = [['Emergency fund', split.emergency, '#2b7a8c'], ['Higher-rate debt', split.debt, '#b4503a'], ['Mortgage', split.mortgage, '#1f5c44'], ['Investing', split.invest, '#e3a21a']] as const;
+  const suggested = Math.round(split.mortgage / 10) * 10;
   const warns = checks.filter(c => c.tone === 'warn'), rest = checks.filter(c => c.tone !== 'warn');
 
   const done = addMonths(new Date(), Math.round(a.base.years * 12));
@@ -214,6 +308,33 @@ export default function Mortgage() {
       <Tabs tabs={[{ id: 'faster' as const, label: 'Pay it off faster', icon: PiggyBank }, { id: 'balance' as const, label: 'Balance', icon: CalendarCheck }, { id: 'renewal' as const, label: 'Renewal' }, { id: 'invest' as const, label: 'Invest instead' }]} value={tab} onChange={setTab} />
 
       {tab === 'faster' && (<>
+        <Card title="Your savings, split smartly" subtitle={bl.months >= 3 ? `You save about ${money(bl.saved, 0)} a month (average of your last ${bl.months} months)` : 'Needs 3 finished months of data'}>
+          {split.saved > 0 ? (<>
+            <div className="flex h-3 overflow-hidden rounded-full bg-slate-200/70">{bar.filter(([, v]) => v > 0).map(([l, v, c]) => <i key={l} title={l} style={{ width: `${(v / split.saved) * 100}%`, background: c }} />)}</div>
+            <ul className="mt-3 space-y-2 text-sm">
+              {bar.filter(([, v]) => v > 0).map(([l, v, c]) => (
+                <li key={l} className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-slate-700"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c }} />{l}</span><b className="tabular text-slate-900">{money(v, 0)}<span className="font-normal text-slate-400"> /mo</span></b></li>
+              ))}
+            </ul>
+            <p className="mt-3 rounded-xl bg-slate-100/70 p-3 text-sm text-slate-700">
+              {split.emergency > 0 && <>Emergency fund first: you are {money(Math.max(0, -cash.diff), 0)} short of your {cash.targetMonths}-month target, so about {split.monthsToFill} months of this. </>}
+              {split.debt > 0 && <>Your other debt costs more than the mortgage, so it gets paid first. </>}
+              {split.lean === 'mortgage' ? <>The mortgage is the better home for the rest: it saves {m.ratePct.toFixed(2)}% for sure, vs about {retEff.toFixed(2)}% after tax from investing.</>
+                : split.lean === 'invest' ? <>Investing looks better for the rest: about {retEff.toFixed(2)}% after tax vs {m.ratePct.toFixed(2)}% saved on the mortgage, so most goes to investing.</>
+                : <>Rates are close ({m.ratePct.toFixed(2)}% saved vs about {retEff.toFixed(2)}% after tax), so it is split between both.</>}
+            </p>
+            {ratioSum > 0 && split.invest > 0 && (<>
+              <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Your investing share, by account (your allocation ratios)</p>
+              <ul className="mt-2 space-y-1.5 text-sm">{ratios.map(r => (
+                <li key={r.account} className="flex items-center justify-between gap-3"><span className="text-slate-700">{ACCOUNT_META[r.account].label}<span className="text-xs text-slate-400"> {((r.pct / ratioSum) * 100).toFixed(0)}%</span></span><b className="tabular text-slate-900">{money((split.invest * r.pct) / ratioSum, 0)}</b></li>))}</ul>
+            </>)}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button className={btnCls} disabled={suggested <= 0 || suggested === m.budget} onClick={() => set({ budget: suggested })}>{suggested === m.budget ? 'Already using this' : `Use ${money(suggested, 0)} a month for the mortgage`}</button>
+              <span className="text-xs text-slate-500">You plan {money(m.budget, 0)} a month now.</span>
+            </div>
+          </>) : <p className="text-sm text-slate-600">Log a few finished months of income and spending and we will suggest how much of your savings can go to the mortgage.</p>}
+        </Card>
+
         {best ? (
           <Card title="Best idea for you" subtitle={`Within your ${money(m.budget, 0)}/month and your yearly prepayment limit of ${money(a.cap, 0)}`}>
             <div className="rounded-2xl bg-[#10281f] p-4 text-[#f6f1e4] sm:p-5">
@@ -282,8 +403,14 @@ export default function Mortgage() {
         </Card>
       )}
 
+      {tab === 'invest' && a && <BreakEvenCard m={m} a={a} retEff={retEff} mode={beMode} setMode={setBeMode} />}
+
       {tab === 'invest' && (pvi ? (
         <Card title="Prepay the mortgage, or invest the money?" subtitle={`Same ${money(m.budget, 0)} a month either way, compared when your original schedule would have ended.`}>
+          <p className={`mb-4 rounded-xl p-3 text-sm font-semibold ${pvi.winner === 'prepay' ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
+            {pvi.winner === 'prepay' ? 'Paying the mortgage down' : 'Investing'} comes out ahead by {money(Math.abs(pvi.prepay - pvi.invest), 0)} at {retEff.toFixed(2)}% a year after tax.
+            {pvi.winner === 'invest' && ' That assumes the market delivers it, which is never guaranteed.'}
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
             {([['prepay', 'Put it on the mortgage', pvi.prepay, `Debt-free ${yrs(pvi.freeMonths / 12)} sooner, then invest the whole payment`], ['invest', `Invest it at ${retEff.toFixed(2)}% after tax`, pvi.invest, 'Keep the normal payment and invest the extra']] as const).map(([id, label, v, text]) => (
               <div key={id} className={`rounded-xl border p-4 ${pvi.winner === id ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-300/60'}`}>
