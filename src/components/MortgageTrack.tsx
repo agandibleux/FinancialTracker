@@ -67,7 +67,13 @@ function Backfill({ raw, set, active }: { raw: MortgageInputs; set: (p: Partial<
   const today = isoDay(new Date());
   const [orig, setOrig] = useState(raw.originalPrincipal || 0), [start, setStart] = useState(''), [first, setFirst] = useState('');
   const [rate, setRate] = useState(raw.ratePct || 0), [amort, setAmort] = useState(raw.amortYears || 25), [pay, setPay] = useState(raw.payment || 0);
-  const ok = orig > 0 && start && first && first > start && start < today && rate > 0 && amort > 0;
+  const missing = [
+    orig > 0 ? '' : 'original mortgage amount', rate > 0 ? '' : 'starting rate', start ? (start <= today ? '' : 'a start date that is not in the future') : 'mortgage start date',
+    first ? (first > start ? '' : 'a first payment date after the start date') : 'date of the first payment', amort > 0 ? '' : 'years to pay off',
+  ].filter(Boolean);
+  const ok = missing.length === 0;
+  // picking the start date suggests the first payment one month later, which you can change
+  const pickStart = (v: string) => { setStart(v); const d = v && new Date(`${v}T00:00:00`); if (d && !Number.isNaN(d.getTime()) && (!first || first <= v)) setFirst(isoDay(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()))); };
   const apply = () => {
     // keep what you knew before as a statement checkpoint, so today's balance still matches
     const keep = raw.balance > 0 && !(raw.balanceDate && raw.balanceDate <= start) ? [{ date: raw.balanceDate || today, balance: raw.balance }] : [];
@@ -84,12 +90,13 @@ function Backfill({ raw, set, active }: { raw: MortgageInputs; set: (p: Partial<
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label="Original mortgage amount ($)"><NumCell value={orig} onChange={setOrig} label="Original amount" /></Field>
         <Field label="Interest rate at the start (%)"><NumCell value={rate} onChange={setRate} label="Starting rate" /></Field>
-        <Field label="Mortgage start date"><input className={inputCls} type="date" value={start} max={today} onChange={e => setStart(e.target.value)} /></Field>
-        <Field label="Date of the first payment"><input className={inputCls} type="date" value={first} min={start} onChange={e => setFirst(e.target.value)} /></Field>
+        <Field label="Mortgage start date"><input className={inputCls} type="date" value={start} max={today} onChange={e => pickStart(e.target.value)} /></Field>
+        <Field label="Date of the first payment"><input className={inputCls} type="date" value={first} onChange={e => setFirst(e.target.value)} /></Field>
         <Field label="Years to pay off at the start"><NumCell value={amort} onChange={setAmort} label="Years at start" /></Field>
         <Field label="Payment amount (optional)"><NumCell value={pay} onChange={setPay} label="Payment" placeholder="calculated" /></Field>
       </div>
       <button className={`${btnCls} mt-3`} disabled={!ok} onClick={apply}>{active ? 'Rebuild from the start' : 'Start from the beginning'}</button>
+      {!ok && <p className="mt-2 text-xs font-semibold text-amber-700">Still needed: {missing.join(', ')}.</p>}
       <p className="mt-2 text-xs text-slate-500">Then log the rate changes, extra payments and payment changes that happened since. If your term already renewed, set the renewal date in your mortgage details.</p>
     </div>
   );
