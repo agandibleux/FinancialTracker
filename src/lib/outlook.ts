@@ -43,3 +43,25 @@ export function scenario(points: FcPoint[], s: Scenario): Outlook {
   const saving = sum(monthly) + s.extraSaving * points.length;
   return { saving, income, spend, rate: income > 0 ? saving / income : 0, base, gain: saving - base, monthly: monthly.map(v => v + s.extraSaving) };
 }
+
+import type { Heat, HeatRow } from './lens';
+
+/** A cell that ran well above its category's own average (and by enough dollars to matter). */
+export const isSpike = (v: number, r: HeatRow) => r.avg > 0 && v >= r.avg * 1.5 && v - r.avg >= 20;
+/** How uneven a category is across the months (standard deviation / average). */
+export const volatility = (r: HeatRow) => {
+  if (r.avg <= 0) return 0;
+  return Math.sqrt(r.cells.reduce((s, v) => s + (v - r.avg) ** 2, 0) / r.cells.length) / r.avg;
+};
+
+/** The headline facts for a heatmap: where money ran hottest, which month cost most/least, what is steadiest/most erratic. */
+export function heatInsights(h: Heat) {
+  const totals = h.months.map((_, i) => h.rows.reduce((s, r) => s + r.cells[i], 0));
+  const grand = totals.reduce((a, b) => a + b, 0);
+  let hot = { row: h.rows[0], i: 0, v: 0, over: 0 };
+  for (const r of h.rows) r.cells.forEach((v, i) => { if (v - r.avg > hot.over) hot = { row: r, i, v, over: v - r.avg }; });
+  const hi = totals.indexOf(Math.max(...totals)), lo = totals.indexOf(Math.min(...totals));
+  const withVol = h.rows.filter(r => r.total > 0).map(r => ({ r, v: volatility(r) }));
+  const erratic = [...withVol].sort((a, b) => b.v - a.v)[0], steady = [...withVol].filter(x => x.r.avg >= 20).sort((a, b) => a.v - b.v)[0];
+  return { totals, grand, hot, hiMonth: hi, loMonth: lo, erratic, steady, biggest: h.rows[0], biggestShare: grand > 0 ? h.rows[0].total / grand : 0, spikes: h.rows.reduce((n, r) => n + r.cells.filter(v => isSpike(v, r)).length, 0) };
+}
