@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CheckCircle2, Copy, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Copy, Info, Sparkles, Target } from 'lucide-react';
 import { useAccounts, useMonth, useMonths, usePeople, useRooms, useSave, useSettings } from '../api';
 import { MONTHS, money, sum } from '../lib/calc';
 import { emergencyStatus } from '../lib/emergency';
@@ -27,6 +27,7 @@ export default function Allocation() {
   const thisYear = now.getFullYear();
   const [year, setYear] = useState(thisYear);
   const isThis = year === thisYear;
+  const [tab, setTab] = useState<'year' | 'month'>('year');
   const YEARS_AHEAD = 10;
   const yearOptions = Array.from(new Set([thisYear, ...Array.from({ length: YEARS_AHEAD + 1 }, (_, i) => thisYear + i), ...rooms.map(r => r.year).filter(y => y >= thisYear)])).sort((a, b) => a - b);
 
@@ -132,11 +133,35 @@ export default function Allocation() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Allocation" subtitle="Add your contribution room, and see exactly how to max it out: what to move from savings and what to set up monthly."
-        actions={<select className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900" value={year} onChange={e => setYear(Number(e.target.value))} aria-label="Plan year">
-          {yearOptions.map(y => <option key={y} value={y}>{y === thisYear ? `This year · ${y}` : y === thisYear + 1 ? `Next year · ${y}` : y}</option>)}
-        </select>} />
+      <PageHeader title="Allocation" subtitle="Decide where your savings go: fill your TFSA, RRSP and FHSA room over the year, then split each month's money across your accounts."
+        actions={tab === 'year' ? <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-400">Plan year
+          <select className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-slate-900" value={year} onChange={e => setYear(Number(e.target.value))} aria-label="Plan year">
+            {yearOptions.map(y => <option key={y} value={y}>{y === thisYear ? `This year · ${y}` : y === thisYear + 1 ? `Next year · ${y}` : y}</option>)}
+          </select></label>
+          : <MonthNav year={ym.year} month={ym.month} onChange={(y, m) => { setYm({ year: y, month: m }); setAmount(null); }} />} />
 
+      {/* two jobs, two views */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([
+          ['year', Target, 'Year plan', 'How do I max out my contribution room by December?', noRoom ? 'Enter your room to start' : plan.needed <= 0.5 ? 'All maxed' : `${money(plan.needed)} of room left`],
+          ['month', CalendarDays, 'Monthly split', `Where should ${MONTHS[ym.month - 1]}'s savings go?`, closed ? 'Month closed · recorded split' : `${money(amt)} to place`],
+        ] as const).map(([id, Icon, name, q, stat]) => {
+          const on = tab === id;
+          return (
+            <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={on}
+              className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${on ? 'border-[#10281f] bg-[#10281f] text-[#f6f1e4] shadow-[0_2px_0_#e3a21a]' : 'border-slate-300/60 bg-[var(--card)] text-slate-900 hover:border-slate-400'}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${on ? 'bg-white/15 text-[#f0c14b]' : 'bg-slate-100 text-slate-500'}`}><Icon size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">{name}</span>
+                <span className={`mt-0.5 block text-sm leading-snug ${on ? 'text-white/75' : 'text-slate-500'}`}>{q}</span>
+                <span className={`tabular mt-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${on ? 'bg-white/15 text-[#f0c14b]' : 'bg-slate-100 text-slate-600'}`}>{stat}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'year' && (<>
       {/* hero */}
       <section className="hero-ink rounded-3xl p-5 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
@@ -170,25 +195,10 @@ export default function Allocation() {
         )}
       </section>
 
-      {/* what the plan can draw on: savings accounts + predicted savings only */}
-      <Card title="What you can draw on" subtitle="Only your savings accounts and predicted savings are used to fill room">
-        <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
-          {[
-            ['Savings accounts', money(cash), 'balance today'],
-            ['Kept for emergencies', money(Math.min(cash, target)), `${em.targetMonths} months of living costs`],
-            ['Available to invest', money(excess), excess > 0 ? 'above your emergency fund' : 'emergency fund not full yet'],
-            [`Predicted savings ${isThis ? `rest of ${year}` : year}`, money(predictedSavings(year)), `${money(surplus)}/month`],
-          ].map(([l, v, h]) => (
-            <div key={l}><dt className="text-xs text-slate-400">{l}</dt><dd className="tabular mt-1 text-2xl font-semibold tracking-tight text-slate-900">{v}</dd><dd className="text-xs text-slate-500">{h}</dd></div>
-          ))}
-        </dl>
-        {em.state === 'under' && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" />Your emergency fund is {money(-em.diff)} short, so nothing is taken from savings. Contributions come from predicted savings only.</p>}
-      </Card>
-
-      {/* advice + room editor */}
+      <StepHead n={1} title="Enter your room" text="Per person and account. Everything below recalculates from it." />
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-5">
-        <div className="space-y-4 sm:space-y-6 lg:col-span-3">
-          <Card title={`${year} room`} subtitle="From your CRA My Account notice. Contributed = what you've already put in this year."
+        <div className="lg:col-span-3">
+          <Card title={`Your ${year} room`} subtitle="Copy it from CRA My Account. Contributed = already put in this year."
             right={<div className="flex gap-2">
               {prevYearHasData && noRoom && <button className={btnGhost} onClick={copyFromPrev}><Copy size={14} />Copy {year - 1}</button>}
               <button className={btnCls} onClick={save} disabled={!dirty || saveRooms.isPending}>{saveRooms.isPending ? 'Saving…' : dirty ? 'Save room' : 'Saved'}</button>
@@ -220,9 +230,26 @@ export default function Allocation() {
             )}
           </Card>
         </div>
+        <div className="lg:col-span-2">
+      <Card title="Money available to fill it" subtitle="Savings above your emergency fund, plus predicted savings">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 text-sm">
+          {[
+            ['Savings accounts', money(cash), 'balance today'],
+            ['Kept for emergencies', money(Math.min(cash, target)), `${em.targetMonths} months of living costs`],
+            ['Available to invest', money(excess), excess > 0 ? 'above your emergency fund' : 'emergency fund not full yet'],
+            [`Predicted savings ${isThis ? `rest of ${year}` : year}`, money(predictedSavings(year)), `${money(surplus)}/month`],
+          ].map(([l, v, h]) => (
+            <div key={l}><dt className="text-xs text-slate-400">{l}</dt><dd className="tabular mt-1 text-2xl font-semibold tracking-tight text-slate-900">{v}</dd><dd className="text-xs text-slate-500">{h}</dd></div>
+          ))}
+        </dl>
+        {em.state === 'under' && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" />Your emergency fund is {money(-em.diff)} short, so nothing is taken from savings. Contributions come from predicted savings only.</p>}
+      </Card>
 
-        <div className="space-y-4 sm:space-y-6 lg:col-span-2">
-          <Card title="What to do" subtitle={noRoom ? undefined : `Based on ${money(surplus)}/month predicted savings and ${money(excess)} above your emergency fund`}>
+        </div>
+      </div>
+
+      <StepHead n={2} title="What to do" text="Follow these in order to fill the room you entered." />
+          <Card title="Your action list" subtitle={noRoom ? undefined : `Based on ${money(surplus)}/month predicted savings and ${money(excess)} above your emergency fund`}>
             {noRoom ? <p className="text-sm text-slate-500">Advice appears once you've entered some room.</p> : (
               <ol className="space-y-3">
                 {plan.advice.map((a, i) => (
@@ -237,23 +264,26 @@ export default function Allocation() {
             )}
             {!isThis && !noRoom && <p className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-500"><Sparkles size={14} className="mt-0.5 shrink-0" />The {year} plan only counts savings that the earlier years' plans don't already use.</p>}
           </Card>
-          <p className="px-1 text-xs text-slate-400">Confirm official limits and carry-forward in CRA My Account. This tool only uses the numbers you enter.</p>
-        </div>
-      </div>
+      <p className="px-1 text-xs text-slate-400">Confirm official limits and carry-forward in CRA My Account. This tool only uses the numbers you enter.</p>
 
       {/* per-account breakdown */}
-      {!noRoom && (
+      {!noRoom && (<>
+        <StepHead n={3} title="Account by account" text="What is done, what comes from savings now, and what to set up monthly." />
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
           {plan.rows.filter(r => r.room > 0).map(r => <AccountCard key={r.key} r={r} />)}
         </div>
-      )}
+      </>)}
 
+      </>)}
+
+      {tab === 'month' && (<>
+      <StepHead n={1} title="Split the month" text="Emergency fund first, then your target ratios, never past an account's remaining room." />
       <div className="grid gap-4 sm:gap-6 min-[1700px]:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] min-[1700px]:items-start">
       <EmergencyFund s={em} />
 
       {/* this month's savings */}
       <Card title={`Where should ${MONTHS[ym.month - 1]}'s savings go?`} subtitle={`${closed ? 'Using what you recorded as invested' : `Emergency fund first, then by ratio, capped at ${ym.year}'s remaining room`}`}
-        right={<div className="flex flex-wrap items-center gap-3"><MonthNav year={ym.year} month={ym.month} onChange={(y, m) => { setYm({ year: y, month: m }); setAmount(null); }} /><Link to="/settings" className="text-xs text-indigo-600 underline">edit ratios</Link></div>}>
+        right={<div className="flex flex-wrap items-center gap-3"><Link to="/settings" className="text-xs text-indigo-600 underline">edit ratios</Link></div>}>
         {closed ? (
           <div className="space-y-3 text-sm">
             <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-emerald-800">{MONTHS[ym.month - 1]} is closed, so the buy plan only uses what you recorded under <b>Into investments</b> on the Monthly entry. Savings that went to your savings account are not invested here.</p>
@@ -314,7 +344,19 @@ export default function Allocation() {
       </Card>
       </div>
 
+      <StepHead n={2} title="Place the orders" text="The exact buys to make in each account." />
       <InvestSuggestions year={ym.year} month={ym.month} items={buyItems} allAccounts={accounts.filter(a => isInvested(a.type))} locked={!closed} />
+      </>)}
+    </div>
+  );
+}
+
+
+function StepHead({ n, title, text }: { n: number; title: string; text: string }) {
+  return (
+    <div className="flex items-start gap-3 pt-2">
+      <span className="tabular grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#10281f] text-sm font-semibold text-[#f0c14b]">{n}</span>
+      <div><h2 className="text-lg font-semibold leading-8 tracking-tight text-slate-900">{title}</h2><p className="-mt-0.5 flex items-start gap-1.5 text-sm text-slate-500"><Info size={14} className="mt-0.5 shrink-0 text-slate-400" />{text}</p></div>
     </div>
   );
 }
