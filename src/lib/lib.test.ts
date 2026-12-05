@@ -503,3 +503,56 @@ describe('breakEven', () => {
     expect(breakEven(m, 'lump', 99999, 50000).amount).toBe(50000);
   });
 });
+
+import { effectiveInputs, paymentDates, track } from './mortgageTrack';
+describe('mortgage tracking', () => {
+  const base = { ...MORTGAGE_DEFAULTS, balance: 300000, ratePct: 5, renewalPct: 5, variable: true, amortYears: 25, balanceDate: '2026-01-01', nextPayment: '2026-02-01', freq: 'monthly' as const };
+  const today = new Date(2026, 5, 15); // 15 Jun 2026
+  it('generates payment dates by frequency', () => {
+    expect(paymentDates(new Date(2026, 1, 1), 'monthly', new Date(2026, 0, 1), today)).toHaveLength(5);
+    expect(paymentDates(new Date(2026, 0, 31), 'monthly', new Date(2026, 0, 1), new Date(2026, 3, 30)).map(d => d.getDate())).toEqual([31, 28, 31, 30]);
+    expect(paymentDates(new Date(2026, 0, 2), 'biweekly', new Date(2026, 0, 1), new Date(2026, 1, 1))).toHaveLength(3);
+    expect(paymentDates(new Date(2026, 0, 1), 'semi-monthly', new Date(2025, 11, 31), new Date(2026, 1, 28))).toHaveLength(4);
+  });
+  it('rolls the balance forward and splits every payment into interest and principal', () => {
+    const t = track(base, today);
+    expect(t.active).toBe(true);
+    expect(t.paymentsMade).toBe(5);
+    expect(t.balance).toBeLessThan(300000);
+    expect(t.interestPaid + t.principalPaid).toBeCloseTo(t.rows.reduce((s, r) => s + r.payment, 0), 4);
+    expect(300000 - t.balance).toBeCloseTo(t.principalPaid, 4);
+    expect(t.rows[0].interest).toBeGreaterThan(t.rows[4].interest);        // interest share falls as the balance falls
+    expect(t.rows[0].principal).toBeLessThan(t.rows[4].principal);
+    expect(t.amortLeft).toBeCloseTo(25 - 165 / 365.2425, 1);
+  });
+  it('a rate change raises interest from that date on, and a prepayment lowers the balance', () => {
+    const up = track({ ...base, rateChanges: [{ date: '2026-04-01', ratePct: 6.5 }] }, today);
+    const flat = track(base, today);
+    expect(up.rate).toBe(6.5);
+    expect(up.interestPaid).toBeGreaterThan(flat.interestPaid);
+    expect(up.rows[1].interest).toBeCloseTo(flat.rows[1].interest, 6);     // before the change
+    const pre = track({ ...base, prepayments: [{ date: '2026-03-10', amount: 10000 }] }, today);
+    expect(pre.balance).toBeLessThan(flat.balance - 9999);
+    expect(pre.prepaid).toBe(10000);
+  });
+  it('payment can follow the rate', () => {
+    const keep = track({ ...base, rateChanges: [{ date: '2026-04-01', ratePct: 7 }] }, today).payment;
+    const follow = track({ ...base, paymentFollowsRate: true, rateChanges: [{ date: '2026-04-01', ratePct: 7 }] }, today).payment;
+    expect(follow).toBeGreaterThan(keep);
+  });
+  it('without a balance date nothing changes', () => {
+    const m = { ...base, balanceDate: '' };
+    expect(effectiveInputs(m, today)).toBe(m);
+    expect(track(m, today).active).toBe(false);
+  });
+  it('effective inputs carry today\'s numbers into every projection', () => {
+    const e = effectiveInputs(base, today), t = track(base, today);
+    expect(e.balance).toBe(t.balance); expect(e.amortYears).toBe(t.amortLeft); expect(e.payment).toBe(t.payment);
+  });
+  it('simulate reports interest and principal per year', () => {
+    const r = simulate({ balance: 200000, ratePct: 5, variable: false, amortYears: 20, termYears: 5, renewalPct: 5 }, { freq: 'monthly', payment: regularPayment(200000, 5, false, 20, 'monthly') });
+    expect(r.yearlyInterest.reduce((a, b) => a + b, 0)).toBeCloseTo(r.interest, 4);
+    expect(r.yearlyPrincipal.reduce((a, b) => a + b, 0)).toBeCloseTo(200000, 0);
+    expect(r.yearlyInterest[0]).toBeGreaterThan(r.yearlyInterest[10]);
+  });
+});

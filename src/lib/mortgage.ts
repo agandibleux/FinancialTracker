@@ -17,11 +17,17 @@ export interface MortgageInputs {
   penalty: 'unknown' | '3m' | 'ird';
   registeredRoom: number; taxRate: number; risk: 'low' | 'medium' | 'high';
   debts: { name: string; balance: number; rate: number }[];
+  /** tracking: the date `balance` was true (yyyy-mm-dd). Empty = no tracking, balance is "today". */ balanceDate: string;
+  /** date of your next (or any) payment; the schedule follows from it */ nextPayment: string;
+  /** variable-rate changes since the balance date; `ratePct` is the rate on the balance date */ rateChanges: { date: string; ratePct: number }[];
+  /** extra payments you actually made since the balance date */ prepayments: { date: string; amount: number }[];
+  /** true if your lender re-sets the payment when the rate changes */ paymentFollowsRate: boolean;
 }
 export const MORTGAGE_DEFAULTS: MortgageInputs = {
   balance: 0, ratePct: 4.5, variable: false, amortYears: 25, termYears: 5, renewalPct: 4.5,
   freq: 'monthly', payment: 0, originalPrincipal: 0, privilegePct: 15, budget: 500, investReturn: 6,
   renewalDate: '', lumpPerYear: 0, penalty: 'unknown', registeredRoom: 0, taxRate: 35, risk: 'medium', debts: [],
+  balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentFollowsRate: false,
 };
 
 /** Years until the term ends: from the renewal date when given, else the number typed in. */
@@ -66,6 +72,7 @@ export interface Loan { balance: number; ratePct: number; variable: boolean; amo
 export interface Result {
   periods: number; years: number; interest: number; paid: number; payment: number; finalPayment: number;
   yearly: number[]; never: boolean; lumpsPaid: number;
+  /** per year: interest paid, and principal repaid (lump sums included) */ yearlyInterest: number[]; yearlyPrincipal: number[];
 }
 export interface Plan { freq: Freq; payment: number; extraPerPeriod?: number; lumpAnnual?: number; lumpCap?: number }
 
@@ -75,6 +82,8 @@ export function simulate(loan: Loan, plan: Plan, maxYears = 60): Result {
   let bal = loan.balance, rate = loan.ratePct, i = periodRate(rate, loan.variable, ppy), pay = plan.payment;
   let interest = 0, paid = 0, lumps = 0, p = 0;
   const yearly = [bal];
+  const yInt: number[] = [], yPrin: number[] = [];
+  let yi = 0, yp = 0;
   const extra = plan.extraPerPeriod ?? 0, lumpCap = plan.lumpCap ?? Infinity;
   while (bal > 0.005 && p < maxP) {
     p++;
@@ -84,14 +93,14 @@ export function simulate(loan: Loan, plan: Plan, maxYears = 60): Result {
       pay = Math.max(pay, regularPayment(bal, rate, loan.variable, left, plan.freq));
     }
     const due = bal * (1 + i), pd = Math.min(due, pay + extra);
-    interest += bal * i; paid += pd; bal = due - pd;
+    interest += bal * i; paid += pd; yi += bal * i; yp += pd - bal * i; bal = due - pd;
     if (p % ppy === 0) {
-      if (plan.lumpAnnual && bal > 0.005) { const l = Math.min(bal, plan.lumpAnnual, lumpCap); bal -= l; paid += l; lumps += l; }
-      yearly.push(Math.max(0, bal));
+      if (plan.lumpAnnual && bal > 0.005) { const l = Math.min(bal, plan.lumpAnnual, lumpCap); bal -= l; paid += l; lumps += l; yp += l; }
+      yearly.push(Math.max(0, bal)); yInt.push(yi); yPrin.push(yp); yi = 0; yp = 0;
     }
   }
-  if (p % ppy !== 0) yearly.push(0);
-  return { periods: p, years: p / ppy, interest, paid, payment: plan.payment, finalPayment: pay, yearly, never: bal > 0.005, lumpsPaid: lumps };
+  if (p % ppy !== 0) { yearly.push(0); yInt.push(yi); yPrin.push(yp); }
+  return { periods: p, years: p / ppy, interest, paid, payment: plan.payment, finalPayment: pay, yearly, never: bal > 0.005, lumpsPaid: lumps, yearlyInterest: yInt, yearlyPrincipal: yPrin };
 }
 
 export interface Strategy {

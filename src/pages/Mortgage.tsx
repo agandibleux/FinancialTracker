@@ -7,6 +7,9 @@ import { addMonths, baseline, fmtDuration } from '../lib/freedom';
 import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
+import MortgageTrack from '../components/MortgageTrack';
+import { effectiveInputs, track } from '../lib/mortgageTrack';
+import { Activity } from 'lucide-react';
 import { emergencyStatus } from '../lib/emergency';
 import { useAccounts, useMonths, useSettings } from '../api';
 import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs, btnCls, inputCls } from '../components/ui';
@@ -171,12 +174,15 @@ function BreakEvenCard({ m, a, retEff, mode, setMode }: { m: MortgageInputs; a: 
 
 export default function Mortgage() {
   const [saved, setSaved] = useKv<Partial<MortgageInputs>>('mortgage', loadMortgage());
-  const m: MortgageInputs = { ...MORTGAGE_DEFAULTS, ...saved };
+  const raw: MortgageInputs = { ...MORTGAGE_DEFAULTS, ...saved };
+  // everything below works from today's rolled-forward numbers; only the form edits what you typed
+  const t = track(raw);
+  const m = effectiveInputs(raw);
   const accounts = useAccounts().data ?? [];
   const months = useMonths().data ?? [];
   const settings = useSettings().data;
   // every change is saved on this device and synced to your other devices
-  const set = (patch: Partial<MortgageInputs>) => setSaved({ ...m, ...patch });
+  const set = (patch: Partial<MortgageInputs>) => setSaved({ ...raw, ...patch });
   const a = useMemo(() => analyse(m), [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const retEff = effectiveReturn(m);
   const pvi = useMemo(() => (a && m.budget > 0 ? prepayVsInvest(m, m.budget, retEff) : null), [a, saved, retEff]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -184,7 +190,7 @@ export default function Mortgage() {
   const best = a?.best ?? null;
   const [editing, setEditing] = useState<boolean | null>(null);
   const [beMode, setBeMode] = useState<'monthly' | 'lump'>('monthly');
-  const [tab, setTab] = useState<'faster' | 'balance' | 'renewal' | 'invest'>('faster');
+  const [tab, setTab] = useState<'track' | 'faster' | 'balance' | 'renewal' | 'invest'>('track');
   const open = editing ?? !a; // open for a first-time visitor, folded once you have numbers
 
   const chart = useMemo(() => {
@@ -197,34 +203,34 @@ export default function Mortgage() {
   const form = (
     <Card title="Your mortgage" subtitle="Four numbers from your lender's statement are enough to start." right={a && <button className="text-sm font-semibold text-indigo-700" onClick={() => setEditing(false)}>Done</button>}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <NumField label="Balance owing today" value={m.balance} onChange={v => set({ balance: v })} step={1000} suffix="$" />
-        <NumField label="Interest rate" value={m.ratePct} onChange={v => set({ ratePct: v, renewalPct: m.renewalPct === m.ratePct ? v : m.renewalPct })} step={0.01} suffix="%" />
-        <TimeLeft label="Time left to pay it off" years={m.amortYears} onYears={y => set({ amortYears: y })} hint="Your remaining amortization." />
-        <TimeLeft label="Time left in this term" years={termLeft(m)} onYears={y => set({ termYears: y, renewalDate: '' })} date={m.renewalDate} onDate={d => set({ renewalDate: d })} hint="Until you renew." />
-        <Sel label="How often you pay" value={m.freq} onChange={v => set({ freq: v as Freq })} options={(Object.keys(FREQ) as Freq[]).map(f => [f, FREQ[f].label])} />
-        <NumField label="Your payment" value={m.payment} onChange={v => set({ payment: v })} step={10} suffix="$" hint="Principal and interest. Leave empty to calculate it." />
-        <NumField label="Extra I can add per month" value={m.budget} onChange={v => set({ budget: v })} step={50} suffix="$" />
-        <NumField label="Rate I expect at renewal" value={m.renewalPct} onChange={v => set({ renewalPct: v })} step={0.01} suffix="%" hint="Use today's rate if unsure." />
+        <NumField label={t.active ? `Balance on ${raw.balanceDate}` : 'Balance owing today'} value={raw.balance} onChange={v => set({ balance: v })} step={1000} suffix="$" />
+        <NumField label={t.active ? `Interest rate on ${raw.balanceDate}` : 'Interest rate'} value={raw.ratePct} onChange={v => set({ ratePct: v, renewalPct: raw.renewalPct === raw.ratePct ? v : raw.renewalPct })} step={0.01} suffix="%" />
+        <TimeLeft label="Time left to pay it off" years={raw.amortYears} onYears={y => set({ amortYears: y })} hint="Your remaining amortization." />
+        <TimeLeft label="Time left in this term" years={termLeft(raw)} onYears={y => set({ termYears: y, renewalDate: '' })} date={raw.renewalDate} onDate={d => set({ renewalDate: d })} hint="Until you renew." />
+        <Sel label="How often you pay" value={raw.freq} onChange={v => set({ freq: v as Freq })} options={(Object.keys(FREQ) as Freq[]).map(f => [f, FREQ[f].label])} />
+        <NumField label="Your payment" value={raw.payment} onChange={v => set({ payment: v })} step={10} suffix="$" hint="Principal and interest. Leave empty to calculate it." />
+        <NumField label="Extra I can add per month" value={raw.budget} onChange={v => set({ budget: v })} step={50} suffix="$" />
+        <NumField label="Rate I expect at renewal" value={raw.renewalPct} onChange={v => set({ renewalPct: v })} step={0.01} suffix="%" hint="Use today's rate if unsure." />
       </div>
       <div className="mt-4 flex items-center gap-3"><span className="text-sm font-medium text-slate-700">Rate type</span>
-        <Seg value={m.variable ? 'v' : 'f'} onChange={v => set({ variable: v === 'v' })} options={[['f', 'Fixed'], ['v', 'Variable']] as const} /></div>
+        <Seg value={raw.variable ? 'v' : 'f'} onChange={v => set({ variable: v === 'v' })} options={[['f', 'Fixed'], ['v', 'Variable']] as const} /></div>
 
       <div className="mt-5"><Fold title="More options" hint="Prepayment limit, yearly lump sum, investing and other debts">
         <div className="grid gap-4 sm:grid-cols-2">
-          <NumField label="Original mortgage amount" value={m.originalPrincipal} onChange={v => set({ originalPrincipal: v })} step={1000} suffix="$" hint="Your prepayment limit is a % of this." />
-          <NumField label="Yearly prepayment limit" value={m.privilegePct} onChange={v => set({ privilegePct: v })} step={1} suffix="%" hint="Often 10% to 20%. See your contract." />
-          <Sel label="Penalty if you go over" value={m.penalty} onChange={v => set({ penalty: v as MortgageInputs['penalty'] })} options={[['unknown', "I don't know"], ['3m', '3 months of interest'], ['ird', 'Interest rate differential (IRD)']]} />
-          <NumField label="Lump sum per year" value={m.lumpPerYear} onChange={v => set({ lumpPerYear: v })} step={500} suffix="$" hint="Bonus or tax refund. Empty = 12 × the monthly extra." />
-          <NumField label="Return if I invest instead" value={m.investReturn} onChange={v => set({ investReturn: v })} step={0.25} suffix="%" hint="Yearly, after inflation." />
-          <NumField label="Tax-free room left (TFSA, RRSP, FHSA)" value={m.registeredRoom} onChange={v => set({ registeredRoom: v })} step={1000} suffix="$" />
-          <NumField label="Marginal tax rate" value={m.taxRate} onChange={v => set({ taxRate: v })} step={1} suffix="%" />
-          <Sel label="Comfort with market risk" value={m.risk} onChange={v => set({ risk: v as MortgageInputs['risk'] })} options={[['low', 'Low: I prefer certainty'], ['medium', 'Medium'], ['high', 'High: I accept swings']]} />
+          <NumField label="Original mortgage amount" value={raw.originalPrincipal} onChange={v => set({ originalPrincipal: v })} step={1000} suffix="$" hint="Your prepayment limit is a % of this." />
+          <NumField label="Yearly prepayment limit" value={raw.privilegePct} onChange={v => set({ privilegePct: v })} step={1} suffix="%" hint="Often 10% to 20%. See your contract." />
+          <Sel label="Penalty if you go over" value={raw.penalty} onChange={v => set({ penalty: v as MortgageInputs['penalty'] })} options={[['unknown', "I don't know"], ['3m', '3 months of interest'], ['ird', 'Interest rate differential (IRD)']]} />
+          <NumField label="Lump sum per year" value={raw.lumpPerYear} onChange={v => set({ lumpPerYear: v })} step={500} suffix="$" hint="Bonus or tax refund. Empty = 12 × the monthly extra." />
+          <NumField label="Return if I invest instead" value={raw.investReturn} onChange={v => set({ investReturn: v })} step={0.25} suffix="%" hint="Yearly, after inflation." />
+          <NumField label="Tax-free room left (TFSA, RRSP, FHSA)" value={raw.registeredRoom} onChange={v => set({ registeredRoom: v })} step={1000} suffix="$" />
+          <NumField label="Marginal tax rate" value={raw.taxRate} onChange={v => set({ taxRate: v })} step={1} suffix="%" />
+          <Sel label="Comfort with market risk" value={raw.risk} onChange={v => set({ risk: v as MortgageInputs['risk'] })} options={[['low', 'Low: I prefer certainty'], ['medium', 'Medium'], ['high', 'High: I accept swings']]} />
         </div>
         <p className="mt-5 text-sm font-medium text-slate-700">Other debts (car, line of credit, cards)</p>
         <div className="mt-2 space-y-2">
           {[0, 1, 2].map(i => {
-            const d = m.debts[i] ?? { name: '', balance: 0, rate: 0 };
-            const upd = (patch: Partial<typeof d>) => { const next = [0, 1, 2].map(j => (j === i ? { ...d, ...patch } : m.debts[j] ?? { name: '', balance: 0, rate: 0 })); set({ debts: next.filter(x => x.name || x.balance) }); };
+            const d = raw.debts[i] ?? { name: '', balance: 0, rate: 0 };
+            const upd = (patch: Partial<typeof d>) => { const next = [0, 1, 2].map(j => (j === i ? { ...d, ...patch } : raw.debts[j] ?? { name: '', balance: 0, rate: 0 })); set({ debts: next.filter(x => x.name || x.balance) }); };
             return (
               <div key={i} className="grid grid-cols-[1fr_6.5rem_4.5rem] gap-2">
                 <input className={inputCls} placeholder="Name" value={d.name} onChange={e => upd({ name: e.target.value })} />
@@ -305,7 +311,9 @@ export default function Mortgage() {
         <p key={i} className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b className="shrink-0">!</b><span><b>{c.title}.</b> {c.text}</span></p>
       ))}
 
-      <Tabs tabs={[{ id: 'faster' as const, label: 'Pay it off faster', icon: PiggyBank }, { id: 'balance' as const, label: 'Balance', icon: CalendarCheck }, { id: 'renewal' as const, label: 'Renewal' }, { id: 'invest' as const, label: 'Invest instead' }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: 'track' as const, label: 'Track', icon: Activity }, { id: 'faster' as const, label: 'Pay it off faster', icon: PiggyBank }, { id: 'balance' as const, label: 'Balance', icon: CalendarCheck }, { id: 'renewal' as const, label: 'Renewal' }, { id: 'invest' as const, label: 'Invest instead' }]} value={tab} onChange={setTab} />
+
+      {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} />}
 
       {tab === 'faster' && (<>
         <Card title="Your savings, split smartly" subtitle={bl.months >= 3 ? `You save about ${money(bl.saved, 0)} a month (average of your last ${bl.months} months)` : 'Needs 3 finished months of data'}>

@@ -1,0 +1,88 @@
+import { FREQ, periodRate, regularPayment, type Freq, type MortgageInputs } from './mortgage';
+
+const DAY = 86400000, YEAR = 365.2425 * DAY;
+export const parseDay = (s: string): Date | null => { if (!s) return null; const d = new Date(`${s}T00:00:00`); return Number.isNaN(d.getTime()) ? null : d; };
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const clampDay = (y: number, m: number, d: number) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+
+/** Payment dates after `from` and up to `to` (inclusive), following the schedule through `anchor`. */
+export function paymentDates(anchor: Date, freq: Freq, from: Date, to: Date): Date[] {
+  const out: Date[] = [], ppy = FREQ[freq].ppy;
+  if (ppy === 52 || ppy === 26) {
+    const step = ppy === 52 ? 7 : 14;
+    let k = Math.floor((from.getTime() - anchor.getTime()) / (step * DAY)) - 1;
+    for (; ; k++) {
+      const d = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + k * step);
+      if (d > to) break;
+      if (d > from) out.push(d);
+    }
+    return out;
+  }
+  const lo = anchor.getDate() <= 15 ? anchor.getDate() : anchor.getDate() - 15, days = ppy === 24 ? [lo, lo + 15] : [anchor.getDate()];
+  const start = from.getFullYear() * 12 + from.getMonth() - 1, end = to.getFullYear() * 12 + to.getMonth() + 1;
+  for (let mi = start; mi <= end; mi++) for (const day of days) {
+    const d = clampDay(Math.floor(mi / 12), mi % 12, day);
+    if (d > from && d <= to) out.push(d);
+  }
+  return out.sort((a, b) => a.getTime() - b.getTime());
+}
+
+export interface TrackRow { date: string; kind: 'payment' | 'prepay'; rate: number; payment: number; interest: number; principal: number; extra: number; balance: number }
+export interface Track {
+  active: boolean; rows: TrackRow[]; startBalance: number; balance: number; rate: number; payment: number; amortLeft: number;
+  interestPaid: number; principalPaid: number; prepaid: number; paymentsMade: number;
+  next: { date: string; payment: number; interest: number; principal: number } | null; belowInterest: boolean;
+}
+
+/** Rolls the balance on `balanceDate` forward to `today`: each payment pays that period's interest first, the rest is principal. */
+export function track(m: MortgageInputs, today = new Date()): Track {
+  const d0 = parseDay(m.balanceDate), anchor = parseDay(m.nextPayment);
+  const empty: Track = { active: false, rows: [], startBalance: m.balance, balance: m.balance, rate: m.ratePct, payment: m.payment, amortLeft: m.amortYears, interestPaid: 0, principalPaid: 0, prepaid: 0, paymentsMade: 0, next: null, belowInterest: false };
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!d0 || !anchor || m.balance <= 0 || d0 > end) return empty;
+
+  const ppy = FREQ[m.freq].ppy;
+  const changes = [...m.rateChanges].filter(c => parseDay(c.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const rateAt = (d: Date) => { let r = m.ratePct; for (const c of changes) if (parseDay(c.date)! <= d) r = c.ratePct; return r; };
+  let payment = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
+
+  type Ev = { t: number; kind: 'payment' | 'prepay'; amount: number; date: Date };
+  const evs: Ev[] = [
+    ...paymentDates(anchor, m.freq, d0, end).map(d => ({ t: d.getTime(), kind: 'payment' as const, amount: 0, date: d })),
+    ...m.prepayments.filter(p => { const d = parseDay(p.date); return d && d > d0 && d <= end && p.amount > 0; }).map(p => ({ t: parseDay(p.date)!.getTime() + 1, kind: 'prepay' as const, amount: p.amount, date: parseDay(p.date)! })),
+  ].sort((a, b) => a.t - b.t);
+
+  let bal = m.balance, lastRate = rateAt(d0), interestPaid = 0, principalPaid = 0, prepaid = 0, made = 0, below = false;
+  const rows: TrackRow[] = [];
+  for (const e of evs) {
+    if (bal <= 0.005) break;
+    if (e.kind === 'prepay') {
+      const amt = Math.min(bal, e.amount); bal -= amt; prepaid += amt;
+      rows.push({ date: isoDay(e.date), kind: 'prepay', rate: lastRate, payment: 0, interest: 0, principal: 0, extra: amt, balance: bal });
+      continue;
+    }
+    const r = rateAt(e.date);
+    if (r !== lastRate && m.paymentFollowsRate) payment = regularPayment(bal, r, m.variable, Math.max(1 / 12, m.amortYears - (e.date.getTime() - d0.getTime()) / YEAR), m.freq);
+    lastRate = r;
+    const interest = bal * periodRate(r, m.variable, ppy), due = bal + interest, pay = Math.min(due, payment);
+    if (payment < interest - 0.005) below = true;
+    bal = due - pay; interestPaid += interest; principalPaid += pay - interest; made++;
+    rows.push({ date: isoDay(e.date), kind: 'payment', rate: r, payment: pay, interest, principal: pay - interest, extra: 0, balance: bal });
+  }
+  const rate = rateAt(end);
+  const nextDate = paymentDates(anchor, m.freq, end, new Date(end.getTime() + 40 * DAY))[0];
+  const nInt = bal * periodRate(rate, m.variable, ppy), nPay = Math.min(bal + nInt, payment);
+  return {
+    active: true, rows, startBalance: m.balance, balance: Math.max(0, bal), rate, payment, amortLeft: Math.max(0, m.amortYears - (end.getTime() - d0.getTime()) / YEAR),
+    interestPaid, principalPaid, prepaid, paymentsMade: made,
+    next: nextDate && bal > 0.005 ? { date: isoDay(nextDate), payment: nPay, interest: nInt, principal: nPay - nInt } : null, belowInterest: below || payment < nInt - 0.005,
+  };
+}
+
+/** The inputs every projection should use: today's rolled-forward balance, rate, payment and time left. */
+export function effectiveInputs(m: MortgageInputs, today = new Date()): MortgageInputs {
+  const t = track(m, today);
+  if (!t.active) return m;
+  const elapsed = (today.getTime() - (parseDay(m.balanceDate)?.getTime() ?? today.getTime())) / YEAR;
+  return { ...m, balance: t.balance, ratePct: t.rate, amortYears: t.amortLeft, payment: t.payment, termYears: Math.max(0.01, m.termYears - elapsed), renewalPct: m.renewalPct === m.ratePct ? t.rate : m.renewalPct };
+}
