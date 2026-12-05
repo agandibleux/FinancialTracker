@@ -597,3 +597,33 @@ describe('planned future rate changes', () => {
     expect(keep.years).toBeGreaterThan(follow.years);
   });
 });
+
+describe('editing the tracked history', () => {
+  const today = new Date(2026, 5, 15);
+  const start = { ...MORTGAGE_DEFAULTS, balance: 400000, originalPrincipal: 400000, ratePct: 5, renewalPct: 5, variable: true, amortYears: 25, balanceDate: '2025-01-01', nextPayment: '2025-02-01', freq: 'monthly' as const };
+  it('starting from the first months builds the whole history', () => {
+    const t = track(start, today);
+    expect(t.paymentsMade).toBe(17);                       // Feb 2025 .. Jun 2026
+    expect(t.rows[0].date).toBe('2025-02-01');
+    expect(t.rows[0].interest).toBeGreaterThan(t.rows[16].interest);
+    expect(400000 - t.balance).toBeCloseTo(t.principalPaid, 4);
+  });
+  it('a statement checkpoint corrects the balance and keeps every earlier row', () => {
+    const plain = track(start, today);
+    const cp = track({ ...start, checkpoints: [{ date: '2026-03-10', balance: 380000 }] }, today);
+    expect(cp.rows.filter(r => r.kind === 'adjust')).toHaveLength(1);
+    expect(cp.rows.slice(0, 13).map(r => r.balance)).toEqual(plain.rows.slice(0, 13).map(r => r.balance));
+    expect(cp.balance).toBeLessThan(plain.balance - 1000);
+    expect(cp.adjusted).not.toBe(0);
+    const row = cp.rows.find(r => r.kind === 'adjust')!;
+    expect(row.balance).toBe(380000);
+  });
+  it('a payment change takes effect from its date', () => {
+    const p0 = track(start, today).payment;
+    const t = track({ ...start, paymentChanges: [{ date: '2025-09-01', amount: p0 + 500 }] }, today);
+    expect(t.payment).toBeCloseTo(p0 + 500, 4);
+    expect(t.rows.find(r => r.date === '2025-08-01')!.payment).toBeCloseTo(p0, 4);
+    expect(t.rows.find(r => r.date === '2025-09-01')!.payment).toBeCloseTo(p0 + 500, 4);
+    expect(t.balance).toBeLessThan(track(start, today).balance);
+  });
+});

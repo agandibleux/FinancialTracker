@@ -36,6 +36,76 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block text-sm"><span className="font-medium text-slate-700">{label}</span><span className="mt-1 block">{children}</span></label>;
 }
 
+/** Number box that keeps what you type ("5." stays "5.") and saves as soon as it is a number. */
+function NumCell({ value, onChange, label, placeholder = '0' }: { value: number; onChange: (n: number) => void; label: string; placeholder?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  return <input className={inputCls} type="text" inputMode="decimal" aria-label={label} placeholder={placeholder} value={text ?? (value || '')}
+    onFocus={() => setText(value ? String(value) : '')} onBlur={() => setText(null)}
+    onChange={e => { const t = e.target.value.replace(',', '.'); if (/^\d*\.?\d*$/.test(t)) { setText(t); onChange(parseFloat(t) || 0); } }} />;
+}
+
+/** Rows you can change afterwards: pick another date, fix the amount, or remove the row. */
+function EditList<T extends { date: string }>({ items, onChange, field, label, suffix, empty }: { items: T[]; onChange: (n: T[]) => void; field: keyof T & string; label: string; suffix: string; empty: string }) {
+  if (items.length === 0) return <p className="text-sm text-slate-500">{empty}</p>;
+  const put = (i: number, patch: Partial<T>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <ul className="space-y-2">
+      {items.map((it, i) => (
+        <li key={i} className="grid grid-cols-[1fr_6.5rem_auto] items-center gap-2">
+          <input className={inputCls} type="date" value={it.date} aria-label={`${label} date`} onChange={e => put(i, { date: e.target.value } as Partial<T>)} />
+          <span className="flex items-center gap-1"><NumCell value={it[field] as unknown as number} label={`${label} ${suffix}`} onChange={n => put(i, { [field]: n } as unknown as Partial<T>)} /><span className="w-3 text-xs text-slate-400">{suffix}</span></span>
+          <button aria-label={`Remove ${label}`} className="min-h-0 rounded p-1.5 text-slate-400 hover:text-rose-600" onClick={() => onChange(items.filter((_, j) => j !== i))}><X size={16} /></button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+const byDate = <T extends { date: string }>(xs: T[]) => [...xs].sort((a, b) => a.date.localeCompare(b.date));
+
+/** Rebuild the tracking from the day the mortgage began, so the first months are in the history too. */
+function Backfill({ raw, set, active }: { raw: MortgageInputs; set: (p: Partial<MortgageInputs>) => void; active: boolean }) {
+  const today = isoDay(new Date());
+  const [orig, setOrig] = useState(raw.originalPrincipal || 0), [start, setStart] = useState(''), [first, setFirst] = useState('');
+  const [rate, setRate] = useState(raw.ratePct || 0), [amort, setAmort] = useState(raw.amortYears || 25), [pay, setPay] = useState(raw.payment || 0);
+  const ok = orig > 0 && start && first && first > start && start < today && rate > 0 && amort > 0;
+  const apply = () => {
+    // keep what you knew before as a statement checkpoint, so today's balance still matches
+    const keep = raw.balance > 0 && !(raw.balanceDate && raw.balanceDate <= start) ? [{ date: raw.balanceDate || today, balance: raw.balance }] : [];
+    set({
+      balance: orig, originalPrincipal: orig, balanceDate: start, nextPayment: first, ratePct: rate, amortYears: amort, payment: pay,
+      checkpoints: byDate([...keep, ...raw.checkpoints.filter(c => c.date > start)]),
+      rateChanges: raw.rateChanges.filter(c => c.date > start), prepayments: raw.prepayments.filter(c => c.date > start), paymentChanges: raw.paymentChanges.filter(c => c.date > start),
+    });
+  };
+  return (
+    <div className="rounded-xl bg-slate-100/70 p-4">
+      <h3 className="text-sm font-semibold text-slate-900">Add the first months of my mortgage</h3>
+      <p className="text-xs text-slate-500">Enter the numbers as they were the day it started. We rebuild every payment since then{raw.balance > 0 ? ', and keep the balance you entered as a statement check so today still matches' : ''}.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <Field label="Original mortgage amount ($)"><NumCell value={orig} onChange={setOrig} label="Original amount" /></Field>
+        <Field label="Interest rate at the start (%)"><NumCell value={rate} onChange={setRate} label="Starting rate" /></Field>
+        <Field label="Mortgage start date"><input className={inputCls} type="date" value={start} max={today} onChange={e => setStart(e.target.value)} /></Field>
+        <Field label="Date of the first payment"><input className={inputCls} type="date" value={first} min={start} onChange={e => setFirst(e.target.value)} /></Field>
+        <Field label="Years to pay off at the start"><NumCell value={amort} onChange={setAmort} label="Years at start" /></Field>
+        <Field label="Payment amount (optional)"><NumCell value={pay} onChange={setPay} label="Payment" placeholder="calculated" /></Field>
+      </div>
+      <button className={`${btnCls} mt-3`} disabled={!ok} onClick={apply}>{active ? 'Rebuild from the start' : 'Start from the beginning'}</button>
+      <p className="mt-2 text-xs text-slate-500">Then log the rate changes, extra payments and payment changes that happened since. If your term already renewed, set the renewal date in your mortgage details.</p>
+    </div>
+  );
+}
+
+function AddRow({ label, placeholder, onAdd, max }: { label: string; placeholder: string; onAdd: (date: string, v: number) => void; max?: string }) {
+  const [d, setD] = useState(isoDay(new Date())), [v, setV] = useState('');
+  return (
+    <div className="mt-3 grid grid-cols-[1fr_6.5rem_auto] gap-2">
+      <input className={inputCls} type="date" value={d} max={max} onChange={e => setD(e.target.value)} aria-label={`${label}: date`} />
+      <input className={inputCls} inputMode="decimal" placeholder={placeholder} value={v} onChange={e => setV(e.target.value)} aria-label={`${label}: amount`} />
+      <button className={btnGhost} disabled={!v || !d} onClick={() => { onAdd(d, num(v)); setV(''); }}><Plus size={16} />Add</button>
+    </div>
+  );
+}
+
 const monthsFirst = (n = 1) => { const d = new Date(); return isoDay(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
 
 /** Current rate, every change (past and planned), a quick way to log one, and "what if" nudges. */
@@ -69,20 +139,12 @@ function RateCard({ raw, set, t }: { raw: MortgageInputs; set: (p: Partial<Mortg
         ))}
       </div>
 
-      <ul className="mt-5 divide-y divide-slate-200 text-sm">
-        {rows.map((c, k) => {
-          const future = !c.start && c.date > today;
-          return (
-            <li key={k} className="flex items-center justify-between gap-3 py-2">
-              <span className="flex items-center gap-2 text-slate-700">{c.date ? nice(c.date) : '—'}
-                {c.start && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">start</span>}
-                {future && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">planned</span>}</span>
-              <span className="flex items-center gap-2"><b className="tabular text-slate-900">{c.ratePct.toFixed(2)}%</b>
-                {!c.start && <button aria-label="Remove this rate change" className="min-h-0 rounded p-1 text-slate-400 hover:text-rose-600" onClick={() => set({ rateChanges: raw.rateChanges.filter((_, j) => j !== c.i) })}><X size={14} /></button>}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="mt-5 space-y-2">
+        <div className="grid grid-cols-[1fr_6.5rem_auto] items-center gap-2 text-sm"><span className="text-slate-600">{nice(raw.balanceDate)} <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">start</span></span>
+          <span className="flex items-center gap-1"><NumCell value={raw.ratePct} label="Starting rate" onChange={n => set({ ratePct: n })} /><span className="w-3 text-xs text-slate-400">%</span></span><span className="w-8" /></div>
+        <EditList items={raw.rateChanges} field="ratePct" label="rate change" suffix="%" empty="No changes logged yet." onChange={n => set({ rateChanges: n })} />
+        {raw.rateChanges.some(c => c.date > today) && <p className="text-xs font-semibold text-amber-700">Dates after today are planned changes.</p>}
+      </div>
       <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={raw.paymentFollowsRate} onChange={e => set({ paymentFollowsRate: e.target.checked })} /><span>My payment changes when the rate changes<span className="block text-xs text-slate-500">Leave off if your payment stays fixed and only the interest share moves.</span></span></label>
     </Card>
   );
@@ -151,8 +213,6 @@ function BalancePath({ raw, t, a }: { raw: MortgageInputs; t: Track; a: Analysis
 export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageInputs; set: (p: Partial<MortgageInputs>) => void; t: Track; eff: MortgageInputs; a: Analysis }) {
   const today = isoDay(new Date());
   const [next, setNext] = useState(raw.nextPayment || '');
-  const [pd, setPd] = useState(today), [pa, setPa] = useState('');
-  const [stmt, setStmt] = useState('');
   const [all, setAll] = useState(false);
 
   if (!t.active) return (
@@ -164,13 +224,25 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
       </div>
       <button className={`${btnCls} mt-4`} disabled={!next || raw.balance <= 0} onClick={() => set({ balanceDate: raw.balanceDate || today, nextPayment: next })}>Start tracking</button>
       {raw.balance <= 0 && <p className="mt-2 text-xs text-amber-700">Enter your balance first.</p>}
+      <div className="mt-5"><Backfill raw={raw} set={set} active={false} /></div>
     </Card>
   );
 
   const paidOff = Math.max(0, t.startBalance - t.balance);
-  const fromStmt = parseFloat(stmt.replace(',', '.'));
   const rows = [...t.rows].reverse(), shown = all ? rows : rows.slice(0, 8);
   const chart = a.base.yearlyInterest.map((v, i) => ({ name: `${new Date().getFullYear() + i}`, Interest: Math.round(v), Principal: Math.round(a.base.yearlyPrincipal[i] ?? 0) }));
+  // what you actually paid, per month while the history is short, per year once it is long
+  const byYear = t.rows.filter(r => r.kind === 'payment').length > 36;
+  const actual = (() => {
+    const g = new Map<string, { name: string; Interest: number; Principal: number; Extra: number }>();
+    for (const r of t.rows) {
+      const k = byYear ? r.date.slice(0, 4) : r.date.slice(0, 7);
+      const name = byYear ? k : new Date(`${k}-01T00:00:00`).toLocaleDateString('en-CA', { month: 'short', year: '2-digit' });
+      const x = g.get(k) ?? { name, Interest: 0, Principal: 0, Extra: 0 };
+      x.Interest += r.interest; x.Principal += Math.max(0, r.principal); x.Extra += r.extra; g.set(k, x);
+    }
+    return [...g.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, v]) => ({ ...v, Interest: Math.round(v.Interest), Principal: Math.round(v.Principal), Extra: Math.round(v.Extra) }));
+  })();
   const share = t.next ? (t.next.interest / Math.max(1e-9, t.next.payment)) * 100 : 0;
   const origin = raw.originalPrincipal > t.balance ? raw.originalPrincipal : null;
 
@@ -205,6 +277,18 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
         ))}
       </div>
       <div className="mt-4"><Split interest={t.interestPaid} principal={t.principalPaid} extra={t.prepaid} big /><Legend3 extra={t.prepaid > 0} /></div>
+      {actual.length > 1 && (
+        <div className="mt-4 h-56">
+          <ResponsiveContainer>
+            <BarChart data={actual} margin={{ left: 0, right: 8, top: 8 }}>
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={18} /><YAxis {...axis} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} width={48} />
+              <Tooltip content={<ChartTooltip />} /><Legend />
+              <Bar dataKey="Interest" stackId="a" fill={INT} /><Bar dataKey="Principal" stackId="a" fill={PRIN} /><Bar dataKey="Extra" stackId="a" fill={EXTRA} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
       <p className="mt-2 text-sm text-slate-600">Of every dollar you paid, <b>{t.interestPaid + t.principalPaid + t.prepaid > 0 ? ((t.interestPaid / (t.interestPaid + t.principalPaid + t.prepaid)) * 100).toFixed(0) : 0}¢</b> went to interest.</p>
     </Card>
 
@@ -223,11 +307,11 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
         <ul className="divide-y divide-slate-200">
           {shown.map((r, i) => (
             <li key={i} className="py-3">
-              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}</b><span className="tabular text-slate-500">owe {money(r.balance, 0)}</span></div>
+              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-slate-500">owe {money(r.balance, 0)}</span></div>
               {r.kind === 'payment' ? (<>
                 <div className="mt-1.5"><Split interest={r.interest} principal={r.principal} /></div>
                 <p className="mt-1 flex justify-between text-xs"><span className="tabular text-amber-800">interest {money(r.interest, 2)}</span><span className="tabular text-emerald-800">principal {money(r.principal, 2)}</span></p>
-              </>) : <p className="mt-1 text-sm text-sky-800">{money(r.extra, 0)} straight off the principal</p>}
+              </>) : r.kind === 'adjust' ? <p className="mt-1 text-sm text-violet-800">Matched to your lender: {(r.adjust ?? 0) >= 0 ? '+' : '−'}{money(Math.abs(r.adjust ?? 0), 2)} vs our calculation</p> : <p className="mt-1 text-sm text-sky-800">{money(r.extra, 0)} straight off the principal</p>}
             </li>
           ))}
         </ul>
@@ -247,34 +331,39 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
       </div>
     </Card>
 
-    <Card title="Keep it up to date" subtitle="Log changes when they happen. Everything above recalculates.">
-      <div>
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Extra payment made</h3>
-          <p className="text-xs text-slate-500">A lump sum or prepayment you actually paid.</p>
-          <div className="mt-2 grid grid-cols-[1fr_6rem_auto] gap-2">
-            <input className={inputCls} type="date" value={pd} max={today} onChange={e => setPd(e.target.value)} aria-label="Date of the extra payment" />
-            <input className={inputCls} inputMode="decimal" placeholder="Amount $" value={pa} onChange={e => setPa(e.target.value)} aria-label="Amount" />
-            <button className={btnGhost} disabled={!pa || !pd} onClick={() => { set({ prepayments: [...raw.prepayments, { date: pd, amount: num(pa) }].sort((x, y) => x.date.localeCompare(y.date)) }); setPa(''); }}><Plus size={16} />Add</button>
-          </div>
-          <ul className="mt-2 space-y-1 text-sm">
-            {raw.prepayments.length === 0 && <li className="text-slate-500">None logged.</li>}
-            {raw.prepayments.map((p, i) => (
-              <li key={i} className="flex items-center justify-between"><span className="text-slate-700">{nice(p.date)}</span><span className="flex items-center gap-2"><b className="tabular">{money(p.amount, 0)}</b>
-                <button aria-label="Remove this extra payment" className="min-h-0 rounded p-1 text-slate-400 hover:text-rose-600" onClick={() => set({ prepayments: raw.prepayments.filter((_, j) => j !== i) })}><X size={14} /></button></span></li>
-            ))}
-          </ul>
-        </div>
-      </div>
+    <Card title="Edit your history" subtitle="Everything you log can be changed or removed later. The numbers above recalculate straight away.">
+      <div className="space-y-6">
+        <section>
+          <h3 className="text-sm font-semibold text-slate-900">Extra payments made</h3>
+          <p className="mb-2 text-xs text-slate-500">A lump sum or prepayment you actually paid.</p>
+          <EditList items={raw.prepayments} field="amount" label="extra payment" suffix="$" empty="None logged." onChange={n => set({ prepayments: n })} />
+          <AddRow label="Add extra payment" placeholder="Amount $" max={today} onAdd={(d, v) => set({ prepayments: byDate([...raw.prepayments, { date: d, amount: v }]) })} />
+        </section>
 
-      <div className="mt-6 rounded-xl bg-slate-100/70 p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><RefreshCw size={15} />Match your lender's statement</h3>
-        <p className="text-xs text-slate-500">We calculate {money(t.balance, 2)} for today. If your statement says something else, enter it and we start fresh from there.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input className={`${inputCls} max-w-[11rem]`} inputMode="decimal" placeholder="Balance on statement $" value={stmt} onChange={e => setStmt(e.target.value)} />
-          {Number.isFinite(fromStmt) && fromStmt > 0 && <span className={`text-sm font-semibold ${Math.abs(fromStmt - t.balance) < 1 ? 'text-emerald-700' : 'text-amber-700'}`}>{Math.abs(fromStmt - t.balance) < 1 ? 'Matches' : `${fromStmt > t.balance ? '+' : '−'}${money(Math.abs(fromStmt - t.balance), 2)} vs ours`}</span>}
-          <button className={btnCls} disabled={!(fromStmt > 0)} onClick={() => { set({ balance: fromStmt, balanceDate: today, amortYears: +t.amortLeft.toFixed(3), ratePct: t.rate, rateChanges: [], prepayments: [], payment: +t.payment.toFixed(2), termYears: +eff.termYears.toFixed(3), renewalPct: raw.renewalPct === raw.ratePct ? t.rate : raw.renewalPct }); setStmt(''); }}>Use this balance</button>
-        </div>
+        <section>
+          <h3 className="text-sm font-semibold text-slate-900">Payment amount changed</h3>
+          <p className="mb-2 text-xs text-slate-500">You raised or lowered your regular payment. It applies from that date.</p>
+          <EditList items={raw.paymentChanges} field="amount" label="payment change" suffix="$" empty="None logged." onChange={n => set({ paymentChanges: n })} />
+          <AddRow label="Add payment change" placeholder="New payment $" onAdd={(d, v) => set({ paymentChanges: byDate([...raw.paymentChanges, { date: d, amount: v }]) })} />
+        </section>
+
+        <section>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><RefreshCw size={15} />Balances from your lender's statements</h3>
+          <p className="mb-2 text-xs text-slate-500">We calculate {money(t.balance, 2)} for today. Enter what a statement says and we match it from that date on. History before it stays as it was.</p>
+          <EditList items={raw.checkpoints} field="balance" label="statement balance" suffix="$" empty="None yet." onChange={n => set({ checkpoints: n })} />
+          <AddRow label="Add statement balance" placeholder="Balance $" max={today} onAdd={(d, v) => set({ checkpoints: byDate([...raw.checkpoints, { date: d, balance: v }]) })} />
+        </section>
+
+        <section>
+          <h3 className="text-sm font-semibold text-slate-900">Start of your tracking</h3>
+          <p className="mb-2 text-xs text-slate-500">The balance and rate in your mortgage details are as of this date.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Balance date"><input className={inputCls} type="date" value={raw.balanceDate} max={today} onChange={e => set({ balanceDate: e.target.value })} /></Field>
+            <Field label="A payment date (sets the schedule)"><input className={inputCls} type="date" value={raw.nextPayment} onChange={e => set({ nextPayment: e.target.value })} /></Field>
+          </div>
+          <div className="mt-4"><Backfill raw={raw} set={set} active /></div>
+          <button className="mt-4 text-sm font-semibold text-rose-700" onClick={() => { if (window.confirm('Stop tracking and clear all logged changes?')) set({ balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentChanges: [], checkpoints: [] }); }}>Stop tracking and clear the log</button>
+        </section>
       </div>
     </Card>
   </>);

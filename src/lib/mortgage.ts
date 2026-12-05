@@ -22,12 +22,14 @@ export interface MortgageInputs {
   /** variable-rate changes since the balance date; `ratePct` is the rate on the balance date */ rateChanges: { date: string; ratePct: number }[];
   /** extra payments you actually made since the balance date */ prepayments: { date: string; amount: number }[];
   /** true if your lender re-sets the payment when the rate changes */ paymentFollowsRate: boolean;
+  /** the regular payment became `amount` on `date` */ paymentChanges: { date: string; amount: number }[];
+  /** balance on a lender statement: tracking is matched to it from that date, history is kept */ checkpoints: { date: string; balance: number }[];
 }
 export const MORTGAGE_DEFAULTS: MortgageInputs = {
   balance: 0, ratePct: 4.5, variable: false, amortYears: 25, termYears: 5, renewalPct: 4.5,
   freq: 'monthly', payment: 0, originalPrincipal: 0, privilegePct: 15, budget: 500, investReturn: 6,
   renewalDate: '', lumpPerYear: 0, penalty: 'unknown', registeredRoom: 0, taxRate: 35, risk: 'medium', debts: [],
-  balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentFollowsRate: false,
+  balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentFollowsRate: false, paymentChanges: [], checkpoints: [],
 };
 
 /** Years until the term ends: from the renewal date when given, else the number typed in. */
