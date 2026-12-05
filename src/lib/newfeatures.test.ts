@@ -61,3 +61,21 @@ describe('check-in', () => {
     expect(streak([])).toBe(0);
   });
 });
+
+import { drivers, monthPace, scenario } from './outlook';
+describe('crystal ball outlook', () => {
+  it('projects month end from spent plus remaining days', () => {
+    const p = monthPace(3000, 5000, 1000, new Date(2026, 5, 15)); // 15/30
+    expect(p.projected).toBeCloseTo(1000 + 1500);
+    expect(p.saving).toBeCloseTo(2500);
+    expect(p.ahead).toBeCloseTo(-500);
+  });
+  it('applies cut, income change and extra saving', () => {
+    const pts = [{ year: 2026, month: 1, expenses: 1000, income: 2000, low: 0, high: 0 }, { year: 2026, month: 2, expenses: 1000, income: 2000, low: 0, high: 0 }];
+    const o = scenario(pts, { cutPct: 10, incomePct: 0, extraSaving: 50 });
+    expect(o.base).toBe(2000);
+    expect(o.saving).toBeCloseTo(2000 + 200 + 100);
+    expect(o.gain).toBeCloseTo(300);
+  });
+  it('needs history for drivers', () => { expect(drivers([], [], [])).toEqual([]); });
+});
