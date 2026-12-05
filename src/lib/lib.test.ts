@@ -556,3 +556,22 @@ describe('mortgage tracking', () => {
     expect(r.yearlyInterest[0]).toBeGreaterThan(r.yearlyInterest[10]);
   });
 });
+
+describe('already paying more than required', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 400000, ratePct: 5, renewalPct: 5, originalPrincipal: 400000, budget: 300 };
+  const need = regularPayment(400000, 5, false, 25, 'monthly');
+  it('a payment above the contract is detected and finishes sooner with less interest than the minimum', () => {
+    const a = analyse({ ...m, payment: need + 400 })!;
+    expect(a.ahead).toBe(true);
+    expect(a.requiredPayment).toBeCloseTo(need, 4);
+    expect(a.extraNow).toBeCloseTo(400, 1);
+    expect(a.original.years).toBeCloseTo(25, 0);
+    expect(a.base.years).toBeLessThan(a.original.years - 3);
+    expect(a.base.interest).toBeLessThan(a.original.interest);
+  });
+  it('paying exactly the minimum is not "ahead"', () => {
+    const a = analyse(m)!;
+    expect(a.ahead).toBe(false);
+    expect(a.original).toBe(a.base);
+  });
+});

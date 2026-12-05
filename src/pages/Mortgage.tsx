@@ -7,6 +7,7 @@ import { addMonths, baseline, fmtDuration } from '../lib/freedom';
 import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
+import MortgageJourney from '../components/MortgageJourney';
 import MortgageTrack from '../components/MortgageTrack';
 import { effectiveInputs, track } from '../lib/mortgageTrack';
 import { Activity } from 'lucide-react';
@@ -195,9 +196,9 @@ export default function Mortgage() {
 
   const chart = useMemo(() => {
     if (!a) return [];
-    const n = Math.max(a.base.yearly.length, best?.res.yearly.length ?? 0);
+    const n = Math.max(a.base.yearly.length, a.original.yearly.length, best?.res.yearly.length ?? 0);
     const now = new Date().getFullYear();
-    return Array.from({ length: n }, (_, i) => ({ name: i === 0 ? 'Now' : `${now + i}`, 'Current plan': Math.round(a.base.yearly[i] ?? 0), ...(best ? { 'Best strategy': Math.round(best.res.yearly[i] ?? 0) } : {}) }));
+    return Array.from({ length: n }, (_, i) => ({ name: i === 0 ? 'Now' : `${now + i}`, ...(a.ahead ? { 'Original plan': Math.round(a.original.yearly[i] ?? 0) } : {}), 'Current plan': Math.round(a.base.yearly[i] ?? 0), ...(best ? { 'Best strategy': Math.round(best.res.yearly[i] ?? 0) } : {}) }));
   }, [a, best]);
 
   const form = (
@@ -316,6 +317,8 @@ export default function Mortgage() {
       {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} />}
 
       {tab === 'faster' && (<>
+        <MortgageJourney a={a} best={best} m={m} />
+
         <Card title="Your savings, split smartly" subtitle={bl.months >= 3 ? `You save about ${money(bl.saved, 0)} a month (average of your last ${bl.months} months)` : 'Needs 3 finished months of data'}>
           {split.saved > 0 ? (<>
             <div className="flex h-3 overflow-hidden rounded-full bg-slate-200/70">{bar.filter(([, v]) => v > 0).map(([l, v, c]) => <i key={l} title={l} style={{ width: `${(v / split.saved) * 100}%`, background: c }} />)}</div>
@@ -383,6 +386,7 @@ export default function Mortgage() {
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={24} /><YAxis {...axis} tickFormatter={k} width={56} />
                 <Tooltip content={<ChartTooltip />} /><Legend />
+                {a?.ahead && <Line type="monotone" dataKey="Original plan" stroke="#cbd5e1" strokeWidth={2} dot={false} />}
                 <Line type="monotone" dataKey="Current plan" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 4" dot={false} />
                 {best && <Line type="monotone" dataKey="Best strategy" stroke="#1f5c44" strokeWidth={3} dot={false} />}
               </LineChart>

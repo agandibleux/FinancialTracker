@@ -17,3 +17,20 @@ describe('MortgageTrack', () => {
     expect(html).toContain('Start tracking');
   });
 });
+
+import MortgageJourney from './MortgageJourney';
+import { regularPayment } from '../lib/mortgage';
+describe('MortgageJourney', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 400000, ratePct: 5, renewalPct: 5, originalPrincipal: 400000, budget: 300 };
+  it('shows original, now and next steps when you already overpay', () => {
+    const mm = { ...m, payment: regularPayment(400000, 5, false, 25, 'monthly') + 400 };
+    const a = analyse(mm)!;
+    const html = renderToString(<MortgageJourney a={a} best={a.best} m={mm} />);
+    for (const w of ['Original plan', 'What you do now', 'What you could do', 'already pay']) expect(html).toContain(w);
+  });
+  it('shows two steps when you pay the minimum', () => {
+    const a = analyse(m)!;
+    const html = renderToString(<MortgageJourney a={a} best={a.best} m={m} />);
+    expect(html).toContain('What you could do'); expect(html).not.toContain('Original plan');
+  });
+});
