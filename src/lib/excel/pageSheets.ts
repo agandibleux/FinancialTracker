@@ -127,3 +127,37 @@ export function insightsSheet(a: { score: number; parts: { label: string; value:
   for (const i of a.items) g.add(i.title, i.tone, i.body);
   return { name: 'Insights', title: 'Insights', subtitle: 'Money-health score and what we noticed.', widths: [44, 14, 12, 70], rows: g.rows };
 }
+
+/** Month-by-month mortgage with and without extra payments, all formulas. Renewal rate changes are not modelled here (use the app). */
+export function mortgageSheet(a: { balance: number; ratePct: number; variable: boolean; amortYears: number; extraMonthly: number; payment: number }): SheetSpec {
+  const g = new Grid();
+  g.add(...h('Inputs (edit the yellow cells)', 'Value'));
+  const bal = g.add('Balance owing', inp(a.balance));
+  const rate = g.add('Interest rate', inp(a.ratePct / 100, FMT_PCT));
+  const comp = g.add('Compounds per year (2 fixed, 12 variable)', inp(a.variable ? 12 : 2, '0'));
+  const yrs = g.add('Years left to pay off', inp(a.amortYears, '0.00'));
+  const ovr = g.add('Your monthly payment (0 = calculate)', inp(a.payment, $));
+  const ext = g.add('Extra per month', inp(a.extraMonthly));
+  g.blank();
+  const n = Math.min(480, Math.max(12, Math.ceil(a.amortYears * 12) + 1));
+  const first = g.next + 11; // results header, 8 result rows, blank, schedule header
+  const last = first + n - 1;
+  const rg = (c: string) => `${c}${first}:${c}${last}`;
+  g.add(...h('Results', 'Value'));
+  const im = g.add('Monthly interest rate', f(`(1+B${rate}/B${comp})^(B${comp}/12)-1`, '0.0000%'));
+  const pm = g.add('Monthly payment', f(`IF(B${ovr}>0,B${ovr},PMT(B${im},ROUND(B${yrs}*12,0),-B${bal}))`, $, undefined, { b: true }));
+  g.add('Interest, current plan', f(`SUM(${rg('C')})`));
+  g.add('Interest, with extra', f(`SUM(${rg('G')})`));
+  g.add('Interest saved', f(`B${g.next - 2}-B${g.next - 1}`, $, undefined, { b: true }));
+  g.add('Months to pay off, current plan', f(`COUNTIF(${rg('B')},">0.005")`, '0'));
+  g.add('Months to pay off, with extra', f(`COUNTIF(${rg('F')},">0.005")`, '0'));
+  g.add('Months saved', f(`B${g.next - 2}-B${g.next - 1}`, '0', undefined, { b: true }));
+  g.blank();
+  g.add(...h('Month', 'Opening (current)', 'Interest', 'Payment', 'Closing', 'Opening (extra)', 'Interest', 'Payment', 'Closing'));
+  for (let i = 1; i <= n; i++) {
+    const r = g.next;
+    g.add(i, f(i === 1 ? `B${bal}` : `E${r - 1}`), f(`B${r}*$B$${im}`), f(`MIN(B${r}+C${r},$B$${pm})`), f(`B${r}+C${r}-D${r}`),
+      f(i === 1 ? `B${bal}` : `I${r - 1}`), f(`F${r}*$B$${im}`), f(`MIN(F${r}+G${r},$B$${pm}+$B$${ext})`), f(`F${r}+G${r}-H${r}`));
+  }
+  return { name: 'Mortgage', title: 'Mortgage payoff', subtitle: 'Current plan vs extra payments, month by month.', widths: [40, 18, 14, 14, 16, 18, 14, 14, 16], rows: g.rows };
+}

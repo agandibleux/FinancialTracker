@@ -2,8 +2,9 @@ import { MONTHS, sum } from '../calc';
 import { baseline, buildInsights, categoryAverages, completeMonths, healthScore } from '../freedom';
 import { dailyAllowance, forecast, heatmap } from '../lens';
 import { enrich } from '../portfolio';
+import { monthlyEquivalent, regularPayment } from '../mortgage';
 import type { ExportData } from './buildWorkbook';
-import { $, f, forecastSheet, freedomSheet, h, heatmapSheet, insightsSheet, labSheet, note } from './pageSheets';
+import { $, f, mortgageSheet, forecastSheet, freedomSheet, h, heatmapSheet, insightsSheet, labSheet, note } from './pageSheets';
 import { FMT_NUM, FMT_PCT, Grid, colL, type SheetSpec } from './sheetExport';
 
 const ym = (y: number, m: number) => `${MONTHS[m - 1]} ${String(y).slice(2)}`;
@@ -141,6 +142,11 @@ export function extraSheets(d: ExportData): SheetSpec[] {
     }
     const hs = healthScore(d.months, d.accounts, d.settings?.emergency_months || 3);
     if (hs) out.push(insightsSheet({ score: hs.score, parts: hs.parts, items: buildInsights(d.months, d.expenses, d.categories) }));
+  }
+  const mg = d.mortgage;
+  if (mg && mg.balance > 0) {
+    const pay = mg.payment > 0 ? monthlyEquivalent(mg.payment, mg.freq) : monthlyEquivalent(regularPayment(mg.balance, mg.ratePct, mg.variable, mg.amortYears, mg.freq), mg.freq);
+    out.push(mortgageSheet({ balance: mg.balance, ratePct: mg.ratePct, variable: mg.variable, amortYears: mg.amortYears, extraMonthly: mg.budget, payment: +pay.toFixed(2) }));
   }
   return out;
 }

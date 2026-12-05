@@ -1,6 +1,7 @@
 import { apiFetch } from '../../local/routes';
 import { downloadBlob } from '../../local/download';
 import { ageOn } from '../freedom';
+import { loadMortgage } from '../mortgage';
 import type { ExportData } from './buildWorkbook';
 import type { MonthDetail, MonthSummary } from '../types';
 
@@ -28,7 +29,7 @@ export async function exportToExcel() {
     [ExportData['people'], ExportData['categories'], ExportData['expenses'], ExportData['accounts'], ExportData['history'], ExportData['holdings'], ExportData['rooms'], ExportData['wealth'], ExportData['deposits'], ExportData['cards'], ExportData['settings'], ExportData['holdingHistory']];
   const age = ageOn(localStorage.getItem('planner-birthdate') ?? '');
   const retire = age == null ? undefined : { age, retireAge: Number(localStorage.getItem('planner-retire-age')) || 55 };
-  const wb = build.buildWorkbook({ people, categories, months, details, expenses, accounts, history, holdings, rooms, wealth, deposits, cards, settings, holdingHistory, retire }, ExcelJS);
+  const wb = build.buildWorkbook({ people, categories, months, details, expenses, accounts, history, holdings, rooms, wealth, deposits, cards, settings, holdingHistory, retire, mortgage: loadMortgage() }, ExcelJS);
   const buf = await wb.xlsx.writeBuffer();
   downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `FinancialTracker-${new Date().toLocaleDateString('en-CA')}.xlsx`);
 }

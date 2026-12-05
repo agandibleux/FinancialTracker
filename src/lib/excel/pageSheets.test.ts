@@ -36,3 +36,18 @@ describe('page sheet exports', () => {
     expect(t.split('\n')[0]).toBe('Freedom clock');
   });
 });
+
+import { mortgageSheet } from './pageSheets';
+describe('mortgage sheet', () => {
+  it('schedule ranges start exactly at month 1 and match the engine', async () => {
+    const spec = mortgageSheet({ balance: 500000, ratePct: 5, variable: false, amortYears: 25, extraMonthly: 500, payment: 2908.02 });
+    const wb = new ExcelJS.Workbook(); renderSheet(wb, spec);
+    const ws = wb.worksheets[0];
+    let first = 0;
+    ws.eachRow((row, n) => { if (row.getCell(1).value === 1 && !first) first = n; });
+    const cell = (r: number, c: string) => (ws.getCell(`${c}${r}`).value as { formula: string }).formula;
+    expect(cell(first, 'B')).toMatch(/^B\d+$/);
+    const sumRow = [...Array(30).keys()].map(i => i + 4).find(r => String(ws.getCell(`A${r}`).value).startsWith('Interest, current'))!;
+    expect(cell(sumRow, 'B')).toBe(`SUM(C${first}:C${first + 300})`);
+  });
+});

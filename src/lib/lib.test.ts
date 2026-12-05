@@ -400,3 +400,43 @@ describe('retirement plan', () => {
     expect(mid.laterAge).toBeGreaterThan(58);
   });
 });
+
+import { analyse, MORTGAGE_DEFAULTS, prepayVsInvest, regularPayment, renewalStress, simulate } from './mortgage';
+
+describe('mortgage', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 500000, ratePct: 5, renewalPct: 5, originalPrincipal: 500000 };
+  it('matches the standard Canadian payment', () => {
+    expect(regularPayment(500000, 5, false, 25, 'monthly')).toBeCloseTo(2908.02, 1);
+    expect(regularPayment(500000, 5, false, 25, 'acc-biweekly')).toBeCloseTo(2908.02 / 2, 1);
+  });
+  it('pays off in the amortization at the contractual payment', () => {
+    const r = simulate({ balance: 500000, ratePct: 5, variable: false, amortYears: 25, termYears: 5, renewalPct: 5 }, { freq: 'monthly', payment: regularPayment(500000, 5, false, 25, 'monthly') });
+    expect(r.years).toBeCloseTo(25, 1);
+    expect(r.never).toBe(false);
+  });
+  it('every strategy beats the baseline and the best fits the budget and privilege', () => {
+    const a = analyse({ ...m, budget: 500 })!;
+    expect(a.list.length).toBeGreaterThanOrEqual(5);
+    for (const s of a.list) expect(s.interestSaved).toBeGreaterThan(0);
+    expect(a.best).not.toBeNull();
+    expect(a.best!.withinBudget && a.best!.withinPrivilege).toBe(true);
+    const accel = a.list.find(s => s.id === 'accel')!;
+    expect(accel.years).toBeLessThan(a.base.years);
+  });
+  it('a lump sum is capped by the prepayment privilege', () => {
+    const a = analyse({ ...m, budget: 10000, privilegePct: 10 })!;
+    expect(a.list.find(s => s.id === 'lump')!.withinPrivilege).toBe(true);
+    expect(a.list.find(s => s.id === 'extra')!.withinPrivilege).toBe(false);
+  });
+  it('a higher renewal rate raises payment and interest', () => {
+    const s = renewalStress({ ...m, renewalPct: 5 });
+    expect(s[3].payment).toBeGreaterThan(s[1].payment);
+    expect(s[3].extraInterest).toBeGreaterThan(0);
+  });
+  it('prepay beats investing at a low return, investing wins at a high one', () => {
+    expect(prepayVsInvest(m, 500, 2).winner).toBe('prepay');
+    expect(prepayVsInvest(m, 500, 12).winner).toBe('invest');
+    const be = prepayVsInvest(m, 500, 5).breakeven!;
+    expect(be).toBeGreaterThan(3); expect(be).toBeLessThan(8);
+  });
+});

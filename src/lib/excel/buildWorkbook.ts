@@ -3,6 +3,7 @@ import { MONTHS, sum } from '../calc';
 import { emergencyStatus } from '../emergency';
 import { buildProjection } from '../projection';
 import { ACCOUNT_META, type AccountBalance, type AnyExpense, type Category, type CreditCard, type DepositRow, type Holding, type HoldingSnapshot, type MonthDetail, type MonthSummary, type Person, type Room, type Settings, type Snapshot, type WealthYear } from '../types';
+import type { MortgageInputs } from '../mortgage';
 import { extraSheets } from './extraSheets';
 import { renderSheet } from './sheetExport';
 import { C, FMT, align, argb, border, fill, font } from './theme';
@@ -10,7 +11,7 @@ import { C, FMT, align, argb, border, fill, font } from './theme';
 export interface ExportData {
   people: Person[]; categories: Category[]; months: MonthSummary[]; details: MonthDetail[];
   expenses: AnyExpense[]; accounts: AccountBalance[]; history: Snapshot[]; holdings: Holding[];
-  rooms: Room[]; wealth: WealthYear[]; deposits: DepositRow[]; cards: CreditCard[]; settings: Settings; holdingHistory?: HoldingSnapshot[]; retire?: { age: number; retireAge: number };
+  rooms: Room[]; wealth: WealthYear[]; deposits: DepositRow[]; cards: CreditCard[]; settings: Settings; holdingHistory?: HoldingSnapshot[]; retire?: { age: number; retireAge: number }; mortgage?: MortgageInputs;
 }
 type ExcelNS = typeof import('exceljs');
 type Col = { header: string; key: string; width?: number; fmt?: string; total?: boolean; align?: 'left' | 'right' | 'center' };
