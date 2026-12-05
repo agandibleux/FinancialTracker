@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowRight, Banknote, ClipboardCheck, Home, Receipt, Wallet } from 'lucide-react';
+import { ArrowRight, Banknote, Home, Receipt, Wallet } from 'lucide-react';
 import { useAccounts, useCategories, useMonth, useMonths, usePeople, useSettings } from '../api';
 import { EmergencyFund } from '../components/EmergencyFund';
-import { useKv } from '../lib/kvStore';
+import MonthReview from '../components/MonthReview';
 import { Rule503020 } from '../components/Rule503020';
-import { completeMonths } from '../lib/freedom';
 import { emergencyStatus } from '../lib/emergency';
 import { MONTHS, money, sum } from '../lib/calc';
 import { COLORS, Card, ChartTooltip, CountUp, EmptyState, GRID, Kpi, MonthNav, PageHeader, HeroRing, btnCls } from '../components/ui';
@@ -22,9 +21,6 @@ export default function Dashboard() {
   const accounts = useAccounts().data ?? [];
   const person = usePeople().data?.[0]?.name;
   const settings = useSettings().data;
-  const [reviewed] = useKv<string[]>('checkin-reviewed', []);
-  const lastDone = completeMonths(months).at(-1);
-  const checkDue = !!lastDone && completeMonths(months).length >= 2 && !reviewed.includes(`${lastDone.year}-${String(lastDone.month).padStart(2, '0')}`);
   // always open on the current calendar month, even if nothing is entered for it yet
   const now = new Date(), thisYear = now.getFullYear(), thisMonth = now.getMonth() + 1;
   const emptyMonth: MonthSummary = { year: thisYear, month: thisMonth, note: '', income: 0, expenses: 0, fixed: 0, utility: 0, variable: 0, living: 0, predicted: 0, actual: null, to_cash: 0, to_investments: 0 };
@@ -86,11 +82,7 @@ export default function Dashboard() {
       <PageHeader title={`${person ? person + ' · ' : ''}${MONTHS[cur.month - 1]} ${cur.year}`} subtitle={`${gap == null ? 'You are on track to save' : 'You saved'} ${money(saved)}, ${rate.toFixed(2)}% of your income.`}
         actions={<MonthNav year={cur.year} month={cur.month} months={[...months.filter(m => m.income > 0 || m.expenses > 0 || (m.year === cur.year && m.month === cur.month)), ...(months.some(m => m.year === cur.year && m.month === cur.month) ? [] : [cur])]} onChange={(y, m) => setSel({ y, m })} />} />
 
-      {checkDue && lastDone && (
-        <Link to="/checkin" className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/70 px-4 py-3 text-sm font-semibold text-amber-900">
-          <span className="flex items-center gap-2"><ClipboardCheck size={18} />Your {MONTHS[lastDone.month - 1]} check-in is ready</span><ArrowRight size={16} />
-        </Link>
-      )}
+      <MonthReview />
 
       {/* HERO: what did I save, and where did each dollar of income go */}
       <div className="grid gap-3 sm:gap-5 xl:grid-cols-12">
