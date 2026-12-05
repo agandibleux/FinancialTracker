@@ -21,6 +21,17 @@ function Seg<T extends string>({ value, onChange, items }: { value: T; onChange:
   );
 }
 
+function Detail({ r, i, months, onClear }: { r: HeatRow; i: number; months: { year: number; month: number }[]; onClear: () => void }) {
+  const v = r.cells[i], d = v - r.avg, rank = [...r.cells].sort((a, b) => b - a).indexOf(v) + 1;
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <p><b className="text-slate-900">{r.name}</b> · {label(months[i])}: <b className="tabular text-slate-900">{money(v)}</b>
+        <span className="ml-1.5 text-slate-600">{Math.abs(d) < 1 ? 'right on its usual' : `${money(Math.abs(d), 0)} ${d > 0 ? 'above' : 'below'} its ${money(r.avg, 0)} usual`} · #{rank} of {r.cells.length} months{isSpike(v, r) ? ' · spike' : ''}</span></p>
+      <button onClick={onClear} aria-label="Clear selection" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white hover:text-slate-700"><X size={15} /></button>
+    </div>
+  );
+}
+
 export default function Heatmap() {
   const months = useMonths().data ?? [];
   const cats = useCategories().data ?? [];
@@ -84,20 +95,11 @@ export default function Heatmap() {
         </div>}>
 
         {/* detail panel: replaces the old hover line and works on touch */}
-        <div className={`mb-4 rounded-2xl p-3.5 text-sm ring-1 transition ${selRow && sel ? 'bg-amber-50/70 ring-amber-200' : 'bg-slate-50/70 ring-slate-200/70'}`} aria-live="polite">
-          {selRow && sel ? (() => {
-            const v = selRow.cells[sel.i], d = v - selRow.avg, rank = [...selRow.cells].sort((a, b) => b - a).indexOf(v) + 1;
-            return (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p><b className="text-slate-900">{selRow.name}</b> · {label(h.months[sel.i])}: <b className="tabular text-slate-900">{money(v)}</b>
-                  <span className="ml-2 text-slate-600">{Math.abs(d) < 1 ? 'right on its usual' : `${money(Math.abs(d), 0)} ${d > 0 ? 'above' : 'below'} its ${money(selRow.avg, 0)} usual`} · #{rank} of {selRow.cells.length} months{isSpike(v, selRow) ? ' · spike' : ''}</span></p>
-                <button onClick={() => setSel(null)} aria-label="Clear selection" className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:bg-white hover:text-slate-700"><X size={15} /></button>
-              </div>
-            );
-          })() : <p className="text-slate-500">Tap or hover a square for the amount and how it compares with the category's usual.</p>}
+        <div className={`mb-4 hidden rounded-2xl p-3.5 text-sm ring-1 md:block transition ${selRow && sel ? 'bg-amber-50/70 ring-amber-200' : 'bg-slate-50/70 ring-slate-200/70'}`} aria-live="polite">
+          {selRow && sel ? <Detail r={selRow} i={sel.i} months={h.months} onClear={() => setSel(null)} /> : <p className="text-slate-500">Hover or tap a square for the amount and how it compares with the category's usual.</p>}
         </div>
 
-        <div className="-mx-2 overflow-x-auto px-2">
+        <div className="-mx-2 hidden overflow-x-auto px-2 md:block">
           <table className="w-full min-w-[40rem] border-separate border-spacing-[3px] text-xs">
             <thead><tr>
               <th className="sticky left-0 z-10 bg-[var(--card)] text-left font-semibold text-slate-500">Category</th>
@@ -127,6 +129,34 @@ export default function Heatmap() {
                 <td className="tabular pt-2 pl-1 text-right font-semibold text-slate-900">{money(ins.grand / h.months.length, 0)}</td></tr>
             </tbody>
           </table>
+        </div>
+
+        {/* phone: every month fits the screen width, so no sideways scrolling */}
+        <div className="md:hidden">
+          <div className="mb-1 flex gap-[3px] pl-0 text-[10px] text-slate-400" aria-hidden>
+            {h.months.map((m, i) => <span key={i} className="min-w-0 flex-1 text-center">{span <= 12 || i % 2 === 0 ? MONTHS[m.month - 1][0] : ''}</span>)}
+          </div>
+          <p className="mb-3 flex justify-between text-[11px] text-slate-400"><span>{label(h.months[0])}</span><span>{label(h.months[h.months.length - 1])}</span></p>
+          <ul className="divide-y divide-slate-200/80">
+            {rows.map(r => {
+              const on = sel?.id === r.id;
+              return (
+                <li key={r.id} className="py-2.5">
+                  <div className="flex items-baseline justify-between gap-3"><span className="truncate text-sm font-medium text-slate-800">{r.name}</span><span className="tabular shrink-0 text-xs text-slate-500">{money(r.avg, 0)}<span className="text-slate-400"> /mo</span></span></div>
+                  <div className="mt-1.5 flex gap-[3px]">
+                    {r.cells.map((v, i) => (
+                      <button key={i} onClick={() => pick(r, i)} aria-label={`${r.name} ${label(h.months[i])} ${money(v)}`}
+                        className={`relative h-8 min-w-0 flex-1 rounded-[5px] ${on && sel?.i === i ? 'ring-2 ring-[#10281f]' : ''}`} style={{ background: heat(intensity(v, r, h.rows, mode)) }}>
+                        {isSpike(v, r) && <i className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-[#10281f]" />}
+                      </button>
+                    ))}
+                  </div>
+                  {on && <div className="mt-2 rounded-xl bg-amber-50/70 p-2.5 text-xs ring-1 ring-amber-200"><Detail r={r} i={sel!.i} months={h.months} onClear={() => setSel(null)} /></div>}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-xs"><span className="font-semibold text-slate-900">Total shown</span><span className="tabular font-semibold text-slate-900">{money(ins.grand / h.months.length, 0)} /mo</span></div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
