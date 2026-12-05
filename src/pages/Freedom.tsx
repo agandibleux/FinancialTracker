@@ -4,6 +4,7 @@ import { CalendarClock, Check, ChevronDown, Flag, Hourglass, Landmark, Minus, Pi
 import { useAccounts, useMonths } from '../api';
 import { money } from '../lib/calc';
 import { addMonths, ageOn, baseline, coastNumber, fiNumber, fmtDuration, monthsToTarget, retirementPlan, trajectory, type Realism } from '../lib/freedom';
+import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
 import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs } from '../components/ui';
 
@@ -25,7 +26,6 @@ const VERDICT: Record<Realism, { label: string; color: string; text: string }> =
   stretch: { label: 'A stretch', color: '#e3a21a', text: 'Possible, but it asks a lot: high savings or a better return than planned.' },
   unrealistic: { label: 'Unrealistic at this age', color: '#b4503a', text: 'The numbers do not close. Pick a later age, a leaner retirement, or save much more.' },
 };
-const LS = 'planner-birthdate', LS_AGE = 'planner-retire-age';
 const QUICK_AGES = [45, 50, 55, 60, 65];
 
 function Stat({ label, value, sub, tone = 'text-slate-900' }: { label: string; value: string; sub?: string; tone?: string }) {
@@ -48,10 +48,10 @@ function Lever({ icon: Icon, title, big, text }: { icon: LucideIcon; title: stri
   );
 }
 
-function RetireCard(p: { invested: number; monthly: number; income: number; annualSpend: number; ret: number; swr: number }) {
-  const [birth, setBirth] = useState(() => localStorage.getItem(LS) ?? '');
-  const [retireAge, setRetireAgeState] = useState(() => Number(localStorage.getItem(LS_AGE)) || 55);
-  const setRetireAge = (n: number) => { const v = Math.max(30, Math.min(75, n)); setRetireAgeState(v); localStorage.setItem(LS_AGE, String(v)); };
+function RetireCard(p: { invested: number; monthly: number; income: number; annualSpend: number; ret: number; swr: number; birth: string; retireAge: number; onChange: (patch: { birth?: string; retireAge?: number }) => void }) {
+  const { birth, retireAge } = p;
+  const setBirth = (birth: string) => p.onChange({ birth });
+  const setRetireAge = (n: number) => p.onChange({ retireAge: Math.max(30, Math.min(75, n)) });
   const age = ageOn(birth);
   const plan = age == null ? null : retirementPlan({ age, retireAge, invested: p.invested, monthly: p.monthly, income: p.income, annualSpend: p.annualSpend, retPct: p.ret, swrPct: p.swr });
   const v = plan ? VERDICT[plan.verdict] : null;
@@ -103,9 +103,9 @@ function RetireCard(p: { invested: number; monthly: number; income: number; annu
 
       <div className="space-y-5 p-4 sm:p-6">
         <label className="block max-w-xs text-sm"><span className="font-medium text-slate-700">Date of birth</span>
-          <input type="date" value={birth} max={new Date().toISOString().slice(0, 10)} onChange={e => { setBirth(e.target.value); localStorage.setItem(LS, e.target.value); }}
+          <input type="date" value={birth} max={new Date().toISOString().slice(0, 10)} onChange={e => setBirth(e.target.value)}
             className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-[var(--card)] px-3 py-2 text-sm" />
-          <span className="mt-1 block text-xs text-slate-500">Stays on this device only.{age != null && ` You are ${age.toFixed(1)} years old.`}</span></label>
+          <span className="mt-1 block text-xs text-slate-500">Saved with your data.{age != null && ` You are ${age.toFixed(1)} years old.`}</span></label>
 
         {age == null && <p className="text-sm text-slate-500">Enter your date of birth to see your plan.</p>}
         {age != null && !plan && <p className="text-sm text-slate-500">Pick an age above your current age ({age.toFixed(1)}).</p>}
@@ -155,18 +155,28 @@ function RetireCard(p: { invested: number; monthly: number; income: number; annu
 }
 
 type Tab = 'clock' | 'plan';
+interface FreedomCfg { tab: Tab; ret: number; swr: number; spendAdj: number; extra: number; retireIn: number; birth: string; retireAge: number }
+/** defaults; a birth date and age saved by the older version on this device carry over */
+const legacyCfg = (): FreedomCfg => ({
+  tab: 'clock', ret: 5, swr: 4, spendAdj: 0, extra: 0, retireIn: 25,
+  birth: localStorage.getItem('planner-birthdate') ?? '', retireAge: Number(localStorage.getItem('planner-retire-age')) || 55,
+});
 
 export default function Freedom() {
   const months = useMonths().data ?? [];
   const accounts = useAccounts().data ?? [];
   const b = useMemo(() => baseline(months, accounts), [months, accounts]);
-  const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem('freedom-tab') === 'plan' ? 'plan' : 'clock'));
-  const setTab = (t: Tab) => { setTabState(t); localStorage.setItem('freedom-tab', t); };
-  const [ret, setRet] = useState(5);
-  const [swr, setSwr] = useState(4);
-  const [spendAdj, setSpendAdj] = useState(0);
-  const [extra, setExtra] = useState(0);
-  const [retireIn, setRetireIn] = useState(25);
+  // every choice on this page is saved, and synced to your other devices
+  const [saved, setCfg] = useKv<Partial<FreedomCfg>>('freedom-settings', legacyCfg());
+  const cfg: FreedomCfg = { ...legacyCfg(), ...saved };
+  const { tab, ret, swr, spendAdj, extra, retireIn } = cfg;
+  const patch = (p: Partial<FreedomCfg>) => setCfg({ ...cfg, ...p });
+  const setTab = (t: Tab) => patch({ tab: t });
+  const setRet = (n: number) => patch({ ret: n });
+  const setSwr = (n: number) => patch({ swr: n });
+  const setSpendAdj = (n: number) => patch({ spendAdj: n });
+  const setExtra = (n: number) => patch({ extra: n });
+  const setRetireIn = (n: number) => patch({ retireIn: n });
   const [openDials, setOpenDials] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
 
   if (b.months < 3 || b.spend <= 0) return (
@@ -235,7 +245,7 @@ export default function Freedom() {
         )}
       </section>
 
-      {tab === 'plan' && <RetireCard invested={b.invested} monthly={monthly} income={b.income} annualSpend={annualSpend} ret={ret} swr={swr} />}
+      {tab === 'plan' && <RetireCard invested={b.invested} monthly={monthly} income={b.income} annualSpend={annualSpend} ret={ret} swr={swr} birth={cfg.birth} retireAge={cfg.retireAge} onChange={patch} />}
 
       {tab === 'clock' && (<>
         {/* hero: the day money can pay for your life */}
