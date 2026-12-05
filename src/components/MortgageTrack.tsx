@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Plus, RefreshCw, X } from 'lucide-react';
+import { Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { money } from '../lib/calc';
 import { FREQ, type Analysis, type MortgageInputs } from '../lib/mortgage';
 import { isoDay, parseDay, type Track } from '../lib/mortgageTrack';
@@ -214,6 +214,15 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
   const today = isoDay(new Date());
   const [next, setNext] = useState(raw.nextPayment || '');
   const [all, setAll] = useState(false);
+  const [edit, setEdit] = useState(false);
+  useEffect(() => {
+    if (!edit) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setEdit(false); };
+    window.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc); };
+  }, [edit]);
 
   if (!t.active) return (
     <Card title="Track your mortgage" subtitle="Your balance goes down on its own as payments pass, and every payment is split into interest and principal.">
@@ -331,8 +340,21 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
       </div>
     </Card>
 
-    <Card title="Edit your history" subtitle="Everything you log can be changed or removed later. The numbers above recalculate straight away.">
-      <div className="space-y-6">
+    <button type="button" onClick={() => setEdit(true)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-slate-300/60 bg-[var(--card)] px-4 py-3 text-left transition hover:bg-slate-50">
+      <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">Edit history and log changes</span>
+        <span className="block truncate text-xs text-slate-500">{raw.rateChanges.length} rate · {raw.prepayments.length} extra payments · {raw.paymentChanges.length} payment changes · {raw.checkpoints.length} statements</span></span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-indigo-700"><Pencil size={14} />Open</span>
+    </button>
+
+    {edit && (
+      <div className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-[var(--paper)]" role="dialog" aria-modal="true" aria-label="Edit your history">
+        <div className="mx-auto max-w-3xl px-4 pb-24 pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:px-6">
+          <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-slate-300/70 bg-[var(--paper)] px-4 py-3 sm:-mx-6 sm:px-6">
+            <div className="min-w-0"><h2 className="display text-2xl leading-none text-slate-900">Edit your history</h2><p className="mt-1 text-xs text-slate-500">Changes save as you type and the numbers update straight away.</p></div>
+            <button className={btnCls} onClick={() => setEdit(false)}>Done</button>
+          </div>
+          <div className="rounded-2xl border border-slate-300/60 bg-[var(--card)] p-4 sm:p-6">
+            <div className="space-y-6">
         <section>
           <h3 className="text-sm font-semibold text-slate-900">Extra payments made</h3>
           <p className="mb-2 text-xs text-slate-500">A lump sum or prepayment you actually paid.</p>
@@ -365,6 +387,9 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
           <button className="mt-4 text-sm font-semibold text-rose-700" onClick={() => { if (window.confirm('Stop tracking and clear all logged changes?')) set({ balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentChanges: [], checkpoints: [] }); }}>Stop tracking and clear the log</button>
         </section>
       </div>
-    </Card>
+          </div>
+        </div>
+      </div>
+    )}
   </>);
 }
