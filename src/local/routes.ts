@@ -60,7 +60,7 @@ export function snapshotAccounts(date?: string) {
 
 export async function refreshPrices() {
   resetSnapshot();
-  const rows = all('SELECT id, ticker, quote_symbol FROM holding WHERE shares > 0 OR price = 0');
+  const rows = all('SELECT id, ticker, quote_symbol, price FROM holding WHERE shares > 0 OR price = 0');
   const date = today();
   const failed: string[] = [];
   let updated = 0, noProxy = false;
@@ -70,6 +70,8 @@ export async function refreshPrices() {
     try {
       const x = await quote(sym);
       run('UPDATE holding SET price=?, prev_close=?, price_date=? WHERE id=?', x.price, x.prev, x.asOf || date, h.id);
+      // Remember when the number itself moved (not merely when we last fetched it).
+      if (x.price !== h.price) run('UPDATE holding SET price_changed_at=? WHERE id=?', new Date().toISOString(), h.id);
       updated++;
     } catch (e) { if (e instanceof NoProxyError) noProxy = true; failed.push(sym); }
   }));

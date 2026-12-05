@@ -204,6 +204,7 @@ export default function Portfolio() {
   const value = sum(rows.map(r => r.value)), cost = sum(rows.map(r => r.cost));
   const day = sum(rows.map(r => r.dayChange));
   const lastDate = rows.map(r => r.price_date).filter(Boolean).sort().pop();
+  const lastChange = holdings.filter(h => h.account_id === accId).map(h => h.price_changed_at).filter(Boolean).sort().pop();
 
   const refresh = async (silent = false) => {
     setBusy(true);
@@ -299,7 +300,7 @@ export default function Portfolio() {
             const profit = ys?.profit ?? null;
             return (
               <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 [&>:first-child]:col-span-2 lg:[&>:first-child]:col-span-1">
-                <Kpi label="Market value" icon={Wallet} value={money(value)} tone="blue" hint={lastDate ? `prices ${lastDate}` : 'prices not refreshed'} />
+                <Kpi label="Market value" icon={Wallet} value={money(value)} tone="blue" hint={lastDate ? `prices ${lastDate} · last change ${lastChange ? new Date(lastChange).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'not seen yet'}` : 'prices not refreshed'} />
                 <Kpi label={`Profit ${yr}`} icon={TrendingUp} value={profit === null ? '–' : `${profit >= 0 ? '+' : ''}${money(profit)}`} tone={profit === null ? 'indigo' : profit >= 0 ? 'green' : 'rose'}
                   delta={ys?.returnPct ?? null} hint={profit === null ? 'top-ups missing' : 'this year only'} />
                 <Kpi label="Today" icon={CalendarDays} value={`${day >= 0 ? '+' : ''}${money(day)}`} tone={day >= 0 ? 'green' : 'rose'} delta={value - day ? (day / (value - day)) * 100 : null} />

@@ -77,4 +77,5 @@ export const ADDED_COLUMNS: [string, string, string][] = [
   ['category', 'archived', 'INTEGER NOT NULL DEFAULT 0'],
   ['card_spend', 'excluded', 'REAL NOT NULL DEFAULT 0'],
   ['month', 'note', "TEXT NOT NULL DEFAULT ''"],
+  ['holding', 'price_changed_at', "TEXT NOT NULL DEFAULT ''"],
 ];

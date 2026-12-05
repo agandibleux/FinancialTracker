@@ -54,7 +54,7 @@ export interface AccountBalance { id: number; person_id: number; type: AccountTy
 export interface Holding {
   id?: number; yahoo_symbol?: string | null; account_id: number; ticker: string; quote_symbol: string; info: string; sector: string;
   expense_ratio: number; yield_pct: number; shares: number; avg_price: number;
-  price: number; prev_close: number; price_date: string; target_pct: number;
+  price: number; prev_close: number; price_date: string; price_changed_at?: string; target_pct: number;
   usa: number; can: number; other_geo: number; stocks: number; bonds: number; other_cls: number;
 }
 
