@@ -123,7 +123,7 @@ export function Kpi({ label, value, num, hint, tone = 'indigo', icon: Icon, delt
         <p className="min-w-0 text-xs font-semibold uppercase leading-snug tracking-[0.1em] text-white/85">{label}</p>
         {Icon && <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 backdrop-blur-sm"><Icon size={18} /></span>}
       </div>
-      <p className="tabular num-xl mt-1.5 font-semibold tracking-[-0.03em]">{num != null ? <CountUp value={num} /> : value}</p>
+      <p className="tabular num-fit mt-1.5 whitespace-nowrap font-semibold tracking-[-0.03em]">{num != null ? <CountUp value={num} /> : value}</p>
       {spark && <Spark data={spark} color={t.line} height={30} className="mt-1.5 hidden sm:block" />}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         {delta != null && Number.isFinite(delta) && (

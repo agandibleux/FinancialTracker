@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, ChevronDown, Download, Minus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Download, Minus } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAccountHistory, useAccounts, usePeople } from '../api';
 import { accountHistoryCsv } from '../local/routes';
@@ -14,44 +14,75 @@ export default function Accounts() {
   const people = usePeople().data ?? [];
   const history = useAccountHistory().data ?? [];
 
-  const total = sum(accounts.map(a => a.balance));
-  const registered = sum(accounts.filter(a => ['TFSA', 'RRSP', 'FHSA'].includes(a.type)).map(a => a.balance));
-  const invested = sum(accounts.filter(a => isInvested(a.type)).map(a => a.balance));
+  const [day, setDay] = useState('');            // '' = latest
+  const [acct, setAcct] = useState('all');         // 'all' or an account id
 
   const owner = (pid: number) => people.find(p => p.id === pid)?.name ?? '';
   const label = (a: (typeof accounts)[number]) => `${a.type} · ${owner(a.person_id)}${a.name && a.name !== a.type ? ` · ${a.name}` : ''}`;
+  const visible = useMemo(() => (acct === 'all' ? accounts : accounts.filter(a => String(a.id) === acct)), [accounts, acct]);
 
   // Daily history: for every date, each account's latest snapshot on or before it (gaps carry forward).
   // Before an account's first snapshot we use that first balance, so adding an account later doesn't look like a jump.
-  const { series, dates } = useMemo(() => {
+  const { full, dates } = useMemo(() => {
     const dates = [...new Set(history.map(h => h.date))].sort();
-    const per = new Map(accounts.map(a => [a.id, history.filter(h => h.account_id === a.id).sort((x, y) => x.date.localeCompare(y.date))]));
-    const series = dates.map(d => {
+    const per = new Map(visible.map(a => [a.id, history.filter(h => h.account_id === a.id).sort((x, y) => x.date.localeCompare(y.date))]));
+    const full = dates.map(d => {
       const row: Record<string, number | string> = { name: d, total: 0 };
-      for (const a of accounts) {
+      for (const a of visible) {
         const snaps = per.get(a.id) ?? [];
         const last = [...snaps].reverse().find(h => h.date <= d) ?? snaps[0];
         row[label(a)] = last?.balance ?? 0; row.total = (row.total as number) + (last?.balance ?? 0);
       }
       return row;
     });
-    return { series, dates };
-  }, [history, accounts, people]);
+    return { full, dates };
+  }, [history, visible, people]);
+
+  // the selected day (latest snapshot on or before it); everything below is "as of" that day
+  const latest = dates[dates.length - 1] ?? '';
+  const eff = day ? ([...dates].reverse().find(d => d <= day) ?? dates[0] ?? '') : latest;
+  const atLatest = !day || eff === latest;
+  const series = useMemo(() => full.filter(r => (r.name as string) <= eff), [full, eff]);
+  const idx = dates.indexOf(eff);
+  const step = (n: number) => { const d = dates[idx + n]; if (d) setDay(d === latest ? '' : d); };
+  const row = series[series.length - 1];
+  const bal = (a: (typeof accounts)[number]) => (atLatest || !row ? a.balance : Number(row[label(a)]) || 0);
+
+  const total = sum(visible.map(bal));
+  const registered = sum(visible.filter(a => ['TFSA', 'RRSP', 'FHSA'].includes(a.type)).map(bal));
+  const invested = sum(visible.filter(a => isInvested(a.type)).map(bal));
   const growth = series.length > 1 ? (series[series.length - 1].total as number) - (series[0].total as number) : 0;
+  const fmtDay = (d: string) => (d ? parse(d).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader title="Accounts" subtitle="Balances and net worth. A snapshot of every account is saved automatically each day." />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label="Net worth" value={money(total)} tone="green" />
-        <Kpi label="Registered" hint="TFSA · RRSP · FHSA" value={money(registered)} tone="violet" />
-        <Kpi label="Invested" value={money(invested)} hint={`${total ? ((invested / total) * 100).toFixed(2) : 0}% of net worth · excl. cash & home`} tone="blue" />
-        <Kpi label="Change over history" value={`${growth >= 0 ? '+' : ''}${money(growth)}`} hint={`${dates.length} daily snapshot${dates.length === 1 ? '' : 's'}`} tone="amber" />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex items-center gap-1 rounded-2xl bg-slate-200/60 p-1">
+          <button aria-label="Previous day" disabled={idx <= 0} onClick={() => step(-1)} className="rounded-xl p-2 text-slate-600 hover:bg-white disabled:opacity-30"><ChevronLeft size={18} /></button>
+          <input type="date" value={eff} min={dates[0]} max={latest} onChange={e => setDay(e.target.value && e.target.value < latest ? e.target.value : '')}
+            className="rounded-xl bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 shadow-sm" />
+          <button aria-label="Next day" disabled={atLatest} onClick={() => step(1)} className="rounded-xl p-2 text-slate-600 hover:bg-white disabled:opacity-30"><ChevronRight size={18} /></button>
+        </div>
+        {!atLatest && <button className={btnGhost} onClick={() => setDay('')}>Latest</button>}
+        <select value={acct} onChange={e => setAcct(e.target.value)} aria-label="Account"
+          className="min-w-0 max-w-full rounded-2xl bg-slate-200/60 px-3 py-2.5 text-sm font-medium text-slate-900">
+          <option value="all">All accounts</option>
+          {accounts.map(a => <option key={a.id} value={a.id}>{label(a)}</option>)}
+        </select>
       </div>
 
-      <NetWorthChart series={series} accounts={accounts} label={label} />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Kpi label={acct === 'all' ? 'Net worth' : 'Balance'} value={money(total)} hint={atLatest ? undefined : `on ${fmtDay(eff)}`} tone="green" />
+        <Kpi label="Registered" hint="TFSA · RRSP · FHSA" value={money(registered)} tone="violet" />
+        <Kpi label="Invested" value={money(invested)} hint={`${total ? ((invested / total) * 100).toFixed(2) : 0}% of net worth · excl. cash & home`} tone="blue" />
+        <Kpi label="Change over history" value={`${growth >= 0 ? '+' : ''}${money(growth)}`} hint={`${series.length} daily snapshot${series.length === 1 ? '' : 's'}`} tone="amber" />
+      </div>
 
-      <DailyHistory series={series} accounts={accounts} label={label} />
+      <NetWorthChart series={series} accounts={visible} label={label} />
+
+      <DailyHistory series={series} accounts={visible} label={label} />
     </div>
   );
 }

@@ -118,6 +118,7 @@ input[type=checkbox] { accent-color: #1f5c44; width: 1rem; height: 1rem; }
 .tabular { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* numbers never leave their box: containers are size-queried, big figures scale to the container width */
 .cq { container-type: inline-size; min-width: 0; }
+.num-fit { font-size: min(2rem, 13cqi); line-height: 1.1; }
 .num-xl { font-size: clamp(1.5rem, 11cqi, 2rem); line-height: 1.05; }
 .num-hero { font-size: clamp(2.75rem, 17cqi, 6rem); line-height: 1; }
 .num-hero-c { font-size: clamp(2.5rem, 13cqi, 4.25rem); line-height: 1; }

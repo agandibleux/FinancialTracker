@@ -116,12 +116,12 @@ export default function Dashboard() {
         </section>
 
         <Card className="xl:col-span-4" title="Net worth" subtitle={accounts.length ? 'All your accounts' : 'Add accounts to track your wealth'} right={<Link to="/accounts" className="text-sm font-medium text-indigo-600 hover:underline">Manage</Link>}>
-          <p className="tabular display num-lg text-indigo-700"><CountUp value={netWorth} /></p>
+          <div className="cq"><p className="tabular display whitespace-nowrap text-indigo-700" style={{ fontSize: 'min(3rem, 11cqi)', lineHeight: 1.05 }}><CountUp value={netWorth} /></p></div>
           {byType.length === 0
             ? <Link to="/accounts" className={`${btnCls} mt-5`}>Add your accounts</Link>
             : <>
-              <div className="mt-3 flex items-center gap-4">
-                <div className="relative h-28 w-28 shrink-0">
+              <div className="mt-4 flex flex-col gap-4">
+                <div className="relative mx-auto h-32 w-32 shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart><Pie data={byType.map(({ t, v }) => ({ name: TYPE_LABEL[t], value: Math.max(v, 0) }))} dataKey="value" innerRadius="66%" outerRadius="100%" paddingAngle={3} cornerRadius={5} stroke="none">
                       {byType.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
@@ -129,8 +129,11 @@ export default function Dashboard() {
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p className="text-lg font-semibold leading-none text-slate-900">{byType.length}</p><p className="mt-0.5 text-[9px] uppercase tracking-widest text-slate-500">types</p></div></div>
                 </div>
-                <ul className="min-w-0 flex-1 space-y-1.5">{byType.map(({ t, v }, i) => (
-                  <li key={t} className="flex justify-between gap-2 text-xs"><span className="flex min-w-0 items-center gap-1.5 text-slate-600"><i className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} /><span className="truncate">{TYPE_LABEL[t]}</span><span className="text-slate-400">{((v / (netWorth || 1)) * 100).toFixed(2)}%</span></span><b className="tabular text-slate-900">{money(v)}</b></li>))}</ul>
+                <ul className="min-w-0 divide-y divide-slate-100">{byType.map(({ t, v }, i) => (
+                  <li key={t} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2 text-slate-600"><i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} /><span className="truncate">{TYPE_LABEL[t]}</span></span>
+                    <span className="tabular flex shrink-0 items-baseline gap-2 whitespace-nowrap"><b className="text-slate-900">{money(v)}</b><span className="w-14 text-right text-xs text-slate-400">{((v / (netWorth || 1)) * 100).toFixed(2)}%</span></span>
+                  </li>))}</ul>
               </div>
             </>}
         </Card>
