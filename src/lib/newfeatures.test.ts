@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { buildCheckIn, streak } from './checkin';
+import { goalStatus, type Goal } from './goals';
+import { findSubscriptions, summarize } from './subscriptions';
+import type { AnyExpense, Category, MonthSummary } from './types';
+
+const now = new Date(2026, 6, 15); // July 2026: complete months are up to June
+const mk = (month: number, spend: number, income = 5000): MonthSummary => ({ year: 2026, month, note: '', income, expenses: spend, fixed: 0, utility: 0, variable: 0, living: spend, predicted: income - spend, actual: null, to_cash: 0, to_investments: 0 });
+const months = [1, 2, 3, 4, 5, 6].map(m => mk(m, 2000));
+const cat = (id: number, name: string, kind: Category['kind']): Category => ({ id, name, kind, parent_id: null, counts_as_living: 1, default_amount: 0, archived: 0 });
+const cats = [cat(1, 'Rent', 'fixed'), cat(2, 'Phone', 'fixed'), cat(3, 'Food', 'variable')];
+const ex = (month: number, category_id: number, amount: number): AnyExpense => ({ year: 2026, month, category_id, amount });
+
+describe('subscriptions', () => {
+  const expenses = [1, 2, 3, 4, 5, 6].flatMap(m => [ex(m, 1, 1000), ex(m, 2, m === 6 ? 60 : 50)]);
+  const subs = findSubscriptions(months, expenses, cats, now);
+  it('lists only fixed and utility costs, biggest yearly first', () => {
+    expect(subs.map(s => s.name)).toEqual(['Rent', 'Phone']);
+    expect(subs[0].yearly).toBe(12000);
+  });
+  it('flags a price rise above 5% and a long steady price', () => {
+    expect(subs[1].raise?.pct).toBeCloseTo(20);
+    expect(subs[0].steady).toBe(6);
+  });
+  it('adds up what is marked to cancel', () => {
+    const s = summarize(subs, { 2: 'cancel', 1: 'keep' }, 2000);
+    expect(s.saveYearly).toBe(720);
+    expect(s.reviewed).toBe(2);
+  });
+});
+
+describe('goals', () => {
+  const g: Goal = { id: 'a', name: 'Trip', target: 1200, due: '2027-07', start: '2026-07', startAmount: 0, accountId: null, saved: 0 };
+  it('needs target / months left per month', () => {
+    const s = goalStatus(g, new Map(), now);
+    expect(s.monthsLeft).toBe(12);
+    expect(s.perMonth).toBe(100);
+    expect(s.state).toBe('on-track');
+  });
+  it('is behind when below the straight line, done at the target', () => {
+    const later = new Date(2027, 0, 10);
+    expect(goalStatus({ ...g, saved: 100 }, new Map(), later).state).toBe('behind');
+    expect(goalStatus({ ...g, saved: 1200 }, new Map(), later).state).toBe('done');
+  });
+  it('follows a linked account balance', () => {
+    expect(goalStatus({ ...g, accountId: 7 }, new Map([[7, 600]]), now).current).toBe(600);
+  });
+});
+
+describe('check-in', () => {
+  const expenses = [...[1, 2, 3, 4, 5].map(m => ex(m, 3, 500)), ex(6, 3, 800)];
+  const ci = buildCheckIn(months, expenses, cats, now)!;
+  it('reports the last finished month and its biggest mover', () => {
+    expect(ci.month).toBe(6);
+    expect(ci.movers[0].name).toBe('Food');
+    expect(ci.movers[0].delta).toBeCloseTo(300);
+    expect(ci.action?.perMonth).toBeCloseTo(300);
+  });
+  it('counts consecutive reviewed months', () => {
+    expect(streak(['2026-04', '2026-05', '2026-06', '2026-01'])).toBe(3);
+    expect(streak([])).toBe(0);
+  });
+});

@@ -2,7 +2,7 @@ import { sum } from './calc';
 import { isInvested, type AccountBalance, type AnyExpense, type Category, type MonthSummary } from './types';
 
 const lifeCost = (m: MonthSummary) => m.expenses - (m.one_off ?? 0);
-const savedOf = (m: MonthSummary) => m.actual ?? m.predicted;
+export const savedOf = (m: MonthSummary) => m.actual ?? m.predicted;
 
 /** Months that are over and have income: the only ones we can judge. */
 export function completeMonths(months: MonthSummary[], now = new Date()): MonthSummary[] {
