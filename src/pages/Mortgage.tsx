@@ -226,7 +226,11 @@ export default function Mortgage() {
   const impact = useChangeImpact(a);
   const [editing, setEditing] = useState<boolean | null>(null);
   const [beMode, setBeMode] = useState<'monthly' | 'lump'>('monthly');
-  const [tab, setTab] = useState<'now' | 'future' | 'simulate' | 'invest' | 'track' | 'renewal'>('now');
+  // four areas: what is real (overview, history), what is suggested (plan), and what-ifs (simulate, invest vs prepay, renewal)
+  const [area, setArea] = useState<'now' | 'track' | 'future' | 'whatif'>('now');
+  const [what, setWhat] = useState<'simulate' | 'invest' | 'renewal'>('simulate');
+  const tab: 'now' | 'track' | 'future' | 'simulate' | 'invest' | 'renewal' = area === 'whatif' ? what : area;
+  const isWhatIf = area === 'whatif';
   const open = editing ?? !a; // open for a first-time visitor, folded once you have numbers
 
   const chart = useMemo(() => {
@@ -351,12 +355,13 @@ export default function Mortgage() {
         <p key={i} className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b className="shrink-0">!</b><span><b>{c.title}.</b> {c.text}</span></p>
       ))}
 
-      <div className="space-y-2">
-        <Tabs tabs={[{ id: 'now' as const, label: 'Where I stand', icon: Activity }, { id: 'future' as const, label: 'Future plan', icon: PiggyBank }, { id: 'simulate' as const, label: 'Simulate', icon: SlidersHorizontal }, { id: 'invest' as const, label: 'Invest vs prepay', icon: Scale }, { id: 'track' as const, label: 'Track', icon: Activity }, { id: 'renewal' as const, label: 'Renewal', icon: CalendarCheck }]} value={tab} onChange={setTab} />
-        <p className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${tab === 'simulate' || tab === 'invest' || tab === 'renewal' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900'}`}>
-          <b>{tab === 'simulate' || tab === 'invest' || tab === 'renewal' ? 'What-if' : tab === 'future' ? 'Suggested' : 'Your real mortgage'}</b>
-          <span>{{ now: 'Your numbers as entered: the original schedule, what you pay today, and where it leads.', future: 'Ideas based on your numbers. Nothing changes until you choose to use one.', simulate: 'Play with extra payments and rates. Nothing here changes your saved plan.', invest: 'A comparison with assumed returns. Nothing here changes your saved plan.', renewal: 'Assumed renewal rates. Nothing here changes your saved plan.', track: 'What you actually paid, month by month.' }[tab]}</span>
+      <div className="space-y-3">
+        <Tabs tabs={[{ id: 'now' as const, label: 'Overview', icon: Activity }, { id: 'track' as const, label: 'My history', icon: CalendarCheck }, { id: 'future' as const, label: 'Suggested plan', icon: PiggyBank }, { id: 'whatif' as const, label: 'What-if', icon: SlidersHorizontal }]} value={area} onChange={setArea} />
+        <p className={`flex flex-wrap items-center gap-x-2 rounded-lg px-3 py-2 text-sm ${isWhatIf ? 'bg-amber-50 text-slate-800' : area === 'future' ? 'bg-sky-50 text-slate-800' : 'bg-emerald-50 text-slate-800'}`}>
+          <b>{isWhatIf ? 'What-if' : area === 'future' ? 'Suggested' : 'Real'}</b>
+          <span>{{ now: 'Your mortgage as entered: the original schedule, what you pay today, and where it leads.', track: 'What you actually paid, payment by payment. Log rate changes and extra payments here.', future: 'Ideas based on your numbers. Nothing changes until you choose to use one.', whatif: 'Try things out. Nothing here changes your saved plan.' }[area]}</span>
         </p>
+        {isWhatIf && <Segmented label="What to try" value={what} onChange={setWhat} items={[['simulate', 'Extra payments and rates'], ['invest', 'Invest vs prepay'], ['renewal', 'Renewal rates']]} />}
       </div>
 
       {tab === 'simulate' && <MortgageSimulator m={m} a={a} retEff={retEff} ret={ret} cash={{ state: cash.state, monthsCovered: cash.monthsCovered, targetMonths: cash.targetMonths }} worseDebts={worse.map(d => `${d.name || 'A debt'} at ${d.rate.toFixed(2)}%`)} />}
