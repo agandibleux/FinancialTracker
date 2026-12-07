@@ -109,7 +109,7 @@ const TILE: Record<Tone, { bg: string; glow: string; line: string }> = {
   violet: { bg: '#5d4630', glow: 'transparent', line: '#eadcc8' },
 };
 
-export function Kpi({ label, value, num, hint, tone = 'indigo', delta, goodWhenUp = true, spark }: {
+export function Kpi({ label, value, num, hint, tone = 'indigo', icon: Icon, delta, goodWhenUp = true, spark }: {
   label: string; value: string; hint?: string; tone?: Tone; icon?: LucideIcon;
   /** numeric value: counts up instead of showing `value` */ num?: number;
   /** % change vs reference; omit to hide */ delta?: number | null; goodWhenUp?: boolean; spark?: number[];
@@ -117,17 +117,20 @@ export function Kpi({ label, value, num, hint, tone = 'indigo', delta, goodWhenU
   const good = delta == null ? true : goodWhenUp ? delta >= 0 : delta <= 0;
   const t = TILE[tone];
   return (
-    <div className="cq card-fx rounded-xl border border-slate-300/50 bg-[var(--card)] p-4 sm:p-5">
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="tabular num-fit mt-1.5 whitespace-nowrap font-semibold tracking-[-0.03em] text-slate-900">{num != null ? <CountUp value={num} /> : value}</p>
-      {spark && <Spark data={spark} color={t.bg} height={30} className="mt-2 hidden sm:block" />}
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <div className="tile cq rounded-2xl p-3.5 text-white sm:p-4" style={{ background: t.bg, '--glow': t.glow, '--glow-strong': t.line + '99', boxShadow: 'none' } as React.CSSProperties}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 text-xs font-semibold uppercase leading-snug tracking-[0.1em] text-white/85">{label}</p>
+        {Icon && <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 backdrop-blur-sm"><Icon size={18} /></span>}
+      </div>
+      <p className="tabular num-fit mt-1.5 whitespace-nowrap font-semibold tracking-[-0.03em]">{num != null ? <CountUp value={num} /> : value}</p>
+      {spark && <Spark data={spark} color={t.line} height={30} className="mt-1.5 hidden sm:block" />}
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         {delta != null && Number.isFinite(delta) && (
-          <span className={`inline-flex items-center gap-1 font-semibold ${good ? 'text-emerald-700' : 'text-rose-700'}`}>
-            {delta >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(delta).toFixed(2)}%
+          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${good ? 'bg-white/25 text-white' : 'bg-black/25 text-white'}`}>
+            {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(delta).toFixed(2)}%
           </span>
         )}
-        {hint && <span className="text-slate-500">{hint}</span>}
+        {hint && <span className="text-white/80">{hint}</span>}
       </div>
     </div>
   );
