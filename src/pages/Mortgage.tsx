@@ -187,7 +187,7 @@ export default function Mortgage() {
   const best = a?.best ?? null;
   const [editing, setEditing] = useState<boolean | null>(null);
   const [beMode, setBeMode] = useState<'monthly' | 'lump'>('monthly');
-  const [tab, setTab] = useState<'plan' | 'simulate' | 'invest' | 'track' | 'renewal'>('plan');
+  const [tab, setTab] = useState<'now' | 'future' | 'simulate' | 'invest' | 'track' | 'renewal'>('now');
   const open = editing ?? !a; // open for a first-time visitor, folded once you have numbers
 
   const chart = useMemo(() => {
@@ -284,7 +284,7 @@ export default function Mortgage() {
       {/* the answer, first */}
       <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
         <i className="hero-grain" aria-hidden />
-        <p className="text-xs font-semibold text-[#b9cbbf]">Mortgage-free in</p>
+        <p className="text-sm font-medium text-[#b9cbbf]">Current plan: mortgage-free in</p>
         <div className="mt-3 flex items-center justify-between gap-4 sm:gap-8">
           <div className="min-w-0">
             <p className="display tabular text-[44px] leading-none sm:text-[68px]">{yrs(a.base.years)}</p>
@@ -295,7 +295,7 @@ export default function Mortgage() {
           )}
         </div>
         <div className="mt-6 grid gap-3 min-[480px]:grid-cols-3">
-          {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Best idea saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
+          {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
             <div key={l} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-3">
               <I size={18} className="shrink-0 text-[#e3a21a]" />
               <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular truncate text-lg font-semibold">{v}</p><p className="truncate text-xs text-[#b9cbbf]">{sub}</p></div>
@@ -308,14 +308,38 @@ export default function Mortgage() {
         <p key={i} className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b className="shrink-0">!</b><span><b>{c.title}.</b> {c.text}</span></p>
       ))}
 
-      <Tabs tabs={[{ id: 'plan' as const, label: 'Plan', icon: PiggyBank }, { id: 'simulate' as const, label: 'Simulate', icon: SlidersHorizontal }, { id: 'invest' as const, label: 'Invest vs prepay', icon: Scale }, { id: 'track' as const, label: 'Track', icon: Activity }, { id: 'renewal' as const, label: 'Renewal', icon: CalendarCheck }]} value={tab} onChange={setTab} />
+      <div className="space-y-2">
+        <Tabs tabs={[{ id: 'now' as const, label: 'Where I stand', icon: Activity }, { id: 'future' as const, label: 'Future plan', icon: PiggyBank }, { id: 'simulate' as const, label: 'Simulate', icon: SlidersHorizontal }, { id: 'invest' as const, label: 'Invest vs prepay', icon: Scale }, { id: 'track' as const, label: 'Track', icon: Activity }, { id: 'renewal' as const, label: 'Renewal', icon: CalendarCheck }]} value={tab} onChange={setTab} />
+        <p className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${tab === 'simulate' || tab === 'invest' || tab === 'renewal' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900'}`}>
+          <b>{tab === 'simulate' || tab === 'invest' || tab === 'renewal' ? 'What-if' : tab === 'future' ? 'Suggested' : 'Your real mortgage'}</b>
+          <span>{{ now: 'Your numbers as entered: the original schedule, what you pay today, and where it leads.', future: 'Ideas based on your numbers. Nothing changes until you choose to use one.', simulate: 'Play with extra payments and rates. Nothing here changes your saved plan.', invest: 'A comparison with assumed returns. Nothing here changes your saved plan.', renewal: 'Assumed renewal rates. Nothing here changes your saved plan.', track: 'What you actually paid, month by month.' }[tab]}</span>
+        </p>
+      </div>
 
       {tab === 'simulate' && <MortgageSimulator m={m} a={a} retEff={retEff} ret={ret} cash={{ state: cash.state, monthsCovered: cash.monthsCovered, targetMonths: cash.targetMonths }} worseDebts={worse.map(d => `${d.name || 'A debt'} at ${d.rate.toFixed(2)}%`)} />}
 
       {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} />}
 
-      {tab === 'plan' && (<>
+      {tab === 'now' && (<>
         <MortgageJourney a={a} best={best} m={m} />
+
+        <Card title="Balance over time" subtitle="Original schedule, current plan and suggested plan">
+          <div className="h-72">
+            <ResponsiveContainer>
+              <LineChart data={chart} margin={{ left: 0, right: 8, top: 8 }}>
+                <CartesianGrid stroke={GRID} vertical={false} />
+                <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={24} /><YAxis {...axis} tickFormatter={k} width={56} />
+                <Tooltip content={<ChartTooltip />} /><Legend />
+                {a?.ahead && <Line type="monotone" dataKey="Original plan" stroke="#9e9683" strokeWidth={2} dot={false} />}
+                <Line type="monotone" dataKey="Current plan" stroke="#1f5c44" strokeWidth={3} dot={false} />
+                {best && <Line type="monotone" dataKey="Best strategy" stroke="#e3a21a" strokeWidth={2} strokeDasharray="5 4" dot={false} />}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </>)}
+
+      {tab === 'future' && (<>
 
         <Card title="Your savings, split smartly" subtitle={bl.months >= 3 ? `You save about ${money(bl.saved, 0)} a month (average of your last ${bl.months} months)` : 'Needs 3 finished months of data'}>
           {split.saved > 0 ? (<>
@@ -374,21 +398,6 @@ export default function Mortgage() {
           <ul className="space-y-2 text-sm">{rest.map((c, i) => (
             <li key={i} className={`flex gap-3 rounded-xl p-3 ${c.tone === 'ok' ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100/70 text-slate-700'}`}><b className="shrink-0">{c.tone === 'ok' ? '✓' : 'i'}</b><span><b>{c.title}.</b> {c.text}</span></li>))}</ul>
         </Fold>}
-
-        <Card title="Balance over time" subtitle="What you owe, year by year">
-          <div className="h-72">
-            <ResponsiveContainer>
-              <LineChart data={chart} margin={{ left: 0, right: 8, top: 8 }}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={24} /><YAxis {...axis} tickFormatter={k} width={56} />
-                <Tooltip content={<ChartTooltip />} /><Legend />
-                {a?.ahead && <Line type="monotone" dataKey="Original plan" stroke="#cbd5e1" strokeWidth={2} dot={false} />}
-                <Line type="monotone" dataKey="Current plan" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 4" dot={false} />
-                {best && <Line type="monotone" dataKey="Best strategy" stroke="#1f5c44" strokeWidth={3} dot={false} />}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
       </>)}
 
       {tab === 'renewal' && (
