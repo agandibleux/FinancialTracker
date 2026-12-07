@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileSpreadsheet, Sheet } from 'lucide-react';
 import { toast } from '../lib/toast';
 import { btnGhost } from './ui';
+import { Btn } from './controls';
 
 /** Exports the whole tool (all data, holdings, spending, trends and the analysis pages) as one workbook with live formulas. */
 export default function ExportMenu() {
@@ -16,7 +17,7 @@ export default function ExportMenu() {
     finally { setBusy(false); }
   };
   return (<>
-    <button className={btnGhost} disabled={busy} onClick={() => run(false)}><FileSpreadsheet size={16} />{busy ? 'Preparing…' : 'Export all · Excel'}</button>
-    <button className={btnGhost} disabled={busy} onClick={() => run(true)}><Sheet size={16} />Google Sheets</button>
+    <Btn variant="secondary" disabled={busy} onClick={() => run(false)}><FileSpreadsheet size={16} />{busy ? 'Preparing…' : 'Export all · Excel'}</Btn>
+    <Btn variant="secondary" disabled={busy} onClick={() => run(true)}><Sheet size={16} />Google Sheets</Btn>
   </>);
 }

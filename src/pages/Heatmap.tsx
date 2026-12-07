@@ -6,6 +6,7 @@ import { heatmap, intensity, type HeatRow } from '../lib/lens';
 import { heatInsights, isSpike, volatility } from '../lib/outlook';
 import ExportMenu from '../components/ExportMenu';
 import { Card, EmptyState, PageHeader } from '../components/ui';
+import { Btn, IconBtn, Segmented } from '../components/controls';
 
 type Mode = 'row' | 'all';
 type Sort = 'total' | 'volatile' | 'name';
@@ -15,9 +16,7 @@ const heat = (t: number) => (t <= 0 ? 'rgba(148,163,184,.12)' : `rgba(${t > 0.75
 
 function Seg<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: readonly (readonly [T, string])[] }) {
   return (
-    <div className="inline-flex gap-1 rounded-xl bg-slate-200/60 p-1 text-xs font-semibold">
-      {items.map(([v, l]) => <button key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={`min-h-0 rounded-lg px-3 py-1.5 transition ${value === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{l}</button>)}
-    </div>
+    <Segmented label="View" value={value} onChange={onChange} items={items} />
   );
 }
 
@@ -27,7 +26,7 @@ function Detail({ r, i, months, onClear }: { r: HeatRow; i: number; months: { ye
     <div className="flex items-start justify-between gap-3">
       <p><b className="text-slate-900">{r.name}</b> · {label(months[i])}: <b className="tabular text-slate-900">{money(v)}</b>
         <span className="ml-1.5 text-slate-600">{Math.abs(d) < 1 ? 'right on its usual' : `${money(Math.abs(d), 0)} ${d > 0 ? 'above' : 'below'} its ${money(r.avg, 0)} usual`} · #{rank} of {r.cells.length} months{isSpike(v, r) ? ' · spike' : ''}</span></p>
-      <button onClick={onClear} aria-label="Clear selection" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white hover:text-slate-700"><X size={15} /></button>
+      <IconBtn onClick={onClear} aria-label="Clear selection"><X size={15} /></IconBtn>
     </div>
   );
 }
@@ -43,7 +42,7 @@ export default function Heatmap() {
   const h = useMemo(() => heatmap(months, expenses, cats, span), [months, expenses, cats, span]);
 
   if (h.months.length < 3 || !h.rows.length) return (
-    <div className="space-y-6"><PageHeader title="Spending heatmap" subtitle="Every category, every month, one glance." />
+    <div className="space-y-6"><PageHeader title="Spending heatmap" />
       <EmptyState title="Not enough history yet" text="Log at least 3 finished months with expenses." /></div>
   );
 
@@ -62,11 +61,11 @@ export default function Heatmap() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Spending heatmap" subtitle="Every category, every month. Darker means more money. Tap a square to see how it compares with the usual."
+      <PageHeader title="Spending heatmap"
         actions={<ExportMenu />} />
 
-      <section className="hero-ink rounded-3xl p-5 sm:p-7">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">Last {h.months.length} months · {h.rows.length} categories</p>
+      <section className="hero-ink rounded-xl p-5 sm:p-7">
+        <p className="text-xs font-semibold text-white/70">Last {h.months.length} months · {h.rows.length} categories</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div><p className="display tabular text-4xl leading-none sm:text-5xl">{money(ins.grand / h.months.length, 0)}<span className="ml-2 text-lg text-white/70">/ month</span></p>
             <p className="mt-2 max-w-md text-sm text-white/80"><b className="text-white">{ins.biggest.name}</b> is the biggest slice at {(ins.biggestShare * 100).toFixed(0)}% of what is shown.
@@ -80,7 +79,7 @@ export default function Heatmap() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {facts.map(({ Icon, tone, title, big, text }) => (
           <div key={title} className="rounded-2xl border border-slate-300/60 bg-[var(--card)] p-4">
-            <div className="flex items-center gap-2"><span className={`grid h-8 w-8 place-items-center rounded-lg ${tone}`}><Icon size={16} /></span><p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{title}</p></div>
+            <div className="flex items-center gap-2"><span className={`grid h-8 w-8 place-items-center rounded-lg ${tone}`}><Icon size={16} /></span><p className="text-xs font-semibold text-slate-500">{title}</p></div>
             <p className="mt-2 truncate text-lg font-semibold tracking-tight text-slate-900">{big}</p>
             <p className="text-xs leading-snug text-slate-500">{text}</p>
           </div>

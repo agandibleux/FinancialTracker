@@ -6,6 +6,7 @@ import { baseline } from '../lib/freedom';
 import { useKv } from '../lib/kvStore';
 import { findSubscriptions, summarize, type SubMark } from '../lib/subscriptions';
 import { Badge, Card, EmptyState, Kpi, PageHeader, Spark } from '../components/ui';
+import { Btn } from '../components/controls';
 
 export default function Subscriptions() {
   const months = useMonths().data ?? [];
@@ -18,13 +19,13 @@ export default function Subscriptions() {
   const toggle = (id: number, m: SubMark) => { const next = { ...marks }; if (next[id] === m) delete next[id]; else next[id] = m; setMarks(next); };
 
   if (!subs.length) return (
-    <div className="space-y-4 sm:space-y-6"><PageHeader title="Subscriptions" subtitle="The costs that repeat every month, and what they add up to in a year." />
+    <div className="space-y-4 sm:space-y-6"><PageHeader title="Subscriptions" />
       <EmptyState title="Nothing recurring yet" text="Log at least 3 finished months with fixed costs or utilities and they show up here." /></div>
   );
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Subscriptions" subtitle="Your fixed costs and utilities: what repeats every month and what it adds up to in a year." />
+      <PageHeader title="Subscriptions" />
       <div className="grid grid-cols-1 gap-3 min-[560px]:grid-cols-3 sm:gap-5">
         <Kpi label="Recurring per month" value={money(sum.monthly)} hint={`${subs.length} costs`} tone="indigo" icon={Repeat} />
         <Kpi label="Per year" value={money(sum.yearly)} hint={sum.share ? `${sum.share.toFixed(0)}% of your monthly spending` : undefined} tone="amber" icon={Repeat} />
@@ -54,10 +55,8 @@ export default function Subscriptions() {
                 <div className="mt-3 flex items-center gap-3">
                   <div className="w-24 shrink-0 sm:w-40"><Spark data={s.series} color="#1f5c44" height={28} /></div>
                   <div className="ml-auto grid grid-cols-2 gap-2">
-                    <button onClick={() => toggle(s.id, 'keep')} aria-pressed={mark === 'keep'}
-                      className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition active:scale-[.98] ${mark === 'keep' ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}><Check size={15} />Keep</button>
-                    <button onClick={() => toggle(s.id, 'cancel')} aria-pressed={mark === 'cancel'}
-                      className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition active:scale-[.98] ${mark === 'cancel' ? 'border-rose-600 bg-rose-50 text-rose-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}><X size={15} />Cancel</button>
+                    <Btn variant={mark === 'keep' ? 'primary' : 'secondary'} size="sm" onClick={() => toggle(s.id, 'keep')} aria-pressed={mark === 'keep'}><Check size={15} />Keep</Btn>
+                    <Btn variant={mark === 'cancel' ? 'primary' : 'secondary'} size="sm" onClick={() => toggle(s.id, 'cancel')} aria-pressed={mark === 'cancel'}><X size={15} />Cancel</Btn>
                   </div>
                 </div>
               </li>

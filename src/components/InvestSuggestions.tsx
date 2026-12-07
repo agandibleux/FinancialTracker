@@ -7,6 +7,7 @@ import { enrich, type Row } from '../lib/portfolio';
 import { CASH_TICKER, CLS_KEYS, CLS_LABEL, GEO_KEYS, GEO_LABEL, isCash, mixOf, mixValue, newAvgPrice, suggestBuys, suggestBuysMix, type Mix, type MixDim, type Suggestion } from '../lib/rebalance';
 import { Card, MoneyInput, btnCls } from './ui';
 import type { AccountBalance as Account, Holding } from '../lib/types';
+import { Btn } from './controls';
 
 const appliedKey = (y: number, m: number, a: number) => `invest-applied-${y}-${m}-${a}`;
 const isApplied = (y: number, m: number, a: number) => { try { return localStorage.getItem(appliedKey(y, m, a)) === '1'; } catch { return false; } };
@@ -83,10 +84,10 @@ function AccountBuys({ item, holdings, rows, sug, year, month, locked }: { item:
   const priceDate = mine.map(h => h.price_date).filter(Boolean).sort().pop();
   const total = amount + existingCash;
   const COLS = 'md:grid-cols-[minmax(0,1.3fr)_6.5rem_6rem_8rem_minmax(0,1.5fr)]';
-  const lbl = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400';
+  const lbl = 'text-xs font-semibold text-slate-400';
 
   return (
-    <section className="rounded-3xl border border-slate-200/70 bg-white/95 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+    <section className="rounded-xl border border-slate-200/70 bg-white/95 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h3 className="truncate text-base font-semibold text-slate-900">{label}</h3>
@@ -119,8 +120,8 @@ function AccountBuys({ item, holdings, rows, sug, year, month, locked }: { item:
           <div className="mt-3 flex justify-end gap-2">
             {!idealOk && idealSum > 0 && <button type="button" className="rounded-xl bg-white px-3 py-2 text-sm font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50" onClick={balance}>Scale to 100%</button>}
             {idealDirty && <button type="button" className="rounded-xl px-3 py-2 text-sm text-slate-500 hover:bg-white" onClick={() => setIdeal({})}>Reset</button>}
-            <button type="button" className={btnCls} disabled={!idealDirty || !idealOk || saveIdeal.isPending} title={idealOk ? undefined : 'Ideal % must add up to 100% before saving'}
-              onClick={() => saveIdeal.mutate(held.filter(h => idealOf(h) !== h.target_pct).map(h => ({ ...h, target_pct: idealOf(h) })), { onSuccess: () => setIdeal({}) })}>{saveIdeal.isPending ? 'Saving…' : 'Save ideal %'}</button>
+            <Btn type="button" variant="primary" disabled={!idealDirty || !idealOk || saveIdeal.isPending} title={idealOk ? undefined : 'Ideal % must add up to 100% before saving'}
+              onClick={() => saveIdeal.mutate(held.filter(h => idealOf(h) !== h.target_pct).map(h => ({ ...h, target_pct: idealOf(h) })), { onSuccess: () => setIdeal({}) })}>{saveIdeal.isPending ? 'Saving…' : 'Save ideal %'}</Btn>
           </div>
         </div>
       )}
@@ -179,15 +180,15 @@ function AccountBuys({ item, holdings, rows, sug, year, month, locked }: { item:
           <span className="flex items-center gap-3 text-sm">
             <span className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700"><Check size={15} />Added to holdings</span>
             <Link to="/portfolio" className="font-medium text-indigo-600 underline">Portfolio</Link>
-            <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600" onClick={undoMark}>undo mark</button>
+            <Btn variant="ghost" size="sm" type="button" onClick={undoMark}>undo mark</Btn>
           </span>
         ) : (
           locked ? (
           <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-slate-500">
-            <button className={`${btnCls} cursor-not-allowed opacity-40`} disabled title="Close this month on the Monthly entry first">Add to holdings</button>
+            <Btn variant="primary" className="cursor-not-allowed opacity-40" disabled title="Close this month on the Monthly entry first">Add to holdings</Btn>
             <span>Locked until {MONTHS[month - 1]} is closed. <Link to={`/month?y=${year}&m=${month}`} className="font-medium text-indigo-600 underline">Record what you invested</Link></span>
           </span>
-        ) : <button className={btnCls} onClick={apply} disabled={save.isPending || (!lines.length && cash === existingCash)}>{save.isPending ? 'Saving…' : 'Add to holdings'}</button>
+        ) : <Btn variant="primary" onClick={apply} disabled={save.isPending || (!lines.length && cash === existingCash)}>{save.isPending ? 'Saving…' : 'Add to holdings'}</Btn>
         )}
       </footer>
     </section>
@@ -253,7 +254,7 @@ function MixPanel({ step, title, hint, keys, labels, pref, setPref, before, afte
         {missing.length > 0 && <p className="mt-2 text-amber-700">Not counted (no holdings entered): {missing.map(m => `${m.name} ${money(m.value)}`).join(', ')}. Add its holdings on the ETF page so it is included.</p>}
       </details>
       {over && <p className="mt-2 text-xs text-amber-700">The first two can't add up to more than 100%.</p>}
-      <div className="mt-2 flex justify-end"><button type="button" className="text-xs text-indigo-600 underline" onClick={() => setPref({ ...pref, a: Math.round(before[keys[0]]), b: Math.round(before[keys[1]]) })}>use my current mix</button></div>
+      <div className="mt-2 flex justify-end"><Btn variant="ghost" size="sm" type="button" onClick={() => setPref({ ...pref, a: Math.round(before[keys[0]]), b: Math.round(before[keys[1]]) })}>use my current mix</Btn></div>
     </div>
   );
 }

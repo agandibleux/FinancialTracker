@@ -7,6 +7,7 @@ import { addMonths, ageOn, baseline, coastNumber, fiNumber, fmtDuration, monthsT
 import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
 import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs } from '../components/ui';
+import { Btn, IconBtn, Segmented } from '../components/controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const k = (v: number) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${(v / 1000).toFixed(2)}k`);
@@ -31,7 +32,7 @@ const QUICK_AGES = [45, 50, 55, 60, 65];
 function Stat({ label, value, sub, tone = 'text-slate-900' }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
     <div className="rounded-2xl border border-slate-300/60 bg-[var(--card)] p-3.5 sm:p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">{label}</p>
+      <p className="text-xs font-semibold text-slate-500">{label}</p>
       <p className={`display tabular mt-1 text-[26px] leading-none sm:text-3xl ${tone}`}>{value}</p>
       {sub && <p className="mt-1.5 text-xs text-slate-500">{sub}</p>}
     </div>
@@ -42,7 +43,7 @@ function Lever({ icon: Icon, title, big, text }: { icon: LucideIcon; title: stri
   return (
     <li className="flex gap-3 rounded-2xl border border-slate-300/60 bg-[var(--card)] p-3.5 sm:p-4">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#10281f] text-[#e3a21a]"><Icon size={19} /></span>
-      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{title}</p>
+      <div className="min-w-0"><p className="text-xs font-semibold text-slate-500">{title}</p>
         <p className="display tabular mt-0.5 text-xl leading-tight text-slate-900">{big}</p><p className="mt-0.5 text-sm leading-snug text-slate-600">{text}</p></div>
     </li>
   );
@@ -69,7 +70,7 @@ function BirthField({ value, onChange, age }: { value: string; onChange: (v: str
     if (v) onChange(v); else if (!next.y && !next.m && !next.d) onChange('');
   };
   const incomplete = !joined(f) && (f.y || f.m || f.d);
-  const box = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f5c44] focus:ring-4 focus:ring-[#1f5c44]/15';
+  const box = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 transition placeholder:text-slate-400 focus:border-[#1f5c44] focus:ring-4 focus:ring-[#1f5c44]/15';
   return (
     <div className="rounded-2xl border border-slate-300/60 bg-slate-50/60 p-4 sm:p-5">
       <div className="flex items-center gap-3">
@@ -79,13 +80,13 @@ function BirthField({ value, onChange, age }: { value: string; onChange: (v: str
         {age != null && <span className="shrink-0 rounded-full bg-[#10281f] px-3 py-1.5 text-sm font-semibold text-[#f6f1e4]"><span className="tabular">{age.toFixed(1)}</span> yrs</span>}
       </div>
       <div className="mt-4 grid grid-cols-[minmax(0,1.6fr)_minmax(0,.8fr)_minmax(0,1fr)] gap-2.5 sm:max-w-lg">
-        <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">Month</span>
+        <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Month</span>
           <select value={f.m} onChange={e => set({ m: e.target.value })} className={`${box} appearance-none bg-[length:16px] bg-[right_.75rem_center] bg-no-repeat pr-8`}
             style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}>
             <option value="">Month</option>{MONTH_NAMES.map((n, i) => <option key={n} value={String(i + 1)}>{n}</option>)}</select></label>
-        <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">Day</span>
+        <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Day</span>
           <input inputMode="numeric" autoComplete="bday-day" maxLength={2} placeholder="DD" value={f.d} onChange={e => set({ d: e.target.value.replace(/\D/g, '') })} className={`${box} tabular text-center`} /></label>
-        <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">Year</span>
+        <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-500">Year</span>
           <input inputMode="numeric" autoComplete="bday-year" maxLength={4} placeholder="YYYY" value={f.y} onChange={e => set({ y: e.target.value.replace(/\D/g, '') })} className={`${box} tabular text-center`} /></label>
       </div>
       {incomplete && <p className="mt-2 text-xs text-amber-700">Enter a full, valid date in the past to save it.</p>}
@@ -118,31 +119,26 @@ function RetireCard(p: { invested: number; monthly: number; income: number; annu
       <div className="hero-ink p-4 sm:p-7">
         <i className="hero-grain" aria-hidden />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">Retire at the age you choose</p>
+          <p className="text-xs font-semibold text-[#b9cbbf]">Retire at the age you choose</p>
           {v && <span className="rounded-full px-3 py-1 text-xs font-semibold text-white sm:text-sm" style={{ background: v.color, boxShadow: '0 0 0 1px rgba(255,255,255,.25) inset' }}>{v.label}</span>}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-4 sm:gap-8">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <button type="button" aria-label="One year earlier" onClick={() => setRetireAge(retireAge - 1)} className="grid h-11 w-11 place-items-center rounded-full bg-white/12 transition active:scale-95 hover:bg-white/20"><Minus size={18} /></button>
+              <IconBtn type="button" aria-label="One year earlier" onClick={() => setRetireAge(retireAge - 1)}><Minus size={18} /></IconBtn>
               <p className="display tabular text-[64px] leading-none sm:text-[88px]" aria-live="polite">{retireAge}</p>
-              <button type="button" aria-label="One year later" onClick={() => setRetireAge(retireAge + 1)} className="grid h-11 w-11 place-items-center rounded-full bg-white/12 transition active:scale-95 hover:bg-white/20"><Plus size={18} /></button>
+              <IconBtn type="button" aria-label="One year later" onClick={() => setRetireAge(retireAge + 1)}><Plus size={18} /></IconBtn>
             </div>
             <p className="mt-1 text-sm text-[#b9cbbf]">{plan && age != null ? <>in <b className="text-[#f6f1e4]">{plan.yearsLeft.toFixed(1)} years</b>, around {new Date().getFullYear() + Math.round(plan.yearsLeft)}</> : 'years old'}</p>
           </div>
           <HeroRing pct={Math.min(100, pct)} size={112} stroke={11} className="sm:scale-[1.2] sm:origin-right">
-            <div><p className="tabular text-2xl font-semibold leading-none">{plan ? `${Math.round(pct)}%` : '–'}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#b9cbbf]">funded</p></div>
+            <div><p className="tabular text-2xl font-semibold leading-none">{plan ? `${Math.round(pct)}%` : '–'}</p><p className="mt-1 text-xs text-[#b9cbbf]">funded</p></div>
           </HeroRing>
         </div>
 
         <input type="range" aria-label="Retire at age" min={30} max={75} step={1} value={retireAge} onChange={e => setRetireAge(+e.target.value)} className="mt-5 w-full accent-[#e3a21a]" />
-        <div className="mt-2 flex flex-wrap gap-2">
-          {QUICK_AGES.map(a => (
-            <button key={a} type="button" onClick={() => setRetireAge(a)} aria-pressed={retireAge === a}
-              className={`min-h-9 rounded-full px-4 text-sm font-semibold transition active:scale-95 ${retireAge === a ? 'bg-[#e3a21a] text-[#10281f]' : 'bg-white/12 text-[#f6f1e4] hover:bg-white/20'}`}>{a}</button>
-          ))}
-        </div>
+        <Segmented className="mt-2" label="Retire at age" value={retireAge} onChange={setRetireAge} items={QUICK_AGES.map(a => [a, String(a)] as const)} />
         {plan && v && <p className="mt-4 text-[15px] leading-relaxed text-[#e5ece7]">{v.text}</p>}
       </div>
 
@@ -222,7 +218,7 @@ export default function Freedom() {
   const [openDials, setOpenDials] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
 
   if (b.months < 3 || b.spend <= 0) return (
-    <div className="space-y-6"><PageHeader title="Freedom clock" subtitle="How long until your investments can pay for your life." />
+    <div className="space-y-6"><PageHeader title="Freedom clock" />
       <EmptyState title="Not enough history yet" text="Log at least 3 finished months of income and spending and your clock starts ticking." /></div>
   );
 
@@ -260,7 +256,7 @@ export default function Freedom() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Freedom clock" subtitle="Two views of the same question: when can your money pay for your life, and does your chosen retirement age work?"
+      <PageHeader title="Freedom clock"
         actions={<ExportMenu />} />
 
       <Tabs tabs={[{ id: 'clock' as Tab, label: 'Freedom clock', icon: Hourglass }, { id: 'plan' as Tab, label: 'My retirement plan', icon: Flag }]} value={tab} onChange={setTab} />
@@ -293,14 +289,14 @@ export default function Freedom() {
         {/* hero: the day money can pay for your life */}
         <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
           <i className="hero-grain" aria-hidden />
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">Your freedom day</p>
+          <p className="text-xs font-semibold text-[#b9cbbf]">Your freedom day</p>
           <div className="mt-3 flex items-center justify-between gap-4 sm:gap-8">
             <div className="min-w-0">
               <p className="display tabular text-[48px] leading-none sm:text-[72px]">{fmtDuration(m)}</p>
               <p className="mt-2 text-base text-[#b9cbbf]">{date ? <>from now, around <b className="text-[#f6f1e4]">{date.toLocaleString('en-CA', { month: 'long', year: 'numeric' })}</b></> : 'Raise your savings or return to get there.'}</p>
             </div>
             <HeroRing pct={progress * 100} size={112} stroke={11} className="sm:scale-[1.2] sm:origin-right">
-              <div><p className="tabular text-2xl font-semibold leading-none">{Math.round(progress * 100)}%</p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#b9cbbf]">of the way</p></div>
+              <div><p className="tabular text-2xl font-semibold leading-none">{Math.round(progress * 100)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">of the way</p></div>
             </HeroRing>
           </div>
           <div className="mt-6 grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
@@ -309,7 +305,7 @@ export default function Freedom() {
               return (
                 <div key={l as string} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-3">
                   <I size={18} className="shrink-0 text-[#e3a21a]" />
-                  <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">{l as string}</p><p className="tabular truncate text-lg font-semibold">{v as string}</p></div>
+                  <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l as string}</p><p className="tabular truncate text-lg font-semibold">{v as string}</p></div>
                 </div>
               );
             })}

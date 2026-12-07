@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Copy, Info, Sparkles, Target } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, Copy, Info, Target } from 'lucide-react';
 import { useAccounts, useMonth, useMonths, usePeople, useRooms, useSave, useSettings } from '../api';
 import { MONTHS, money, sum } from '../lib/calc';
 import { emergencyStatus } from '../lib/emergency';
@@ -10,6 +10,7 @@ import InvestSuggestions from '../components/InvestSuggestions';
 import { allocate, planRoom, splitToAccounts, type RoomRowOut } from '../lib/allocation';
 import { ACCOUNT_META, REGISTERED, isInvested, type AccountType, type Room } from '../lib/types';
 import { Badge, COLORS, Card, ChartTooltip, CountUp, EmptyState, HeroRing, MoneyInput, MonthNav, PageHeader, btnCls, btnGhost } from '../components/ui';
+import { Btn } from '../components/controls';
 
 /** Fill order when savings can't cover everything: closest-to-home goal first, then tax-free, then tax-deferred. */
 const PRIORITY: AccountType[] = ['FHSA', 'TFSA', 'RRSP'];
@@ -133,8 +134,8 @@ export default function Allocation() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Allocation" subtitle="Decide where your savings go: fill your TFSA, RRSP and FHSA room over the year, then split each month's money across your accounts."
-        actions={tab === 'year' ? <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-400">Plan year
+      <PageHeader title="Allocation"
+        actions={tab === 'year' ? <label className="flex items-center gap-2 text-xs font-semibold text-slate-400">Plan year
           <select className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-slate-900" value={year} onChange={e => setYear(Number(e.target.value))} aria-label="Plan year">
             {yearOptions.map(y => <option key={y} value={y}>{y === thisYear ? `This year · ${y}` : y === thisYear + 1 ? `Next year · ${y}` : y}</option>)}
           </select></label>
@@ -163,13 +164,13 @@ export default function Allocation() {
 
       {tab === 'year' && (<>
       {/* hero */}
-      <section className="hero-ink rounded-3xl p-5 sm:p-8">
+      <section className="hero-ink rounded-xl p-5 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
           <HeroRing pct={noRoom ? 0 : plan.pctFilled} size={148} stroke={13}>
             <div><p className="tabular text-3xl font-semibold tracking-tight">{noRoom ? '—' : `${plan.pctFilled.toFixed(2)}%`}</p><p className="text-xs text-white/70">already used</p></div>
           </HeroRing>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">{year} contribution room · {monthsLabel}</p>
+            <p className="text-xs font-semibold text-white/70">{year} contribution room · {monthsLabel}</p>
             <h2 className="display mt-2 text-4xl leading-[1.05] sm:text-5xl">{headline}</h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80">
               {noRoom ? `Enter your TFSA, RRSP and FHSA room for ${year} below. Everything else is calculated for you.`
@@ -200,8 +201,8 @@ export default function Allocation() {
         <div className="lg:col-span-3">
           <Card title={`Your ${year} room`} subtitle="Copy it from CRA My Account. Contributed = already put in this year."
             right={<div className="flex gap-2">
-              {prevYearHasData && noRoom && <button className={btnGhost} onClick={copyFromPrev}><Copy size={14} />Copy {year - 1}</button>}
-              <button className={btnCls} onClick={save} disabled={!dirty || saveRooms.isPending}>{saveRooms.isPending ? 'Saving…' : dirty ? 'Save room' : 'Saved'}</button>
+              {prevYearHasData && noRoom && <Btn variant="secondary" onClick={copyFromPrev}><Copy size={14} />Copy {year - 1}</Btn>}
+              <Btn variant="primary" onClick={save} disabled={!dirty || saveRooms.isPending}>{saveRooms.isPending ? 'Saving…' : dirty ? 'Save room' : 'Saved'}</Btn>
             </div>}>
             {people.length === 0 ? (
               <EmptyState title="Add people first" text="Contribution room is tracked per person." action={<Link to="/settings" className={btnCls}>Open settings</Link>} />
@@ -209,7 +210,7 @@ export default function Allocation() {
               <div className="space-y-5">
                 {people.map(p => (
                   <div key={p.id}>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-400">{p.name}</p>
+                    <p className="mb-2 text-xs font-semibold text-slate-400">{p.name}</p>
                     <div className="space-y-2">
                       {REGISTERED.map(t => {
                         const v = draft.get(k(p.id, t)) ?? { room: 0, contributed: 0 };
@@ -262,7 +263,7 @@ export default function Allocation() {
                 ))}
               </ol>
             )}
-            {!isThis && !noRoom && <p className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-500"><Sparkles size={14} className="mt-0.5 shrink-0" />The {year} plan only counts savings that the earlier years' plans don't already use.</p>}
+            {!isThis && !noRoom && <p className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">The {year} plan only counts savings that the earlier years' plans don't already use.</p>}
           </Card>
       <p className="px-1 text-xs text-slate-400">Confirm official limits and carry-forward in CRA My Account. This tool only uses the numbers you enter.</p>
 
@@ -300,7 +301,7 @@ export default function Allocation() {
         ) : (<>
         <div className="mb-4 flex items-center gap-3 text-sm">Amount to place
           <div className="w-40"><MoneyInput value={amt} onChange={setAmount} /></div>
-          {amount != null && <button className="text-xs text-slate-500 underline" onClick={() => setAmount(null)}>reset to {sel?.actual != null ? 'actual' : 'predicted'}</button>}
+          {amount != null && <Btn variant="ghost" size="sm" onClick={() => setAmount(null)}>reset to {sel?.actual != null ? 'actual' : 'predicted'}</Btn>}
         </div>
         <div className="grid items-center gap-4 md:grid-cols-2">
           <ResponsiveContainer width="100%" height={200}>
@@ -318,7 +319,7 @@ export default function Allocation() {
                 <b className="tabular">{money(l.amount)}</b>
               </li>
             ))}
-            {rec && rec.unallocated > 0.5 && <li className="text-amber-600">{money(rec.unallocated)} unallocated — all rooms are full; consider the savings account.</li>}
+            {rec && rec.unallocated > 0.5 && <li className="text-amber-600">{money(rec.unallocated)} unallocated. All rooms are full; consider the savings account.</li>}
           </ul>
         </div>
         {nonreg.length > 1 && (
@@ -367,7 +368,7 @@ function AccountCard({ r }: { r: RoomRowOut }) {
   const pct = (n: number) => `${Math.min(100, (n / r.room) * 100)}%`;
   const tone = r.status === 'maxed' ? 'green' : r.status === 'on-track' ? 'indigo' : 'amber';
   return (
-    <div className="rounded-3xl border border-slate-200/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
+    <div className="rounded-xl border border-slate-200/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{t}</p>

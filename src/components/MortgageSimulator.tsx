@@ -7,6 +7,7 @@ import type { InvestReturns } from '../lib/investReturns';
 import { FREQ, NO_COMBO, compareCombo, runCombo, termLeft, type Analysis, type Combo, type MortgageInputs } from '../lib/mortgage';
 import { recommend } from '../lib/mortgageAdvice';
 import { Card, ChartTooltip, GRID, btnGhost } from './ui';
+import { Btn } from './controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const yrs = (y: number) => fmtDuration(Math.round(y * 12)) || '0 mo';
@@ -50,7 +51,7 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
   const bars = ret.years.map(y => ({ name: String(y.year) + (y.partial ? '*' : ''), Return: +y.returnPct.toFixed(2), partial: y.partial }));
 
   return (<>
-    <Card title="Try your own plan" subtitle="Move the sliders. Nothing is saved to your mortgage until you decide to do it with your lender." right={any && <button className={btnGhost} onClick={() => { setC(NO_COMBO); localStorage.removeItem(KEY); }}><RotateCcw size={14} />Reset</button>}>
+    <Card title="Try your own plan" subtitle="Move the sliders. Nothing is saved to your mortgage until you decide to do it with your lender." right={any && <Btn variant="secondary" onClick={() => { setC(NO_COMBO); localStorage.removeItem(KEY); }}><RotateCcw size={14} />Reset</Btn>}>
       <div className="grid gap-5 sm:grid-cols-2">
         <Slider label="Extra every month" value={c.extraMonthly} min={0} max={3000} step={25} onChange={v => put({ extraMonthly: v })} fmt={v => money(v, 0)} hint="Added to each regular payment" />
         <Slider label="Lump sum every year" value={c.lumpYearly} min={0} max={50000} step={500} onChange={v => put({ lumpYearly: v })} fmt={v => money(v, 0)} hint="Bonus or tax refund, paid at each year end" />
@@ -59,20 +60,20 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
       </div>
       {accelOk && <label className="mt-4 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={c.accel} onChange={e => put({ accel: e.target.checked })} /><span>Switch to accelerated bi-weekly<span className="block text-xs text-slate-500">Half your monthly payment every 2 weeks: one extra monthly payment a year</span></span></label>}
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
-        <span className="self-center text-xs font-semibold uppercase tracking-wide text-slate-500">Quick start</span>
-        <button className={btnGhost} onClick={() => put({ extraMonthly: m.budget })}>My {money(m.budget, 0)} budget</button>
-        <button className={btnGhost} onClick={() => put({ lumpYearly: m.lumpPerYear > 0 ? m.lumpPerYear : Math.round(m.budget * 12 / 500) * 500 })}>My yearly lump sum</button>
-        <button className={btnGhost} onClick={() => put({ extraMonthly: 200, lumpYearly: 2000, accel: accelOk })}>Small mix</button>
+        <span className="self-center text-xs font-semibold text-slate-500">Quick start</span>
+        <Btn variant="secondary" onClick={() => put({ extraMonthly: m.budget })}>My {money(m.budget, 0)} budget</Btn>
+        <Btn variant="secondary" onClick={() => put({ lumpYearly: m.lumpPerYear > 0 ? m.lumpPerYear : Math.round(m.budget * 12 / 500) * 500 })}>My yearly lump sum</Btn>
+        <Btn variant="secondary" onClick={() => put({ extraMonthly: 200, lumpYearly: 2000, accel: accelOk })}>Small mix</Btn>
       </div>
     </Card>
 
     <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
       <i className="hero-grain" aria-hidden />
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">With your plan</p>
+      <p className="text-xs font-semibold text-[#b9cbbf]">With your plan</p>
       <div className="mt-2 grid gap-4 sm:grid-cols-3">
-        <div><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">Mortgage-free</p><p className="display tabular text-4xl">{when(sim.res.years)}</p><p className="text-sm text-[#cfe6d8]">{any ? `${yrs(sooner)} sooner` : 'same as now'}</p></div>
-        <div><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">Interest saved</p><p className="display tabular text-4xl">{money(saved, 0)}</p><p className="text-sm text-[#cfe6d8]">{money(sim.res.interest, 0)} still to pay</p></div>
-        <div><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">It costs you</p><p className="display tabular text-4xl">{money(sim.extraPerYear / 12, 0)}</p><p className="text-sm text-[#cfe6d8]">more a month{c.lumpNow > 0 ? `, plus ${money(c.lumpNow, 0)} today` : ''}</p></div>
+        <div><p className="text-xs text-[#b9cbbf]">Mortgage-free</p><p className="display tabular text-4xl">{when(sim.res.years)}</p><p className="text-sm text-[#cfe6d8]">{any ? `${yrs(sooner)} sooner` : 'same as now'}</p></div>
+        <div><p className="text-xs text-[#b9cbbf]">Interest saved</p><p className="display tabular text-4xl">{money(saved, 0)}</p><p className="text-sm text-[#cfe6d8]">{money(sim.res.interest, 0)} still to pay</p></div>
+        <div><p className="text-xs text-[#b9cbbf]">It costs you</p><p className="display tabular text-4xl">{money(sim.extraPerYear / 12, 0)}</p><p className="text-sm text-[#cfe6d8]">more a month{c.lumpNow > 0 ? `, plus ${money(c.lumpNow, 0)} today` : ''}</p></div>
       </div>
       {!sim.withinPrivilege && <p className="mt-4 rounded-xl bg-amber-300/15 px-4 py-2.5 text-sm text-[#fbe7b5]">Above your yearly prepayment limit ({money(sim.cap, 0)}) in year one. Your lender may charge a penalty.</p>}
     </section>
@@ -105,7 +106,7 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
       <div className="grid gap-3 sm:grid-cols-3">
         {scen.map(s => (
           <div key={s.id} className={`rounded-xl border p-4 ${s.cmp ? (s.cmp.diff >= 0 ? 'border-emerald-300 bg-emerald-50/50' : 'border-amber-300 bg-amber-50/50') : 'border-slate-300/60'}`}>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{s.label}</p>
+            <p className="text-xs font-semibold text-slate-500">{s.label}</p>
             <p className="display tabular text-3xl text-slate-900">{s.ret === null ? '—' : `${s.ret.toFixed(2)}%`}</p>
             <p className="text-xs text-slate-500">{s.note}</p>
             {s.cmp ? (<>

@@ -7,6 +7,7 @@ import { money, sum } from '../lib/calc';
 import { buildProjection, projectSavings, type Withdrawal } from '../lib/projection';
 import { isInvested, type WealthYear } from '../lib/types';
 import { Card, ChartTooltip, Kpi, MoneyInput, NumInput, PageHeader, btnCls, btnGhost, CrossTable, GRID, inputCls } from '../components/ui';
+import { Btn, Dropdown } from '../components/controls';
 
 const C_PATH = '#2a78d6', C_PLAN = '#898781', C_ACTUAL = '#eb6834';
 function useIsMobile() {
@@ -255,16 +256,16 @@ export default function Wealth() {
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader title="Wealth projection" subtitle="Set your plan once, then replace each year with your real result."
-        actions={<button className={btnCls} onClick={() => save.mutate(rows)} disabled={save.isPending}>Save</button>} />
+        actions={<Btn variant="primary" onClick={() => save.mutate(rows)} disabled={save.isPending}>Save</Btn>} />
 
       {/* ── Plan settings ───────────────────────────────────────────── */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#10281f] p-5 text-[#f6f1e4] shadow-[0_20px_50px_-24px_rgba(16,40,31,0.7)] sm:p-7">
+      <section className="relative overflow-hidden rounded-xl bg-[#10281f] p-5 text-[#f6f1e4] shadow-[0_20px_50px_-24px_rgba(16,40,31,0.7)] sm:p-7">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#e3a21a]/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-16 h-72 w-72 rounded-full bg-[#1baf7a]/20 blur-3xl" />
         <div className="relative">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#e3a21a]">Your plan</p>
+              <p className="text-xs font-medium text-[#e3a21a]">Your plan</p>
               <h2 className="display mt-1 text-3xl leading-none sm:text-4xl">Over {horizon} years, to {thisYear + horizon - 1}</h2>
             </div>
             <div className="flex flex-wrap gap-1.5 rounded-full bg-white/10 p-1 ring-1 ring-white/10">
@@ -286,7 +287,7 @@ export default function Wealth() {
 
           <div className="mt-6 grid gap-6 lg:grid-cols-3 min-[1700px]:gap-10">
             <div className={`space-y-4 ${useInv ? '' : 'opacity-40'}`}>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d9cfb4]">Investments</p>
+              <p className="text-xs font-semibold text-[#d9cfb4]">Investments</p>
               <div className="flex flex-wrap gap-1.5">
                 {PRESETS.map(pr => <button key={pr.label} onClick={() => setPlanPatch({ returnPct: pr.pct })} className={`rounded-full px-3 py-1 text-xs font-medium ring-1 transition ${plan.returnPct === pr.pct ? 'bg-[#e3a21a] text-[#10281f] ring-[#e3a21a]' : 'ring-white/20 text-[#d9cfb4] hover:bg-white/10'}`}>{pr.label} {pr.pct}%</button>)}
               </div>
@@ -300,7 +301,7 @@ export default function Wealth() {
             </div>
 
             <div className={`space-y-4 ${useSav ? '' : 'opacity-40'}`}>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d9cfb4]">Savings account</p>
+              <p className="text-xs font-semibold text-[#d9cfb4]">Savings account</p>
               <Slider label="Interest rate" value={plan.savingsRate} min={0} max={6} step={0.25} onChange={n => setPlanPatch({ savingsRate: n })} />
               <div>
                 <span className="text-xs text-[#d9cfb4]">Saved per month {plan.savingsMonthly == null ? <em className="not-italic text-[#e3a21a]">· your real average</em> : <button type="button" onClick={() => setPlanPatch({ savingsMonthly: null })} className="ml-1 rounded-full bg-[#e3a21a]/20 px-2 py-0.5 text-[11px] font-semibold text-[#e3a21a] hover:bg-[#e3a21a]/30">↺ back to real avg {money(avgMonthCash)}</button>}</span>
@@ -311,7 +312,7 @@ export default function Wealth() {
             </div>
 
             <div className="space-y-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d9cfb4]">Both</p>
+              <p className="text-xs font-semibold text-[#d9cfb4]">Both</p>
               <Slider label="Yearly raise in what you save" value={plan.growthPct} min={0} max={10} step={0.5} onChange={n => setPlanPatch({ growthPct: n })} />
             </div>
           </div>
@@ -319,7 +320,7 @@ export default function Wealth() {
           <div className="mt-6 border-t border-white/10 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="max-w-xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d9cfb4]">Simulation · put idle savings to work</p>
+                <p className="text-xs font-semibold text-[#d9cfb4]">Simulation · put idle savings to work</p>
                 <p className="mt-1 text-sm text-[#f6f1e4]">
                   {em.target <= 0 ? 'Enter a few months of spending so I can compute your reserve.'
                     : excess > 0 ? <>Keep your <b>{money(em.target)}</b> reserve ({em.targetMonths} months of costs) and move the other <b className="text-[#e3a21a]">{money(excess)}</b> of your {money(cashNow)} savings into investments.</>
@@ -338,7 +339,7 @@ export default function Wealth() {
           <div className="mt-6 border-t border-white/10 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#d9cfb4]">Lump-sum withdrawals</p>
+                <p className="text-xs font-semibold text-[#d9cfb4]">Lump-sum withdrawals</p>
                 <p className="text-xs text-[#d9cfb4]/80">Taken from investments at the end of the year, with the tax you expect on it.</p>
               </div>
               <button onClick={addWd} className="rounded-lg bg-[#e3a21a] px-3 py-1.5 text-sm font-semibold text-[#10281f] transition hover:brightness-110">+ Add withdrawal</button>
@@ -347,7 +348,7 @@ export default function Wealth() {
               <div className="mt-3 space-y-2">
                 {plan.withdrawals.map(w => (
                   <div key={w.id} className="grid grid-cols-2 items-end gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10 sm:grid-cols-[7rem_1fr_7rem_1fr_auto]">
-                    <label className="text-xs text-[#d9cfb4]">Year<select className={`${inputCls} mt-1`} value={w.year} onChange={e => patchWd(w.id, { year: Number(e.target.value) })}>{proj.map(p => <option key={p.year}>{p.year}</option>)}</select></label>
+                    <label className="text-xs text-[#d9cfb4]">Year<Dropdown className="mt-1" value={w.year} onChange={e => patchWd(w.id, { year: Number(e.target.value) })}>{proj.map(p => <option key={p.year}>{p.year}</option>)}</Dropdown></label>
                     <div className="text-xs text-[#d9cfb4]">Amount<div className="mt-1"><DarkMoney value={w.amount} onChange={n => patchWd(w.id, { amount: n })} /></div></div>
                     <label className="text-xs text-[#d9cfb4]">Tax %<NumInput className="mt-1" value={w.tax_pct} onChange={n => patchWd(w.id, { tax_pct: Math.min(100, Math.max(0, n)) })} /></label>
                     <p className="tabular text-sm"><span className="text-xs text-[#d9cfb4]">You keep</span><br /><b className="text-[#e3a21a]">{money(w.amount * (1 - w.tax_pct / 100))}</b><span className="text-xs text-[#d9cfb4]"> · tax {money(w.amount * w.tax_pct / 100)}</span></p>
@@ -373,8 +374,8 @@ export default function Wealth() {
         {last && first && (
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 sm:mb-5">
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Projected wealth in {last.year}</p>
-              <p className="mt-1 bg-gradient-to-br from-[#0b0b0b] via-[#1c5cab] to-[#2a78d6] bg-clip-text text-[2.6rem] leading-none font-semibold tracking-tight text-transparent sm:text-6xl">{money(endTotal)}</p>
+              <p className="text-xs font-medium text-slate-400">Projected wealth in {last.year}</p>
+              <p className="mt-1 text-[2.6rem] leading-none font-semibold tracking-tight text-slate-900 sm:text-6xl">{money(endTotal)}</p>
               <p className="mt-1 text-sm text-slate-500">{startTotal > 0 ? `${(endTotal / startTotal).toFixed(2)}× your starting ${money(startTotal)} · ` : ''}{money(contributed)} saved · {money(growthTotal)} from growth{wdTotals.gross ? ` · ${money(wdTotals.gross)} withdrawn` : ''}</p>
             </div>
             <div className="grid w-full grid-cols-2 gap-x-4 gap-y-2 rounded-2xl bg-slate-50 px-4 py-3 text-[11px] text-slate-600 ring-1 ring-slate-200/70 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-1 sm:rounded-full sm:py-2 sm:text-xs">
@@ -417,8 +418,8 @@ export default function Wealth() {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] min-[1700px]:grid-cols-1">
           <div className="space-y-4">
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Average per year</p>
-              <p className="mt-1 bg-gradient-to-br from-[#0b0b0b] to-[#1c5cab] bg-clip-text text-[2.4rem] font-semibold leading-none tracking-tight text-transparent sm:text-5xl">{money(avgYear.total)}</p>
+              <p className="text-xs font-medium text-slate-400">Average per year</p>
+              <p className="mt-1 text-[2.4rem] font-semibold leading-none tracking-tight text-slate-900 sm:text-5xl">{money(avgYear.total)}</p>
               <p className="mt-1 text-sm text-slate-500">{money(avgYear.total / 12)} / month · across {saved12.length} months of data</p>
             </div>
             <div>
@@ -434,7 +435,7 @@ export default function Wealth() {
             {lastMonth && <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200/70">Latest month ({lastMonth.year}-{String(lastMonth.month).padStart(2, '0')}): <b className="text-slate-900">{money(lastMonth.actual ?? 0)}</b> saved — {money(lastMonth.to_investments)} invested, {money(lastMonth.to_cash)} to savings.</p>}
           </div>
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Last 12 months</p>
+            <p className="mb-2 text-xs font-medium text-slate-400">Last 12 months</p>
             <ResponsiveContainer width="100%" height={mobile ? 180 : 210}>
               <BarChart data={monthly} margin={{ top: 4, right: 0, bottom: 0, left: mobile ? -8 : 0 }}>
                 <CartesianGrid stroke="#e1e0d9" strokeOpacity={0.7} vertical={false} />
@@ -461,7 +462,7 @@ export default function Wealth() {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button className={btnGhost} onClick={applyAvg}>Apply {money(avgMonthInv)}/mo to every projected year</button>
+          <Btn variant="secondary" onClick={applyAvg}>Apply {money(avgMonthInv)}/mo to every projected year</Btn>
           <p className="text-xs text-slate-500">Only the investments part is added, since the projection tracks investments. Remember to Save.</p>
         </div>
       </Card>
@@ -500,7 +501,7 @@ export default function Wealth() {
             const p = proj.find(x => x.year === r.year);
             const tag = r.actual_end != null ? ['Actual', 'bg-amber-50 text-amber-700 ring-amber-200'] : p?.asOf != null ? ['Live', 'bg-emerald-50 text-emerald-700 ring-emerald-200'] : ['Projected', 'bg-sky-50 text-sky-700 ring-sky-200'];
             return (
-              <div key={r.year} className="cq overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-14px_rgba(15,23,42,0.12)]">
+              <div key={r.year} className="cq overflow-hidden rounded-xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-14px_rgba(15,23,42,0.12)]">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="display text-3xl leading-none text-slate-900">{r.year}</span>
@@ -508,9 +509,9 @@ export default function Wealth() {
                   </div>
                   {r.saved && <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-300 active:bg-rose-50 active:text-rose-600" aria-label={`Reset ${r.year}`} onClick={() => removeYear(r.year)}>✕</button>}
                 </div>
-                <div className="flex items-end justify-between gap-3 bg-gradient-to-br from-indigo-700 to-indigo-900 px-4 py-4 text-white">
+                <div className="flex items-end justify-between gap-3 bg-indigo-800 px-4 py-4 text-white">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-indigo-200">Projected end</p>
+                    <p className="text-xs font-medium text-indigo-200">Projected end</p>
                     <p className="tabular num-lg font-semibold">{money(p?.projectedEnd ?? 0)}</p>
                   </div>
                   {p?.variance != null && <p className={`tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${p.variance >= 0 ? 'bg-emerald-400/25 text-emerald-50' : 'bg-rose-400/30 text-rose-50'}`}>{p.variance >= 0 ? '+' : '−'}{money(Math.abs(p.variance))}</p>}

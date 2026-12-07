@@ -8,6 +8,7 @@ import { dailyAllowance, forecast } from '../lib/lens';
 import { drivers, monthPace, scenario } from '../lib/outlook';
 import ExportMenu from '../components/ExportMenu';
 import { Card, ChartTooltip, CountUp, EmptyState, GRID, PageHeader, btnGhost } from '../components/ui';
+import { Btn } from '../components/controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const k = (v: number) => `$${(v / 1000).toFixed(1)}k`;
@@ -26,7 +27,7 @@ export default function Forecast() {
   const drv = useMemo(() => drivers(months, expenses, cats), [months, expenses, cats]);
 
   if (!fc.length) return (
-    <div className="space-y-6"><PageHeader title="Crystal ball" subtitle="Where this month and the next ones are heading, and what you can do about it." />
+    <div className="space-y-6"><PageHeader title="Crystal ball" />
       <EmptyState title="Not enough history yet" text="Log at least 3 finished months and the forecast appears." /></div>
   );
 
@@ -58,14 +59,14 @@ export default function Forecast() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Crystal ball" subtitle="See where this month is heading, how the next months look, and what a change in habits is worth."
+      <PageHeader title="Crystal ball"
         actions={<ExportMenu />} />
 
       {/* 1 — today */}
-      <section className="hero-ink rounded-3xl p-5 sm:p-8">
+      <section className="hero-ink rounded-xl p-5 sm:p-8">
         <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">Safe to spend today</p>
+            <p className="text-xs font-semibold text-white/70">Safe to spend today</p>
             <p className="display tabular mt-2 text-5xl leading-none sm:text-6xl"><CountUp value={over ? 0 : allow.perDay} format={n => money(n)} /></p>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
               {over ? <>You are <b className="text-white">{money(-allow.room)}</b> over this month's plan. Keep spending to essentials until the month turns.</>
@@ -75,7 +76,7 @@ export default function Forecast() {
               <input type="range" min={0} max={50} step={1} value={goal} onChange={e => setGoal(+e.target.value)} className="mt-2 w-full accent-[#f0c14b]" aria-label="Savings goal" /></label>
           </div>
           <div className="rounded-2xl bg-white/[.07] p-4 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-[0.1em] text-white/70"><span>Month pace · day {pace.day} of {pace.dim}</span>
+            <div className="flex items-center justify-between text-xs font-semibold text-white/70"><span>Month pace · day {pace.day} of {pace.dim}</span>
               <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 normal-case tracking-normal ${paceGood ? 'bg-emerald-400/20 text-emerald-200' : 'bg-rose-400/25 text-rose-100'}`}>
                 {paceGood ? <ArrowDownRight size={12} /> : <ArrowUpRight size={12} />}{money(Math.abs(pace.ahead), 0)} {paceGood ? 'under' : 'over'} usual</span></div>
             <div className="relative mt-4 h-3 overflow-hidden rounded-full bg-white/15" role="img" aria-label="Spent so far against the month's expected spending">
@@ -123,7 +124,7 @@ export default function Forecast() {
 
       {/* 3 — what if */}
       <Card title={`What if… over the next ${horizon} months`} subtitle="Move a lever and see what it is worth. Nothing is saved; it is just a preview."
-        right={touched && <button className={btnGhost} onClick={reset}><RotateCcw size={14} />Reset</button>}>
+        right={touched && <Btn variant="secondary" onClick={reset}><RotateCcw size={14} />Reset</Btn>}>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div className="space-y-5">
             <Lever label="Spend less" value={cut} min={0} max={30} step={1} suffix="%" hint={`about ${money(typical * cut / 100, 0)} a month`} onChange={setCut} />

@@ -6,6 +6,7 @@ import { money, sum } from '../lib/calc';
 import { baseline, categoryAverages, fiNumber, fmtDuration, monthsToTarget, trajectory } from '../lib/freedom';
 import ExportMenu from '../components/ExportMenu';
 import { Card, ChartTooltip, EmptyState, GRID, Kpi, PageHeader, btnGhost } from '../components/ui';
+import { Btn } from '../components/controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const k = (v: number) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${(v / 1000).toFixed(2)}k`);
@@ -23,7 +24,7 @@ export default function Lab() {
   const [horizon, setHorizon] = useState(10);
 
   if (b.months < 3 || !top.length) return (
-    <div className="space-y-6"><PageHeader title="What-if lab" subtitle="Change a habit, see what it does to your future." />
+    <div className="space-y-6"><PageHeader title="What-if lab" />
       <EmptyState title="Not enough history yet" text="Log at least 3 finished months and the lab opens." /></div>
   );
 
@@ -39,8 +40,8 @@ export default function Lab() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="What-if lab" subtitle="Drag a category down and watch the money you keep compound into your future."
-        actions={<>{any && <button className={btnGhost} onClick={() => { setCut({}); setExtra(0); }}>Reset</button>}
+      <PageHeader title="What-if lab"
+        actions={<>{any && <Btn variant="secondary" onClick={() => { setCut({}); setExtra(0); }}>Reset</Btn>}
           <ExportMenu /></>} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -7,6 +7,7 @@ import { CASH_TICKER, isCash } from '../lib/rebalance';
 import { isInvested, type AccountBalance, type Holding, type Person } from '../lib/types';
 import type { Sale } from '../lib/sales';
 import { MoneyInput, btnCls, btnGhost } from './ui';
+import { Btn, IconBtn } from './controls';
 
 const cashRow = (account_id: number, shares: number): Holding => ({ account_id, ticker: CASH_TICKER, quote_symbol: '', info: 'Cash from sales and leftovers', sector: '', expense_ratio: 0, yield_pct: 0, shares, avg_price: 1, price: 1, prev_close: 0, price_date: '', target_pct: 0, usa: 0, can: 0, other_geo: 0, stocks: 0, bonds: 0, other_cls: 100 });
 const todayStr = () => new Date().toLocaleDateString('en-CA');
@@ -74,17 +75,17 @@ export function SellDialog({ row, accounts, people, holdings, onClose, onSold }:
       <div role="dialog" aria-modal="true" aria-label={`Sell ${row.ticker}`} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div><h2 className="text-xl font-semibold tracking-tight text-slate-900">Sell {row.ticker}</h2><p className="tabular text-sm text-slate-500">You hold {row.shares} shares · avg cost {money(row.avg_price)} · now {money(row.price)}</p></div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          <IconBtn type="button" onClick={onClose} aria-label="Close"><X size={18} /></IconBtn>
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Shares to sell
+          <label className="block text-xs font-semibold text-slate-400">Shares to sell
             <input type="number" min={0} max={row.shares} step={1} value={n} onChange={e => setShares(Number(e.target.value) || 0)} className="tabular mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-right text-base font-medium normal-case tracking-normal text-slate-900" />
           </label>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sell price<div className="mt-1 normal-case tracking-normal"><MoneyInput value={price} onChange={setPrice} /></div></div>
+          <div className="text-xs font-semibold text-slate-400">Sell price<div className="mt-1 normal-case tracking-normal"><MoneyInput value={price} onChange={setPrice} /></div></div>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          {[25, 50, 75, 100].map(p => <button key={p} type="button" className={btnGhost} onClick={() => setShares(Math.floor((row.shares * p) / 100))}>{p === 100 ? 'All' : `${p}%`}</button>)}
+          {[25, 50, 75, 100].map(p => <Btn key={p} type="button" variant="secondary" onClick={() => setShares(Math.floor((row.shares * p) / 100))}>{p === 100 ? 'All' : `${p}%`}</Btn>)}
         </div>
 
         <dl className="tabular mt-4 grid grid-cols-3 gap-3 rounded-2xl bg-slate-50 p-4 text-sm">
@@ -103,13 +104,13 @@ export function SellDialog({ row, accounts, people, holdings, onClose, onSold }:
           ))}
         </div>
 
-        <label className="mt-4 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Date
+        <label className="mt-4 block text-xs font-semibold text-slate-400">Date
           <input type="date" value={date} max={todayStr()} onChange={e => setDate(e.target.value)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium normal-case tracking-normal text-slate-900" />
         </label>
 
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-          <button type="button" className={btnCls} onClick={confirm} disabled={busy || n <= 0}>{busy ? 'Saving…' : `Record sale of ${n} share${n === 1 ? '' : 's'}`}</button>
+          <Btn type="button" variant="secondary" onClick={onClose}>Cancel</Btn>
+          <Btn type="button" variant="primary" onClick={confirm} disabled={busy || n <= 0}>{busy ? 'Saving…' : `Record sale of ${n} share${n === 1 ? '' : 's'}`}</Btn>
         </div>
       </div>
     </div>

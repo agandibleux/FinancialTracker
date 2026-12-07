@@ -23,6 +23,7 @@ import Mortgage from './pages/Mortgage';
 import Forecast from './pages/Forecast';
 import { SyncChip } from './components/SyncUI';
 import { UserMenu } from './components/UserMenu';
+import { ColorModeToggle } from './components/ColorModeToggle';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './local/routes';
 
@@ -54,7 +55,7 @@ const GROUPS: { title: string; items: [string, string, LucideIcon][] }[] = [
 ];
 
 const link = (isActive: boolean) =>
-  `group relative flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition lg:justify-start ${isActive ? 'bg-[#f6f1e4] text-[#10281f]' : 'text-[#a9bdb1] hover:bg-white/[.07] hover:text-[#f6f1e4]'}`;
+  `group relative flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition duration-200 lg:justify-start ${isActive ? '' : 'hover:translate-x-0.5'} ${isActive ? 'bg-[#f6f1e4] text-[#10281f]' : 'text-[#a9bdb1] hover:bg-white/[.07] hover:text-[#f6f1e4]'}`;
 
 /** the four daily destinations live in the bottom bar; everything else sits behind "More" */
 const TABS: [string, string, LucideIcon][] = [['/', 'Home', LayoutDashboard], ['/portfolio', 'ETFs', CandlestickChart], ['/month', 'Month', CalendarDays], ['/trends', 'Trends', Activity]];
@@ -78,21 +79,21 @@ export default function App() {
       <aside className="sticky top-0 hidden h-screen w-[4.75rem] shrink-0 flex-col border-r border-black/20 p-3 text-[#f6f1e4] md:flex lg:w-64 lg:p-5" style={{ background: 'var(--ink)' }}>
         <div className="mb-8 flex items-center justify-center gap-3 pt-1 lg:justify-start">
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-9 w-9 rounded-lg" />
-          <div className="hidden lg:block"><p className="display text-[22px] leading-none">Financial Planner</p><p className="mt-1.5 flex items-center gap-1.5 text-[11px] tracking-wide text-[#a9bdb1]"><i className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-[#e3a21a]" />Household · CAD</p></div>
+          <div className="hidden lg:block"><p className="display text-[22px] leading-none">Financial Planner</p><p className="mt-1.5 text-xs text-[#a9bdb1]">Household · CAD</p></div>
         </div>
-        <NavLink to="/month" title="Monthly entry" className={({ isActive }) => `mb-6 flex items-center justify-center gap-3 rounded-xl px-3 py-3.5 text-[15px] font-bold transition active:scale-[.98] lg:py-4 ${isActive ? 'ring-2 ring-[#f6f1e4]' : 'hover:brightness-105'}`} style={{ background: '#e3a21a', color: '#10281f', boxShadow: '0 6px 0 -2px rgba(0,0,0,.35)' }}>
+        <NavLink to="/month" title="Monthly entry" className={({ isActive }) => `mb-6 flex items-center justify-center gap-3 cta-shine rounded-lg px-3 py-3 text-[15px] font-semibold transition active:scale-[.98] ${isActive ? 'ring-2 ring-[#f6f1e4]' : 'hover:brightness-105'}`} style={{ background: '#e3a21a', color: '#10281f' }}>
           <CalendarDays size={22} className="shrink-0" /><span className="hidden lg:inline">Monthly entry</span>
         </NavLink>
         <nav className="flex flex-1 flex-col gap-3 overflow-y-auto lg:gap-6">
           {GROUPS.map(g => (
             <div key={g.title}>
-              <p className="mb-2 hidden px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#6f8a7b] lg:block">{g.title}</p>
+              <p className="mb-2 hidden px-3 text-xs font-medium text-[#7f998a] lg:block">{g.title}</p>
               <div className="flex flex-col gap-0.5">
                 {g.items.filter(([to]) => to !== '/month').map(([to, label, Icon]) => (
                   <NavLink key={to} to={to} end={to === '/'} title={label} className={({ isActive }) => link(isActive)}>
                     {({ isActive }) => (<>
                       <Icon size={18} className="shrink-0" /><span className="hidden lg:inline">{label}</span>
-                      {isActive && <span className="ml-auto hidden h-1.5 w-1.5 rounded-full bg-[#e3a21a] lg:block" />}
+                      
                     </>)}
                   </NavLink>
                 ))}
@@ -100,20 +101,20 @@ export default function App() {
             </div>
           ))}
         </nav>
-        <div className="flex items-center justify-center gap-2 border-t border-white/10 pt-4 text-[11px] text-[#a9bdb1] lg:justify-start"><PiggyBank size={14} /><span className="hidden lg:contents"><SyncChip /></span><UserMenu up className="lg:ml-auto" /></div>
+        <div className="flex items-center justify-center gap-2 border-t border-white/10 pt-4 text-[11px] text-[#a9bdb1] lg:justify-start"><PiggyBank size={14} /><span className="hidden lg:contents"><SyncChip /></span><ColorModeToggle onDark className="lg:ml-auto" /><UserMenu up /></div>
       </aside>
 
       {/* phone header */}
       <header className="fixed inset-x-0 top-0 z-30 border-b border-slate-300/70 md:hidden" style={{ background: 'var(--paper)', paddingTop: 'calc(env(safe-area-inset-top,0px) + 1.1rem)' }}>
         <div className="flex h-14 items-center gap-3 px-4">
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-8 w-8 rounded-lg" />
-          <div className="min-w-0"><p className="display truncate text-[21px] leading-none text-slate-900">Financial Planner</p><p className="mt-1 flex items-center gap-1.5 text-[11px] leading-tight text-slate-500"><i className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-[#e3a21a]" />Household · CAD</p></div>
-          <SyncChip className="ml-auto text-slate-500" /><UserMenu />
+          <div className="min-w-0"><p className="display truncate text-[21px] leading-none text-slate-900">Financial Planner</p><p className="mt-1 text-xs leading-tight text-slate-500">Household · CAD</p></div>
+          <SyncChip className="ml-auto text-slate-500" /><ColorModeToggle /><UserMenu />
         </div>
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-32 pt-[calc(env(safe-area-inset-top,0px)+6.25rem)] md:px-8 md:pb-20 md:pt-10 lg:px-14 min-[2300px]:px-20">
-        <div className="page mx-auto max-w-[80rem] min-[1700px]:max-w-[104rem] min-[2300px]:max-w-[132rem]">
+        <div key={pathname} className="page mx-auto max-w-[80rem] min-[1700px]:max-w-[104rem] min-[2300px]:max-w-[132rem]">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/month" element={<MonthlyEntry />} />
@@ -146,7 +147,7 @@ export default function App() {
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
         {GROUPS.map(g => (
           <div key={g.title} className="mb-3">
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{g.title}</p>
+            <p className="mb-1.5 text-xs font-medium text-slate-500">{g.title}</p>
             <div className="grid grid-cols-3 gap-2">
               {g.items.map(([to, label, Icon]) => (
                 <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-medium ${isActive ? 'bg-[#10281f] text-[#f6f1e4]' : 'bg-slate-100 text-slate-600'}`}>

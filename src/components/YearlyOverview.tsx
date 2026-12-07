@@ -2,6 +2,7 @@ import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { money } from '../lib/calc';
 import type { YearStat } from '../lib/portfolio';
 import { CountUp } from './ui';
+import { Btn } from './controls';
 
 const pct = (n: number, d = 2) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`;
@@ -23,16 +24,16 @@ export function YearlyHero({ stats, year, setYear }: { stats: YearStat[]; year: 
   const ret = y.returnPct;
   const stat = (label: string, value: string, color?: string) => (
     <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">{label}</p>
+      <p className="text-xs font-semibold text-[#b9cbbf]">{label}</p>
       <p className="tabular mt-1 text-lg font-semibold sm:text-xl" style={color ? { color } : undefined}>{value}</p>
     </div>
   );
 
   return (
-    <section className="hero-ink cq overflow-hidden rounded-3xl p-5 shadow-[0_24px_60px_-28px_rgba(16,40,31,.7)] sm:p-7">
+    <section className="hero-ink cq overflow-hidden rounded-xl p-5 shadow-[0_24px_60px_-28px_rgba(16,40,31,.7)] sm:p-7">
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-10">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#b9cbbf]">All investment accounts · {y.year}{y.partial ? ' (partial year)' : ''}</p>
+          <p className="text-xs font-semibold text-[#b9cbbf]">All investment accounts · {y.year}{y.partial ? ' (partial year)' : ''}</p>
           <p className="display tabular mt-2 text-[4.25rem] leading-none sm:text-[5.5rem]" style={{ color: ret === null ? '#f6f1e4' : ret >= 0 ? UP : DOWN }}>
             {ret === null ? '–' : <CountUp value={ret} format={n => pct(n, 2)} />}
           </p>
@@ -50,7 +51,7 @@ export function YearlyHero({ stats, year, setYear }: { stats: YearStat[]; year: 
 
         <div className="min-w-0">
           <div className="mb-2 flex items-baseline justify-between gap-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#b9cbbf]">Return per year</p>
+            <p className="text-xs font-semibold text-[#b9cbbf]">Return per year</p>
             <p className="text-[11px] text-[#9db3a5]">tap a year</p>
           </div>
           <div className="relative overflow-x-auto pb-1">

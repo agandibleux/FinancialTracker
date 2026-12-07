@@ -6,6 +6,7 @@ import { FREQ, type Analysis, type MortgageInputs } from '../lib/mortgage';
 import { isoDay, parseDay, type Track } from '../lib/mortgageTrack';
 import { fmtDuration } from '../lib/freedom';
 import { Card, ChartTooltip, GRID, HeroRing, btnCls, btnGhost, inputCls } from './ui';
+import { Btn, IconBtn } from './controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const INT = '#e3a21a', PRIN = '#1f5c44', EXTRA = '#2b7a8c';
@@ -54,7 +55,7 @@ function EditList<T extends { date: string }>({ items, onChange, field, label, s
         <li key={i} className="grid grid-cols-[1fr_6.5rem_auto] items-center gap-2">
           <input className={inputCls} type="date" value={it.date} aria-label={`${label} date`} onChange={e => put(i, { date: e.target.value } as Partial<T>)} />
           <span className="flex items-center gap-1"><NumCell value={it[field] as unknown as number} label={`${label} ${suffix}`} onChange={n => put(i, { [field]: n } as unknown as Partial<T>)} /><span className="w-3 text-xs text-slate-400">{suffix}</span></span>
-          <button aria-label={`Remove ${label}`} className="min-h-0 rounded p-1.5 text-slate-400 hover:text-rose-600" onClick={() => onChange(items.filter((_, j) => j !== i))}><X size={16} /></button>
+          <IconBtn aria-label={`Remove ${label}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><X size={16} /></IconBtn>
         </li>
       ))}
     </ul>
@@ -95,7 +96,7 @@ function Backfill({ raw, set, active }: { raw: MortgageInputs; set: (p: Partial<
         <Field label="Years to pay off at the start"><NumCell value={amort} onChange={setAmort} label="Years at start" /></Field>
         <Field label="Payment amount (optional)"><NumCell value={pay} onChange={setPay} label="Payment" placeholder="calculated" /></Field>
       </div>
-      <button className={`${btnCls} mt-3`} disabled={!ok} onClick={apply}>{active ? 'Rebuild from the start' : 'Start from the beginning'}</button>
+      <Btn variant="primary" className="mt-3" disabled={!ok} onClick={apply}>{active ? 'Rebuild from the start' : 'Start from the beginning'}</Btn>
       {!ok && <p className="mt-2 text-xs font-semibold text-amber-700">Still needed: {missing.join(', ')}.</p>}
       <p className="mt-2 text-xs text-slate-500">Then log the rate changes, extra payments and payment changes that happened since. If your term already renewed, set the renewal date in your mortgage details.</p>
     </div>
@@ -108,7 +109,7 @@ function AddRow({ label, placeholder, onAdd, max }: { label: string; placeholder
     <div className="mt-3 grid grid-cols-[1fr_6.5rem_auto] gap-2">
       <input className={inputCls} type="date" value={d} max={max} onChange={e => setD(e.target.value)} aria-label={`${label}: date`} />
       <input className={inputCls} inputMode="decimal" placeholder={placeholder} value={v} onChange={e => setV(e.target.value)} aria-label={`${label}: amount`} />
-      <button className={btnGhost} disabled={!v || !d} onClick={() => { onAdd(d, num(v)); setV(''); }}><Plus size={16} />Add</button>
+      <Btn variant="secondary" disabled={!v || !d} onClick={() => { onAdd(d, num(v)); setV(''); }}><Plus size={16} />Add</Btn>
     </div>
   );
 }
@@ -126,23 +127,23 @@ function RateCard({ raw, set, t }: { raw: MortgageInputs; set: (p: Partial<Mortg
   return (
     <Card title="Interest rate" subtitle={raw.variable ? 'Variable: log each change when your lender moves it, or try a future one.' : 'Fixed: nothing to log until renewal. You can still try a future rate below.'}>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your rate today</p><p className="display tabular text-5xl text-slate-900">{t.rate.toFixed(2)}%</p>
+        <div><p className="text-xs font-semibold text-slate-500">Your rate today</p><p className="display tabular text-5xl text-slate-900">{t.rate.toFixed(2)}%</p>
           {planned > 0 && <p className="mt-1 text-sm font-semibold text-amber-700">{planned} planned change{planned > 1 ? 's' : ''}, ending at {last.toFixed(2)}%</p>}</div>
         <div className="min-w-[15rem] flex-1 sm:max-w-sm">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Rate changed or will change</p>
+          <p className="mb-1 text-xs font-semibold text-slate-500">Rate changed or will change</p>
           <div className="grid grid-cols-[1fr_5.5rem_auto] gap-2">
             <input className={inputCls} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date the rate changes" />
             <input className={inputCls} inputMode="decimal" placeholder="New %" value={rr} onChange={e => setRr(e.target.value)} aria-label="New rate" />
-            <button className={btnCls} disabled={!rr || !rd} onClick={() => { add(rd, num(rr)); setRr(''); }}><Plus size={16} />Set</button>
+            <Btn variant="primary" disabled={!rr || !rd} onClick={() => { add(rd, num(rr)); setRr(''); }}><Plus size={16} />Set</Btn>
           </div>
           <p className="mt-1 text-xs text-slate-500">A date in the future is treated as planned and shows as a dashed line.</p>
         </div>
       </div>
 
-      <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">What if the rate moves next month?</p>
+      <p className="mb-2 mt-5 text-xs font-semibold text-slate-500">What if the rate moves next month?</p>
       <div className="flex flex-wrap gap-2">
         {[-0.5, -0.25, 0.25, 0.5, 1].map(dl => (
-          <button key={dl} className={btnGhost} onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{Math.abs(dl).toFixed(2)}%</button>
+          <Btn key={dl} variant="secondary" onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{Math.abs(dl).toFixed(2)}%</Btn>
         ))}
       </div>
 
@@ -238,7 +239,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
         <Field label="Date of the balance you entered"><input className={inputCls} type="date" value={raw.balanceDate || today} max={today} onChange={e => set({ balanceDate: e.target.value })} /></Field>
         <Field label="Date of your next (or any) payment"><input className={inputCls} type="date" value={next} onChange={e => setNext(e.target.value)} /></Field>
       </div>
-      <button className={`${btnCls} mt-4`} disabled={!next || raw.balance <= 0} onClick={() => set({ balanceDate: raw.balanceDate || today, nextPayment: next })}>Start tracking</button>
+      <Btn variant="primary" className="mt-4" disabled={!next || raw.balance <= 0} onClick={() => set({ balanceDate: raw.balanceDate || today, nextPayment: next })}>Start tracking</Btn>
       {raw.balance <= 0 && <p className="mt-2 text-xs text-amber-700">Enter your balance first.</p>}
       <div className="mt-5"><Backfill raw={raw} set={set} active={false} /></div>
     </Card>
@@ -265,17 +266,17 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
   return (<>
     <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
       <i className="hero-grain" aria-hidden />
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">You owe today</p>
+      <p className="text-xs font-semibold text-[#b9cbbf]">You owe today</p>
       <div className="mt-3 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="display tabular text-[40px] leading-none sm:text-[60px]">{money(t.balance, 0)}</p>
           <p className="mt-2 text-sm text-[#b9cbbf]">{paidOff > 0 ? <>down <b className="text-[#f6f1e4]">{money(paidOff, 0)}</b> from {money(t.startBalance, 0)} on {nice(raw.balanceDate)}</> : <>from {money(t.startBalance, 0)} on {nice(raw.balanceDate)}</>}</p>
         </div>
-        {origin && <HeroRing pct={((origin - t.balance) / origin) * 100} size={96} stroke={10}><div><p className="tabular text-lg font-semibold leading-none">{Math.round(((origin - t.balance) / origin) * 100)}%</p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#b9cbbf]">owned</p></div></HeroRing>}
+        {origin && <HeroRing pct={((origin - t.balance) / origin) * 100} size={96} stroke={10}><div><p className="tabular text-lg font-semibold leading-none">{Math.round(((origin - t.balance) / origin) * 100)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">owned</p></div></HeroRing>}
       </div>
       <div className="mt-5 grid gap-3 min-[480px]:grid-cols-3">
         {([['Rate now', `${t.rate.toFixed(2)}%`, raw.variable ? 'variable' : 'fixed'], ['Payment', money(t.payment, 2), FREQ[raw.freq].label.toLowerCase()], ['Time left', yrs(t.amortLeft), 'to pay it off']] as const).map(([l, v, s]) => (
-          <div key={l} className="rounded-xl bg-white/10 px-3.5 py-3"><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">{l}</p><p className="tabular text-lg font-semibold">{v}</p><p className="text-[11px] text-[#b9cbbf]">{s}</p></div>
+          <div key={l} className="rounded-xl bg-white/10 px-3.5 py-3"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular text-lg font-semibold">{v}</p><p className="text-xs text-[#b9cbbf]">{s}</p></div>
         ))}
       </div>
     </section>
@@ -289,7 +290,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
     <Card title="Where your money went" subtitle={`${t.paymentsMade} payment${t.paymentsMade === 1 ? '' : 's'} since ${nice(raw.balanceDate)}`}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([['Interest paid', t.interestPaid, INT], ['Principal paid', t.principalPaid, PRIN], ['Extra payments', t.prepaid, EXTRA], ['Total paid', t.interestPaid + t.principalPaid + t.prepaid, '#10281f']] as const).map(([l, v, c]) => (
-          <div key={l} className="rounded-xl border border-slate-300/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><i className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</p><p className="display tabular mt-1 text-2xl text-slate-900">{money(v, 0)}</p></div>
+          <div key={l} className="rounded-xl border border-slate-300/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><i className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</p><p className="display tabular mt-1 text-2xl text-slate-900">{money(v, 0)}</p></div>
         ))}
       </div>
       <div className="mt-4"><Split interest={t.interestPaid} principal={t.principalPaid} extra={t.prepaid} big /><Legend3 extra={t.prepaid > 0} /></div>
@@ -311,14 +312,14 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
     {t.next && (
       <Card title="Your next payment" subtitle={`${nice(t.next.date)} · ${money(t.next.payment, 2)}`}>
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl p-3" style={{ background: '#fbf1d9' }}><p className="text-xs font-semibold uppercase tracking-wide text-amber-900/70">Interest</p><p className="display tabular text-2xl text-amber-950">{money(t.next.interest, 2)}</p><p className="text-xs text-amber-900/70">{share.toFixed(0)}% of the payment</p></div>
-          <div className="rounded-xl p-3" style={{ background: '#e1efe6' }}><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900/70">Principal</p><p className="display tabular text-2xl text-emerald-950">{money(t.next.principal, 2)}</p><p className="text-xs text-emerald-900/70">{(100 - share).toFixed(0)}% reduces what you owe</p></div>
+          <div className="rounded-xl p-3" style={{ background: '#fbf1d9' }}><p className="text-xs font-semibold text-amber-900/70">Interest</p><p className="display tabular text-2xl text-amber-950">{money(t.next.interest, 2)}</p><p className="text-xs text-amber-900/70">{share.toFixed(0)}% of the payment</p></div>
+          <div className="rounded-xl p-3" style={{ background: '#e1efe6' }}><p className="text-xs font-semibold text-emerald-900/70">Principal</p><p className="display tabular text-2xl text-emerald-950">{money(t.next.principal, 2)}</p><p className="text-xs text-emerald-900/70">{(100 - share).toFixed(0)}% reduces what you owe</p></div>
         </div>
         <div className="mt-3"><Split interest={t.next.interest} principal={t.next.principal} big /></div>
       </Card>
     )}
 
-    <Card title="Payment history" subtitle="Newest first. Each bar is one payment: interest vs principal." right={rows.length > 8 && <button className="text-sm font-semibold text-indigo-700" onClick={() => setAll(a => !a)}>{all ? 'Show less' : `Show all ${rows.length}`}</button>}>
+    <Card title="Payment history" subtitle="Newest first. Each bar is one payment: interest vs principal." right={rows.length > 8 && <Btn variant="ghost" size="sm" onClick={() => setAll(a => !a)}>{all ? 'Show less' : `Show all ${rows.length}`}</Btn>}>
       {rows.length === 0 ? <p className="text-sm text-slate-500">No payment has come due yet since your balance date.</p> : (
         <ul className="divide-y divide-slate-200">
           {shown.map((r, i) => (
@@ -358,7 +359,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
         <div className="mx-auto max-w-3xl px-4 pb-24 pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:px-6">
           <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-slate-300/70 bg-[var(--paper)] px-4 py-3 sm:-mx-6 sm:px-6">
             <div className="min-w-0"><h2 className="display text-2xl leading-none text-slate-900">Edit your history</h2><p className="mt-1 text-xs text-slate-500">Changes save as you type and the numbers update straight away.</p></div>
-            <button className={btnCls} onClick={() => setEdit(false)}>Done</button>
+            <Btn variant="primary" onClick={() => setEdit(false)}>Done</Btn>
           </div>
           <div className="rounded-2xl border border-slate-300/60 bg-[var(--card)] p-4 sm:p-6">
             <div className="space-y-6">

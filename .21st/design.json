@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "project": {
+    "name": "financial-tracker",
+    "productType": null,
+    "stack": [
+      "react",
+      "tailwind-v4",
+      "vite"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/index.css"
+    ],
+    "components": [],
+    "assets": [],
+    "instructions": [
+      "AGENTS.md"
+    ]
+  },
+  "design": {
+    "colorMode": "light",
+    "colors": {
+      "--color-indigo-50": {
+        "value": "#eef5f0",
+        "source": "src/index.css"
+      },
+      "--color-indigo-100": {
+        "value": "#d9e9df",
+        "source": "src/index.css"
+      },
+      "--color-indigo-200": {
+        "value": "#b5d4c2",
+        "source": "src/index.css"
+      },
+      "--color-indigo-300": {
+        "value": "#86b79c",
+        "source": "src/index.css"
+      },
+      "--color-indigo-400": {
+        "value": "#51936f",
+        "source": "src/index.css"
+      },
+      "--color-indigo-500": {
+        "value": "#2f7556",
+        "source": "src/index.css"
+      },
+      "--color-indigo-600": {
+        "value": "#1f5c44",
+        "source": "src/index.css"
+      },
+      "--color-indigo-700": {
+        "value": "#174a37",
+        "source": "src/index.css"
+      },
+      "--color-indigo-800": {
+        "value": "#123b2d",
+        "source": "src/index.css"
+      },
+      "--color-indigo-900": {
+        "value": "#0e2d22",
+        "source": "src/index.css"
+      },
+      "--color-indigo-950": {
+        "value": "#081b14",
+        "source": "src/index.css"
+      },
+      "--color-slate-50": {
+        "value": "#f8f5ee",
+        "source": "src/index.css"
+      },
+      "--color-slate-100": {
+        "value": "#f0ebe0",
+        "source": "src/index.css"
+      },
+      "--color-slate-200": {
+        "value": "#e3dccd",
+        "source": "src/index.css"
+      },
+      "--color-slate-300": {
+        "value": "#cfc6b3",
+        "source": "src/index.css"
+      },
+      "--color-slate-400": {
+        "value": "#9e9683",
+        "source": "src/index.css"
+      },
+      "--color-slate-500": {
+        "value": "#766f5f",
+        "source": "src/index.css"
+      },
+      "--color-slate-600": {
+        "value": "#595345",
+        "source": "src/index.css"
+      },
+      "--color-slate-700": {
+        "value": "#413c31",
+        "source": "src/index.css"
+      },
+      "--color-slate-800": {
+        "value": "#2a2720",
+        "source": "src/index.css"
+      },
+      "--color-slate-900": {
+        "value": "#1b1913",
+        "source": "src/index.css"
+      },
+      "--color-slate-950": {
+        "value": "#0f0e0a",
+        "source": "src/index.css"
+      },
+      "--color-violet-50": {
+        "value": "#effafa",
+        "source": "src/index.css"
+      },
+      "--color-violet-100": {
+        "value": "#d5f2f1",
+        "source": "src/index.css"
+      },
+      "--color-violet-500": {
+        "value": "#14a39e",
+        "source": "src/index.css"
+      },
+      "--color-violet-600": {
+        "value": "#0f8a86",
+        "source": "src/index.css"
+      },
+      "--color-violet-700": {
+        "value": "#0f6f6c",
+        "source": "src/index.css"
+      }
+    },
+    "typography": {},
+    "spacing": {},
+    "radius": {},
+    "shadows": {},
+    "motion": {},
+    "density": "unknown"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": [],
+    "patterns": []
+  },
+  "constraints": {
+    "must": [],
+    "avoid": []
+  },
+  "decisions": [],
+  "evidence": [
+    {
+      "fact": "design.colorMode:light",
+      "source": "src/index.css"
+    },
+    {
+      "fact": "design.tokens",
+      "source": "src/index.css"
+    },
+    {
+      "fact": "project.instructions",
+      "source": "AGENTS.md"
+    },
+    {
+      "fact": "project.stack:react",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:tailwind-v4",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:vite",
+      "source": "package.json"
+    }
+  ],
+  "generatedAt": "2026-12-07T14:38:33.306Z"
+}

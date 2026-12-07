@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { useSave } from '../api';
 import { Card, PageHeader, btnCls, inputCls, CrossTable } from '../components/ui';
 import { money } from '../lib/calc';
+import { Btn, Dropdown, NumberField } from '../components/controls';
 
 type Sheet = { name: string; rows: any[][] };
 type Out = { year: number; month: number; type: 'income' | 'expense'; name: string; amount: number };
@@ -59,16 +60,16 @@ export default function Import() {
 
   const Sel = ({ k, label }: { k: keyof typeof col; label: string }) => (
     <label className="text-xs text-slate-500">{label}
-      <select className={`${inputCls} mt-1`} value={col[k]} onChange={e => setCol(c => ({ ...c, [k]: Number(e.target.value) }))}>
+      <Dropdown className="mt-1" value={col[k]} onChange={e => setCol(c => ({ ...c, [k]: Number(e.target.value) }))}>
         <option value={-1}>— none —</option>
         {header.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
-      </select>
+      </Dropdown>
     </label>
   );
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Import" subtitle="Bring in a spreadsheet or bank export in three steps." />
+      <PageHeader title="Import" />
       <Card title="1. Choose a file" subtitle="XLSX, XLS or CSV with one transaction/line per row. Parsed in your browser, nothing is uploaded elsewhere.">
         <input type="file" accept=".xlsx,.xls,.csv" onChange={e => e.target.files?.[0] && onFile(e.target.files[0])}
           className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-4 file:py-2 file:text-white" />
@@ -79,22 +80,22 @@ export default function Import() {
         <Card title="2. Map columns">
           <div className="grid gap-4 md:grid-cols-5">
             <label className="text-xs text-slate-500">Sheet
-              <select className={`${inputCls} mt-1`} value={sheetIdx} onChange={e => { setSheetIdx(Number(e.target.value)); guess(sheets[Number(e.target.value)]); }}>
+              <Dropdown className="mt-1" value={sheetIdx} onChange={e => { setSheetIdx(Number(e.target.value)); guess(sheets[Number(e.target.value)]); }}>
                 {sheets.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
-              </select>
+              </Dropdown>
             </label>
             <Sel k="date" label="Date column" /><Sel k="name" label="Category / description" /><Sel k="amount" label="Amount" />
             <label className="text-xs text-slate-500">Amount sign
-              <select className={`${inputCls} mt-1`} value={sign} onChange={e => setSign(e.target.value as any)}>
+              <Dropdown className="mt-1" value={sign} onChange={e => setSign(e.target.value as any)}>
                 <option value="signed">Positive = income, negative = expense</option>
                 <option value="expenses">Everything is an expense</option>
-              </select>
+              </Dropdown>
             </label>
           </div>
           {col.date < 0 && (
             <div className="mt-4 flex items-center gap-2 text-sm">No date column → assign all rows to
-              <input type="number" className={`${inputCls} w-20`} value={fallback.month} min={1} max={12} onChange={e => setFallback(f => ({ ...f, month: Number(e.target.value) }))} />/
-              <input type="number" className={`${inputCls} w-24`} value={fallback.year} onChange={e => setFallback(f => ({ ...f, year: Number(e.target.value) }))} />
+              <NumberField className="w-20" value={fallback.month} min={1} max={12} onChange={e => setFallback(f => ({ ...f, month: Number(e.target.value) }))} />/
+              <NumberField className="w-24" value={fallback.year} onChange={e => setFallback(f => ({ ...f, year: Number(e.target.value) }))} />
             </div>
           )}
         </Card>
@@ -102,7 +103,7 @@ export default function Import() {
 
       {rows.length > 0 && (
         <Card title={`3. Preview (${rows.length} lines after grouping by month + category)`}
-          right={<button className={btnCls} onClick={() => commit.mutate({ rows })} disabled={commit.isPending}>{commit.isSuccess ? 'Imported ✓' : 'Import'}</button>}>
+          right={<Btn variant="primary" onClick={() => commit.mutate({ rows })} disabled={commit.isPending}>{commit.isSuccess ? 'Imported ✓' : 'Import'}</Btn>}>
           <p className="mb-3 text-xs text-slate-500">New expense categories are created as “variable”; adjust kind and living flag in Settings. Amounts for a category already in that month are added to it.</p>
           <div className="max-h-96 overflow-auto text-sm">
             <CrossTable><table className="w-full"><thead className="sticky top-0 bg-white text-left text-xs text-slate-500"><tr><th className="p-2">Month</th><th>Type</th><th>Name</th><th className="text-right">Amount</th></tr></thead>

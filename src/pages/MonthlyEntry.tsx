@@ -7,17 +7,18 @@ import { useAccounts, useCards, useCategories, useFixedPlan, useMonth, useMonths
 import { MONTHS, money, sum, totals } from '../lib/calc';
 import { Badge, CountUp, MoneyInput, MonthNav, PageHeader, btnCls, btnGhost, inputCls } from '../components/ui';
 import { isInvested, type Category, type IncomeEntry, type MonthDetail } from '../lib/types';
+import { Btn, IconBtn, TextField } from '../components/controls';
 
 type Form = { income: IncomeEntry[]; amounts: Record<number, number>; hasActual: boolean; toCash: number; inv: Record<number, number>; note: string; savingsNote: string; cards: Record<number, number>; excl: Record<number, number> };
 const emptyForm: Form = { income: [], amounts: {}, hasActual: false, toCash: 0, inv: {}, note: '', savingsNote: '', cards: {}, excl: {} };
 
 /** The five stages of a month, in the order you fill them. */
 const STEPS: { id: string; label: string; title: string; hint: string; icon: LucideIcon; grad: string; soft: string }[] = [
-  { id: 'earn', label: 'Earnings', title: 'What came in', hint: 'Salary, bonus, anything you were paid this month.', icon: Wallet, grad: 'linear-gradient(135deg,#0f9f78,#34d399)', soft: '#ecfdf5' },
-  { id: 'fixed', label: 'Fixed costs', title: 'Fixed costs', hint: 'Same every month and prefilled from your template. Just check them.', icon: Home, grad: 'linear-gradient(135deg,#1f5c44,#6089bd)', soft: '#eef5f0' },
-  { id: 'util', label: 'Utilities', title: 'Utilities', hint: 'These change each month. Tap last month’s amount to reuse it.', icon: Zap, grad: 'linear-gradient(135deg,#e8890c,#fbbf24)', soft: '#fffbeb' },
-  { id: 'spend', label: 'Spending', title: 'Spending', hint: 'Enter each credit card’s statement total and one-off spending (trips, furniture); everyday spending is the card total minus the one-offs, and counts as living cost.', icon: ShoppingBag, grad: 'linear-gradient(135deg,#db2777,#f472b6)', soft: '#fdf2f8' },
-  { id: 'save', label: 'Savings', title: 'Actual savings', hint: 'Optional. When the month is over, record what you really put aside.', icon: PiggyBank, grad: 'linear-gradient(135deg,#0f8a86,#4cd1c8)', soft: '#effafa' },
+  { id: 'earn', label: 'Earnings', title: 'What came in', hint: 'Salary, bonus, anything you were paid this month.', icon: Wallet, grad: '#0f9f78', soft: '#ecfdf5' },
+  { id: 'fixed', label: 'Fixed costs', title: 'Fixed costs', hint: 'Same every month and prefilled from your template. Just check them.', icon: Home, grad: '#1f5c44', soft: '#eef5f0' },
+  { id: 'util', label: 'Utilities', title: 'Utilities', hint: 'These change each month. Tap last month’s amount to reuse it.', icon: Zap, grad: '#e8890c', soft: '#fffbeb' },
+  { id: 'spend', label: 'Spending', title: 'Spending', hint: 'Enter each credit card’s statement total and one-off spending (trips, furniture); everyday spending is the card total minus the one-offs, and counts as living cost.', icon: ShoppingBag, grad: '#db2777', soft: '#fdf2f8' },
+  { id: 'save', label: 'Savings', title: 'Actual savings', hint: 'Optional. When the month is over, record what you really put aside.', icon: PiggyBank, grad: '#0f8a86', soft: '#effafa' },
 ];
 
 export default function MonthlyEntry() {
@@ -169,7 +170,7 @@ export default function MonthlyEntry() {
   };
 
   const colHead = (mid: string) => (
-    <div className="mb-1 hidden grid-cols-[minmax(0,1fr)_6.5rem_10rem] gap-x-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:grid">
+    <div className="mb-1 hidden grid-cols-[minmax(0,1fr)_6.5rem_10rem] gap-x-3 px-3 text-xs font-semibold text-slate-400 sm:grid">
       <span>Category</span><span className="text-right">{mid}</span><span className="text-right">This month</span>
     </div>
   );
@@ -187,7 +188,7 @@ export default function MonthlyEntry() {
         <div className="space-y-0.5">
           {roots.map(c => kids(c.id).length === 0 ? row(c, kind) : (
             <div key={c.id} className="my-2 rounded-2xl bg-white/60 p-1.5 ring-1 ring-slate-200/70">
-              <p className="flex justify-between gap-3 px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><span>{c.name}</span><span className="tabular normal-case tracking-normal text-slate-700">{money(sum(kids(c.id).map(k => form.amounts[k.id] ?? 0)))}</span></p>
+              <p className="flex justify-between gap-3 px-3 pb-1 pt-2 text-xs font-semibold text-slate-500"><span>{c.name}</span><span className="tabular normal-case tracking-normal text-slate-700">{money(sum(kids(c.id).map(k => form.amounts[k.id] ?? 0)))}</span></p>
               {kids(c.id).map(k => row(k, kind))}
             </div>
           ))}
@@ -212,9 +213,9 @@ export default function MonthlyEntry() {
   const setInc = (i: number, p: Partial<IncomeEntry>) => patch({ income: form.income.map((r, j) => j === i ? { ...r, ...p } : r) });
 
   const saveBtn = (cls = '') => (
-    <button className={`${btnCls} ${cls}`} onClick={onSave} disabled={save.isPending || !dirty}>
+    <Btn variant="primary" className={`${cls}`} onClick={onSave} disabled={save.isPending || !dirty}>
       <Save size={17} />{save.isPending ? 'Saving…' : dirty ? 'Save now' : 'All saved'}
-    </button>
+    </Btn>
   );
 
   return (
@@ -223,18 +224,18 @@ export default function MonthlyEntry() {
         actions={<>
           <MonthNav year={year} month={month} onChange={(y, m) => { if (edited()) onSave(); setYm({ year: y, month: m }); setStep(0); }} />
           <Link to={`/budget?y=${year}&m=${month}`} className={btnGhost} title="See how this month compares with the 50/30/20 rule"><Target size={15} />50/30/20</Link>
-          <button className={btnGhost} onClick={copyLast} disabled={!prevDetail} title="Copy utilities, spending and income from last month"><Copy size={15} />Copy last month</button>
+          <Btn variant="secondary" onClick={copyLast} disabled={!prevDetail} title="Copy utilities, spending and income from last month"><Copy size={15} />Copy last month</Btn>
         </>} />
 
       <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-cols-[13.5rem_minmax(0,1fr)_21rem]">
         {/* step rail: vertical on desktop, a scrolling strip on phones */}
-        <nav aria-label="Steps" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:sticky lg:top-6 lg:row-span-2 lg:mx-0 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:rounded-3xl lg:border lg:border-slate-200/70 lg:bg-white/80 lg:p-2.5 lg:pb-2.5 lg:shadow-[0_8px_24px_-14px_rgba(15,23,42,.18)] xl:row-span-1">
+        <nav aria-label="Steps" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:sticky lg:top-6 lg:row-span-2 lg:mx-0 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:rounded-xl lg:border lg:border-slate-300/50 lg:bg-[var(--card)] lg:p-2.5 lg:pb-2.5 lg:shadow-[0_8px_24px_-14px_rgba(15,23,42,.18)] xl:row-span-1">
           {STEPS.map((st, i) => {
             const on = i === step, Icon = st.icon;
             return (
               <button key={st.id} onClick={() => setStep(i)} aria-current={on ? 'step' : undefined}
-                className={`group flex shrink-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition lg:w-full ${on ? 'bg-white shadow-md ring-1 ring-slate-200 lg:shadow-[0_6px_18px_-8px_rgba(15,23,42,.3)]' : 'bg-white/60 ring-1 ring-slate-200/60 hover:bg-white lg:bg-transparent lg:ring-0'}`}>
-                <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white shadow-sm transition group-hover:scale-105" style={{ background: st.grad, opacity: on || stepDone[i] ? 1 : .55 }}>
+                className={`group flex shrink-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition lg:w-full ${on ? 'bg-white ring-1 ring-slate-300' : 'bg-white/60 ring-1 ring-slate-200/60 hover:bg-white lg:bg-transparent lg:ring-0'}`}>
+                <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white transition" style={{ background: st.grad, opacity: on || stepDone[i] ? 1 : .55 }}>
                   <Icon size={17} />
                   {stepDone[i] && !on && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-white"><Check size={10} strokeWidth={3} /></span>}
                 </span>
@@ -249,11 +250,11 @@ export default function MonthlyEntry() {
         </nav>
 
         {/* active step */}
-        <section key={step} className="animate-rise rounded-3xl border border-slate-200/70 bg-white/90 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_12px_32px_-16px_rgba(15,23,42,0.14)]">
-          <header className="flex flex-wrap items-center gap-4 rounded-t-3xl p-4 sm:p-6" style={{ background: `linear-gradient(120deg, ${cur.soft}, transparent 70%)` }}>
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg" style={{ background: cur.grad }}><cur.icon size={22} /></span>
+        <section key={step} className="rounded-xl border border-slate-300/50 bg-[var(--card)]">
+          <header className="flex flex-wrap items-center gap-4 rounded-t-xl p-4 sm:p-6">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white" style={{ background: cur.grad }}><cur.icon size={22} /></span>
             <div className="min-w-0 flex-1 basis-48">
-              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Step {step + 1} of {STEPS.length}</p>
+              <p className="text-xs font-semibold text-slate-400">Step {step + 1} of {STEPS.length}</p>
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">{cur.title}</h2>
               <p className="mt-0.5 text-sm text-slate-500">{cur.hint}</p>
             </div>
@@ -270,22 +271,22 @@ export default function MonthlyEntry() {
                     <div key={person.id} className={multi ? 'rounded-2xl bg-white/60 p-2 ring-1 ring-slate-200/70 sm:p-3' : ''}>
                       {multi && (
                         <div className="mb-2 flex items-center gap-3 px-1">
-                          <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-indigo-600 to-teal-500 text-sm font-bold text-white shadow">{person.name.slice(0, 1).toUpperCase()}</span>
+                          <span className="grid h-8 w-8 place-items-center rounded-full bg-indigo-600 text-sm font-bold text-white">{person.name.slice(0, 1).toUpperCase()}</span>
                           <p className="flex-1 font-semibold text-slate-900">{person.name}</p>
                           <p className="tabular text-sm font-semibold text-slate-700">{money(sub)}</p>
                         </div>
                       )}
-                      <div className="mb-1 hidden grid-cols-[minmax(0,1fr)_10rem_2.5rem] gap-x-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:grid"><span>Source</span><span className="text-right">Amount</span><span /></div>
+                      <div className="mb-1 hidden grid-cols-[minmax(0,1fr)_10rem_2.5rem] gap-x-3 px-1 text-xs font-semibold text-slate-400 2xl:grid"><span>Source</span><span className="text-right">Amount</span><span /></div>
                       <div className="space-y-2">
                         {lines.map(({ r, i }) => (
-                          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_2.5rem] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_10rem_2.5rem] sm:gap-x-3">
-                            <input className={inputCls} value={r.source} placeholder="Salary, Bonus…" aria-label="Income source" onChange={e => setInc(i, { source: e.target.value })} />
-                            <MoneyInput value={r.amount} onChange={v => setInc(i, { amount: v })} />
-                            <button className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" onClick={() => patch({ income: form.income.filter((_, j) => j !== i) })} aria-label="Remove line"><Trash2 size={16} /></button>
+                          <div key={i} className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-2 2xl:grid-cols-[minmax(0,1fr)_10rem_2.5rem] 2xl:gap-x-3">
+                            <TextField value={r.source} placeholder="Salary, Bonus…" aria-label="Income source" onChange={e => setInc(i, { source: e.target.value })} />
+                            <div className="col-start-1 2xl:col-auto"><MoneyInput value={r.amount} onChange={v => setInc(i, { amount: v })} /></div>
+                            <IconBtn className="col-start-2 row-start-1 row-span-2 2xl:col-auto 2xl:row-auto 2xl:row-span-1" onClick={() => patch({ income: form.income.filter((_, j) => j !== i) })} aria-label="Remove line"><Trash2 size={16} /></IconBtn>
                           </div>
                         ))}
                       </div>
-                      <button className={`${btnGhost} mt-3`} onClick={() => patch({ income: [...form.income, { person_id: person.id, source: lines.length ? 'Other' : 'Salary', amount: 0 }] })}><Plus size={14} />Add income{multi ? ` for ${person.name}` : ''}</button>
+                      <Btn variant="secondary" className="mt-3" onClick={() => patch({ income: [...form.income, { person_id: person.id, source: lines.length ? 'Other' : 'Salary', amount: 0 }] })}><Plus size={14} />Add income{multi ? ` for ${person.name}` : ''}</Btn>
                     </div>
                   );
                 })}
@@ -296,7 +297,7 @@ export default function MonthlyEntry() {
             {step === 3 && (<>
               {fields('variable')}
               <div className="mt-3 rounded-2xl bg-white/60 p-1.5 ring-1 ring-slate-200/70">
-                <p className="flex justify-between gap-3 px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><span>Credit cards</span><span className="tabular normal-case tracking-normal text-slate-700">{money(sum(cards.map(c => form.cards[c.id] ?? 0)))}</span></p>
+                <p className="flex justify-between gap-3 px-3 pb-1 pt-2 text-xs font-semibold text-slate-500"><span>Credit cards</span><span className="tabular normal-case tracking-normal text-slate-700">{money(sum(cards.map(c => form.cards[c.id] ?? 0)))}</span></p>
                 <p className="px-3 pb-2 text-xs text-slate-400">Type the credit left <i>or</i> the amount spent on each card; the other is calculated from its limit. Everyday spending becomes the total spent, minus amounts not counted (reimbursed), minus one-offs.</p>
                 {cards.length === 0 && <p className="px-3 pb-2 text-sm text-slate-500">No cards yet. <Link to="/settings?tab=cards" className="font-medium text-indigo-600 underline">Add your credit cards in Settings</Link>.</p>}
                 {cards.map(c => {
@@ -353,7 +354,7 @@ export default function MonthlyEntry() {
                     <span className="text-slate-600">Total saved <b className="tabular ml-1 text-slate-900">{money(actual)}</b></span>
                     <span className={`font-semibold ${gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{gap >= 0 ? '+' : '−'}{money(Math.abs(gap))} vs predicted</span>
                   </div>
-                  <button className={`${btnGhost} sm:col-span-2`} onClick={() => patch({ hasActual: true, toCash: Math.max(0, Math.round(t.predicted * 0.25)), inv: investAccounts.length ? { ...form.inv, [(investAccounts.find(a => a.type === 'NONREG') ?? investAccounts[0]).id]: Math.max(0, Math.round(t.predicted * 0.75)) } : form.inv })}>Prefill from prediction (25% cash / 75% to your first non-registered account)</button>
+                  <Btn variant="secondary" className="sm:col-span-2" onClick={() => patch({ hasActual: true, toCash: Math.max(0, Math.round(t.predicted * 0.25)), inv: investAccounts.length ? { ...form.inv, [(investAccounts.find(a => a.type === 'NONREG') ?? investAccounts[0]).id]: Math.max(0, Math.round(t.predicted * 0.75)) } : form.inv })}>Prefill from prediction (25% cash / 75% to your first non-registered account)</Btn>
                 </div>
               </div>
             )}
@@ -361,14 +362,14 @@ export default function MonthlyEntry() {
           </div>
 
           <footer className="flex items-center justify-between gap-3 border-t border-slate-100 p-4 sm:px-6">
-            <button className={btnGhost} onClick={() => setStep(step - 1)} disabled={step === 0}><ArrowLeft size={15} />Back</button>
-            {last ? saveBtn() : <button className={btnCls} onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1].label}<ArrowRight size={15} /></button>}
+            <Btn variant="secondary" onClick={() => setStep(step - 1)} disabled={step === 0}><ArrowLeft size={15} />Back</Btn>
+            {last ? saveBtn() : <Btn variant="primary" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1].label}</Btn>}
           </footer>
         </section>
 
         {/* live summary */}
         <aside className="space-y-4 lg:col-start-2 xl:sticky xl:top-6 xl:col-start-3 xl:row-start-1">
-          <section className="hero-ink cq overflow-hidden rounded-3xl p-5 sm:p-6">
+          <section className="hero-ink cq overflow-hidden rounded-xl p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-semibold">{MONTHS[month - 1]} {year}</h2>
               {dirty ? <Badge tone="amber">{save.isPending ? 'Saving…' : 'Unsaved'}</Badge> : <Badge tone="green">{hasData ? 'Saved' : 'Not started'}</Badge>}
@@ -385,7 +386,7 @@ export default function MonthlyEntry() {
               <div className="flex justify-between gap-3 border-t border-white/15 pt-2" title="Everyday spending only"><dt className="text-indigo-100">Living cost</dt><dd className="font-semibold text-amber-200">{money(t.living)}</dd></div>
             </dl>
           </section>
-          <div className="hidden xl:block">{saveBtn('w-full !py-3.5 text-base')}<p className="mt-2 text-center text-xs text-slate-400">Shortcut: ⌘S (Ctrl+S)</p></div>
+          <div className="hidden xl:block">{saveBtn('w-full !py-3.5 text-base')}</div>
         </aside>
       </div>
 

@@ -6,6 +6,7 @@ import HistoryFix from '../components/HistoryFix';
 import { FixedCosts } from '../components/FixedCosts';
 import { SyncPanel } from '../components/SyncUI';
 import { Badge, Card, MoneyInput, NumInput, PageHeader, Tabs, btnCls, btnGhost, inputCls, CrossTable } from '../components/ui';
+import { Btn, Dropdown, IconBtn, TextField } from '../components/controls';
 
 type Tab = 'fixed' | 'categories' | 'cards' | 'people' | 'ratios' | 'accounts' | 'room' | 'sync' | 'fix';
 const KIND_INFO: Record<Category['kind'], { title: string; hint: string }> = {
@@ -82,11 +83,11 @@ export default function Settings() {
 
   const catRow = (c: Category) => (
     <tr key={c.id} className={`border-t border-slate-100 ${c.archived ? 'opacity-50' : ''}`}>
-      <td className="py-1.5 pr-2"><input className={inputCls} defaultValue={c.name} onBlur={e => e.target.value !== c.name && saveCat.mutate({ ...c, name: e.target.value })} /></td>
+      <td className="py-1.5 pr-2"><TextField defaultValue={c.name} onBlur={e => e.target.value !== c.name && saveCat.mutate({ ...c, name: e.target.value })} /></td>
       <td className="pr-2">
-        <select className={inputCls} value={c.parent_id ?? ''} onChange={e => saveCat.mutate({ ...c, parent_id: e.target.value ? Number(e.target.value) : null })}>
+        <Dropdown value={c.parent_id ?? ''} onChange={e => saveCat.mutate({ ...c, parent_id: e.target.value ? Number(e.target.value) : null })}>
           <option value="">— top level —</option>{parentsFor(c.kind, c.id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </Dropdown>
       </td>
       <td className="w-36 pr-2"><MoneyInput value={c.default_amount} onChange={v => saveCat.mutate({ ...c, default_amount: v })} /></td>
       <td className="w-20 text-center">
@@ -96,7 +97,7 @@ export default function Settings() {
       <td className="w-24 text-right">
         <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" title={c.archived ? 'Restore' : 'Archive (hide from new months)'} onClick={() => saveCat.mutate({ ...c, archived: c.archived ? 0 : 1 })}>
           {c.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}</button>
-        <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-rose-600" title="Delete (removes its history)" onClick={() => confirm(`Delete “${c.name}” and all its history?`) && delCat.mutate(c.id)}><Trash2 size={16} /></button>
+        <IconBtn title="Delete (removes its history)" onClick={() => confirm(`Delete “${c.name}” and all its history?`) && delCat.mutate(c.id)}><Trash2 size={16} /></IconBtn>
       </td>
     </tr>
   );
@@ -106,7 +107,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div onClick={tapTitle}><PageHeader title="Settings" subtitle="Set things up once – the monthly screens do the rest." /></div>
+      <div onClick={tapTitle}><PageHeader title="Settings" /></div>
 
       <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         {/* phone: one scrolling strip; desktop: grouped list */}
@@ -120,7 +121,7 @@ export default function Settings() {
           <div className="hidden space-y-5 lg:block">
             {sections.map(g => (
               <div key={g.group}>
-                <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{g.group}</p>
+                <p className="mb-1.5 px-3 text-xs font-semibold text-slate-400">{g.group}</p>
                 <ul className="space-y-0.5">
                   {g.items.map(([id, label, Icon, hint]) => (
                     <li key={id}><button onClick={() => setTab(id)} aria-current={tab === id}
@@ -154,15 +155,15 @@ export default function Settings() {
                 {cats.filter(c => c.kind === kind && (showArchived || !c.archived)).map(catRow)}
                 {nc.kind === kind && (
                   <tr className="border-t border-slate-200">
-                    <td className="py-2 pr-2"><input className={inputCls} placeholder="New category name" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} /></td>
-                    <td className="pr-2"><select className={inputCls} value={nc.parent_id ?? ''} onChange={e => setNc({ ...nc, parent_id: e.target.value ? Number(e.target.value) : null })}><option value="">— top level —</option>{parentsFor(kind).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></td>
+                    <td className="py-2 pr-2"><TextField placeholder="New category name" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} /></td>
+                    <td className="pr-2"><Dropdown value={nc.parent_id ?? ''} onChange={e => setNc({ ...nc, parent_id: e.target.value ? Number(e.target.value) : null })}><option value="">— top level —</option>{parentsFor(kind).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</Dropdown></td>
                     <td className="pr-2"><MoneyInput value={nc.default_amount} onChange={v => setNc({ ...nc, default_amount: v })} /></td>
-                    <td /><td className="text-right"><button className={btnCls} disabled={!nc.name} onClick={() => { addCat.mutate({ ...nc, kind, counts_as_living: kind === 'variable' ? 1 : 0 }); setNc({ name: '', kind, default_amount: 0, parent_id: null }); }}>Add</button></td>
+                    <td /><td className="text-right"><Btn variant="primary" disabled={!nc.name} onClick={() => { addCat.mutate({ ...nc, kind, counts_as_living: kind === 'variable' ? 1 : 0 }); setNc({ name: '', kind, default_amount: 0, parent_id: null }); }}>Add</Btn></td>
                   </tr>
                 )}
               </tbody>
             </table></CrossTable>
-            {nc.kind !== kind && <button className={`${btnGhost} mt-3`} onClick={() => setNc({ name: '', kind, default_amount: 0, parent_id: null })}><Plus size={14} />Add {KIND_INFO[kind].title.toLowerCase()}</button>}
+            {nc.kind !== kind && <Btn variant="secondary" className="mt-3" onClick={() => setNc({ name: '', kind, default_amount: 0, parent_id: null })}><Plus size={14} />Add {KIND_INFO[kind].title.toLowerCase()}</Btn>}
           </Card>
         ))}
       </>)}
@@ -172,7 +173,7 @@ export default function Settings() {
           {legacyCards.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
               <span>Found {legacyCards.length} card{legacyCards.length > 1 ? 's' : ''} in your Spending categories ({legacyCards.map(c => c.name).join(', ')}).</span>
-              <button className={btnCls} onClick={importLegacy}>Move them here</button>
+              <Btn variant="primary" onClick={importLegacy}>Move them here</Btn>
             </div>
           )}
           <div className="space-y-3">
@@ -181,18 +182,18 @@ export default function Settings() {
               <div key={c.id} className="flex items-end gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
                 <span className="mb-1 hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600 sm:grid"><CardIcon size={18} /></span>
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
-                  <Field label="Card name"><input className={inputCls} defaultValue={c.name} onBlur={e => e.target.value.trim() && e.target.value !== c.name && saveCard.mutate({ ...c, name: e.target.value.trim() })} /></Field>
+                  <Field label="Card name"><TextField defaultValue={c.name} onBlur={e => e.target.value.trim() && e.target.value !== c.name && saveCard.mutate({ ...c, name: e.target.value.trim() })} /></Field>
                   <Field label="Credit limit"><MoneyInput value={c.credit_limit} onChange={v => saveCard.mutate({ ...c, credit_limit: v })} /></Field>
                 </div>
-                <button className="mb-0.5 rounded-xl p-2.5 text-slate-500 hover:bg-white hover:text-rose-600" title="Remove card" aria-label={`Remove ${c.name}`} onClick={() => confirm(`Remove “${c.name}”? Its monthly amounts are deleted too.`) && delCard.mutate(c.id)}><Trash2 size={18} /></button>
+                <IconBtn title="Remove card" aria-label={`Remove ${c.name}`} onClick={() => confirm(`Remove “${c.name}”? Its monthly amounts are deleted too.`) && delCard.mutate(c.id)}><Trash2 size={18} /></IconBtn>
               </div>
             ))}
             <div className="rounded-2xl border border-dashed border-slate-300 p-3 sm:p-4">
               <p className="mb-3 text-sm font-semibold text-slate-800">Add a card</p>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto] sm:items-end">
-                <Field label="Card name"><input className={inputCls} placeholder="e.g. Visa Infinite" value={nCard.name} onChange={e => setNCard({ ...nCard, name: e.target.value })} /></Field>
+                <Field label="Card name"><TextField placeholder="e.g. Visa Infinite" value={nCard.name} onChange={e => setNCard({ ...nCard, name: e.target.value })} /></Field>
                 <Field label="Credit limit"><MoneyInput value={nCard.credit_limit} onChange={v => setNCard({ ...nCard, credit_limit: v })} /></Field>
-                <button className={btnCls} disabled={!nCard.name.trim()} onClick={() => { addCard.mutate({ name: nCard.name.trim(), credit_limit: nCard.credit_limit }); setNCard({ name: '', credit_limit: 0 }); }}><Plus size={16} />Add card</button>
+                <Btn variant="primary" disabled={!nCard.name.trim()} onClick={() => { addCard.mutate({ name: nCard.name.trim(), credit_limit: nCard.credit_limit }); setNCard({ name: '', credit_limit: 0 }); }}><Plus size={16} />Add card</Btn>
               </div>
             </div>
           </div>
@@ -202,17 +203,17 @@ export default function Settings() {
       {tab === 'sync' && <SyncPanel />}
 
       {tab === 'people' && (
-        <Card title="People" subtitle="Used for income and registered-account room" right={<button className={btnCls} onClick={() => savePeople.mutate(names)}>Save</button>}>
+        <Card title="People" subtitle="Used for income and registered-account room" right={<Btn variant="primary" onClick={() => savePeople.mutate(names)}>Save</Btn>}>
           <div className="max-w-md space-y-3">
-            {names.map((p, i) => <Field key={p.id || `n${i}`} label={`Person ${i + 1}`}><input className={inputCls} value={p.name} onChange={e => setNames(n => n.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></Field>)}
-            <button className={btnGhost} onClick={() => setNames(n => [...n, { id: 0, name: 'New person' }])}><Plus size={14} />Add person</button>
+            {names.map((p, i) => <Field key={p.id || `n${i}`} label={`Person ${i + 1}`}><TextField value={p.name} onChange={e => setNames(n => n.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></Field>)}
+            <Btn variant="secondary" onClick={() => setNames(n => [...n, { id: 0, name: 'New person' }])}><Plus size={14} />Add person</Btn>
           </div>
         </Card>
       )}
 
       {tab === 'ratios' && s && (
         <Card title="Where should savings go?" subtitle="After the emergency fund is full, new savings are split by these ratios (capped by contribution room)"
-          right={<button className={btnCls} onClick={() => saveSettings.mutate(s)}>Save</button>}>
+          right={<Btn variant="primary" onClick={() => saveSettings.mutate(s)}>Save</Btn>}>
           <div className="max-w-xl space-y-5">
             <div className="flex items-center gap-3 text-sm">Emergency fund =
               <div className="w-20"><NumInput value={s.emergency_months} onChange={v => setS({ ...s, emergency_months: v })} /></div> months of living costs (fixed + utilities + everyday)</div>
@@ -230,7 +231,7 @@ export default function Settings() {
 
       {tab === 'accounts' && (
         <Card title="Accounts" subtitle="Cash accounts feed the emergency fund; everything counts toward net worth. Use the Accounts page for monthly balance updates."
-          right={<button className={btnCls} onClick={() => saveAccounts.mutate(accs)}>Save</button>}>
+          right={<Btn variant="primary" onClick={() => saveAccounts.mutate(accs)}>Save</Btn>}>
           <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {ACCOUNT_TYPES.map(t => (
               <div key={t} className={`flex gap-3 rounded-2xl border p-3 ${t === 'FHSA' || t === 'HOME' ? 'border-amber-200/80 bg-amber-50/40' : 'border-slate-200/70 bg-slate-50/50'}`}>
@@ -244,14 +245,14 @@ export default function Settings() {
             {accs.length === 0 && <p className="text-sm text-slate-500">No accounts yet – add your TFSA, RRSP, FHSA, savings and brokerage accounts.</p>}
             {accs.map((a, i) => (
               <div key={a.id || `n${i}`} className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[110px_130px_1fr_150px_auto]">
-                <Field label="Owner"><select className={inputCls} value={a.person_id} onChange={e => setAccs(x => x.map((r, j) => j === i ? { ...r, person_id: Number(e.target.value) } : r))}>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-                <Field label="Type"><select className={inputCls} value={a.type} onChange={e => setAccs(x => x.map((r, j) => j === i ? { ...r, type: e.target.value as any } : r))}>{ACCOUNT_TYPES.map(t => <option key={t} value={t}>{ACCOUNT_META[t].label}</option>)}</select></Field>
-                <Field label="Name" className="col-span-2 sm:col-span-1"><input className={inputCls} value={a.name} onChange={e => setAccs(x => x.map((r, j) => j === i ? { ...r, name: e.target.value } : r))} /></Field>
+                <Field label="Owner"><Dropdown value={a.person_id} onChange={e => setAccs(x => x.map((r, j) => j === i ? { ...r, person_id: Number(e.target.value) } : r))}>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</Dropdown></Field>
+                <Field label="Type"><Dropdown value={a.type} onChange={e => setAccs(x => x.map((r, j) => j === i ? { ...r, type: e.target.value as any } : r))}>{ACCOUNT_TYPES.map(t => <option key={t} value={t}>{ACCOUNT_META[t].label}</option>)}</Dropdown></Field>
+                <Field label="Name" className="col-span-2 sm:col-span-1"><TextField value={a.name} onChange={e => setAccs(x => x.map((r, j) => j === i ? { ...r, name: e.target.value } : r))} /></Field>
                 <Field label="Balance"><MoneyInput value={a.balance} onChange={v => setAccs(x => x.map((r, j) => j === i ? { ...r, balance: v } : r))} /></Field>
-                <button className="justify-self-end rounded-xl p-2.5 text-slate-500 hover:bg-white hover:text-rose-600" aria-label="Remove account" onClick={() => a.id ? delAccount.mutate(a.id) : setAccs(x => x.filter((_, j) => j !== i))}><Trash2 size={18} /></button>
+                <IconBtn aria-label="Remove account" onClick={() => a.id ? delAccount.mutate(a.id) : setAccs(x => x.filter((_, j) => j !== i))}><Trash2 size={18} /></IconBtn>
               </div>
             ))}
-            <button className={btnGhost} onClick={() => setAccs(x => [...x, { id: 0, person_id: people[0]?.id ?? 1, type: 'TFSA', name: 'TFSA', balance: 0 }])}><Plus size={14} />Add account</button>
+            <Btn variant="secondary" onClick={() => setAccs(x => [...x, { id: 0, person_id: people[0]?.id ?? 1, type: 'TFSA', name: 'TFSA', balance: 0 }])}><Plus size={14} />Add account</Btn>
           </div>
         </Card>
       )}
@@ -261,10 +262,10 @@ export default function Settings() {
       {tab === 'room' && (
         <Card title={`Contribution room for ${year}`} subtitle="What you can put in on Jan 1 and what is already contributed. Re-enter each year – check your official limits in CRA My Account."
           right={<div className="flex items-center gap-2">
-            <select className={`${inputCls} !w-auto`} value={year} onChange={e => setRoomYear(Number(e.target.value))} aria-label="Year">
+            <Dropdown className="!w-auto" value={year} onChange={e => setRoomYear(Number(e.target.value))} aria-label="Year">
               {Array.from(new Set([...Array.from({ length: 11 }, (_, i) => new Date().getFullYear() + i), ...rms.map(r => r.year)])).sort((a, b) => a - b).map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
-            <button className={btnCls} onClick={() => saveRooms.mutate(rms)}>Save</button></div>}>
+            </Dropdown>
+            <Btn variant="primary" onClick={() => saveRooms.mutate(rms)}>Save</Btn></div>}>
           <CrossTable><table className="w-full max-w-2xl text-sm">
             <thead className="text-left"><tr><th className={thCls}>Person</th><th className={thCls}>Account</th><th className={thCls}>Room</th><th className={thCls}>Already contributed</th></tr></thead>
             <tbody>

@@ -1,4 +1,8 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource/instrument-serif/400.css";
 
@@ -16,7 +20,10 @@
   --color-violet-50: #effafa; --color-violet-100: #d5f2f1; --color-violet-500: #14a39e; --color-violet-600: #0f8a86; --color-violet-700: #0f6f6c;
 }
 
-:root { color-scheme: light; --ink: #10281f; --ink-2: #1c3a2d; --paper: #eee9dd; --card: #fffdf8; --marigold: #e3a21a; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
+/* the Astryx reset colours every heading and paragraph; inherit instead so text on dark panels keeps its own colour (layer sits above reset, below Astryx components) */
+@layer base { h1, h2, h3, h4, h5, h6, p { color: inherit; } }
+
+:root { color-scheme: light; --grid: #e3dccd; --ink: #10281f; --ink-2: #1c3a2d; --paper: #eee9dd; --card: #fffdf8; --marigold: #e3a21a; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
 /* base size stays put: big screens get more columns, not bigger things */
 @media (min-width: 2200px) { html { font-size: 17px; } }
 @media (min-width: 3000px) { html { font-size: 18.5px; } }
@@ -333,3 +340,84 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .grow-y { transform-origin: var(--o, bottom); animation: grow-y .8s cubic-bezier(.2,.7,.2,1) backwards .15s; }
 @media (prefers-reduced-motion: reduce) { .grow-y { animation: none !important; } }
+
+/* ---- redesign pass: flat, hairline, quiet (Unslop surface rules) ---- */
+.page > * > * { animation: none; }
+.page-title::after { display: none; }
+.page-title { padding-bottom: 0; font-size: clamp(2rem, 4vw, 2.75rem) !important; line-height: 1.05 !important; }
+.hero-ink::before { display: none; }
+.hero-ink { border-radius: 1rem; box-shadow: none; }
+.live-dot { animation: none; }
+@media (hover: hover) { .tile:hover, .lift:hover { transform: none; box-shadow: none; } .glass-lift:hover { box-shadow: none; } }
+
+/* ---- motion pass: things rise in, cards respond, hero panels breathe. Everything stops under prefers-reduced-motion. ---- */
+@keyframes rise-soft { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rule-grow { from { width: 0; } to { width: 2.2rem; } }
+@keyframes glow-drift { 0%,100% { transform: translate3d(-4%,2%,0) scale(1); } 50% { transform: translate3d(6%,-6%,0) scale(1.12); } }
+@keyframes shine { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(220%) skewX(-18deg); } }
+
+/* each block of a page rises in turn, replayed on every route change */
+.page > * > * { animation: rise-soft .55s cubic-bezier(.2,.7,.2,1) both; }
+.page > * > *:nth-child(2) { animation-delay: .06s; }
+.page > * > *:nth-child(3) { animation-delay: .12s; }
+.page > * > *:nth-child(4) { animation-delay: .18s; }
+.page > * > *:nth-child(5) { animation-delay: .24s; }
+.page > * > *:nth-child(n+6) { animation-delay: .3s; }
+
+/* page title: a short marigold rule draws itself under it */
+.page-title { padding-bottom: .6rem; }
+.page-title::after { display: block; height: 3px; border-radius: 2px; animation: rule-grow .7s .2s cubic-bezier(.2,.7,.2,1) both; }
+
+/* cards lift and pick up a forest edge on hover */
+.card-fx { transition: transform .28s cubic-bezier(.2,.7,.2,1), box-shadow .28s ease, border-color .28s ease; }
+@media (hover: hover) { .card-fx:hover { transform: translateY(-3px); border-color: rgba(31,92,68,.45); box-shadow: 0 16px 32px -18px rgba(16,40,31,.35); } }
+
+/* dark hero panels: a forest-to-ink wash with a slow marigold glow */
+.hero-ink { overflow: hidden; background: radial-gradient(110% 140% at 100% 0%, #24654b 0%, transparent 58%), var(--ink); }
+.hero-ink::after { content: ""; position: absolute; z-index: 0; inset: -30%; pointer-events: none; background: radial-gradient(38% 38% at 78% 24%, rgba(227,162,26,.2), transparent 70%); animation: glow-drift 16s ease-in-out infinite; }
+.hero-ink > * { position: relative; z-index: 1; }
+
+/* the Monthly entry call to action: one shine sweep on hover */
+.cta-shine { position: relative; overflow: hidden; }
+.cta-shine::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: translateX(-120%) skewX(-18deg); pointer-events: none; }
+@media (hover: hover) { .cta-shine:hover::after { animation: shine .8s ease; } }
+
+/* buttons press in */
+.astryx-button { transition: transform .15s ease; }
+.astryx-button:active { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) { .page > * > *, .page-title::after, .hero-ink::after, .cta-shine::after { animation: none !important; } .card-fx:hover { transform: none; } }
+
+/* ---- dark mode: <html data-mode="dark"> (set by the toggle). The palette variables flip, so every Tailwind colour class follows. ---- */
+html[data-mode="dark"] {
+  color-scheme: dark;
+  --paper: #0d1411; --card: #16201b; --ink: #1c3328; --grid: #2b3831;
+  --color-slate-50: #1a231e; --color-slate-100: #202b25; --color-slate-200: #2b3831; --color-slate-300: #3c4a42; --color-slate-400: #7f8f85;
+  --color-slate-500: #9db0a4; --color-slate-600: #b8c7bd; --color-slate-700: #cfdad2; --color-slate-800: #e2eae4; --color-slate-900: #f2f6f3; --color-slate-950: #fbfdfb;
+  --color-indigo-50: #16281f; --color-indigo-100: #1c3629; --color-indigo-200: #285240; --color-indigo-300: #3f7a5e; --color-indigo-400: #5da07e;
+  --color-indigo-500: #6fb08e; --color-indigo-600: #2f7556; --color-indigo-700: #5da07e; --color-indigo-800: #8ccaa8; --color-indigo-900: #b5dcc7;
+  --color-emerald-50: #12281e; --color-emerald-100: #173626; --color-emerald-200: #1f4a34; --color-emerald-600: #4fbf8b; --color-emerald-700: #6fd0a2; --color-emerald-800: #9be0bd; --color-emerald-900: #b8ead0;
+  --color-rose-50: #2d1a17; --color-rose-100: #3b211c; --color-rose-600: #f08a76; --color-rose-700: #f4a493; --color-rose-800: #f7bcae;
+  --color-amber-50: #2c2410; --color-amber-100: #3a2f12; --color-amber-600: #f0b84a; --color-amber-700: #f4c871; --color-amber-800: #f7d896;
+  --color-sky-50: #15242e; --color-sky-100: #1b3140; --color-sky-600: #6bb6dd; --color-sky-700: #8cc8e8;
+  --color-violet-50: #12292a; --color-violet-100: #18393a; --color-violet-600: #3ec0ba; --color-violet-700: #6fd3ce;
+}
+html[data-mode="dark"] body { color: #e6ece8; }
+html[data-mode="dark"] .page-title { color: #f2f6f3; }
+html[data-mode="dark"] .bg-white, html[data-mode="dark"] .bg-white\/60, html[data-mode="dark"] .bg-white\/80, html[data-mode="dark"] .bg-white\/90 { background-color: var(--card); }
+html[data-mode="dark"] .hero-ink { background: radial-gradient(110% 140% at 100% 0%, #2a6e52 0%, transparent 58%), var(--ink); box-shadow: 0 0 0 1px rgba(255,255,255,.07) inset; }
+html[data-mode="dark"] ::-webkit-scrollbar-thumb { background: rgba(230,236,232,.22); }
+html[data-mode="dark"] .card-fx:hover { border-color: rgba(111,176,142,.55); box-shadow: 0 16px 32px -18px rgba(0,0,0,.6); }
+html[data-mode="dark"] input[type=range], html[data-mode="dark"] input[type=checkbox] { accent-color: #5da07e; }
+/* a smooth cross-fade when the switch is flipped */
+html.mode-fade, html.mode-fade * { transition: background-color .35s ease, color .35s ease, border-color .35s ease !important; }
+
+/* inside dark panels the original light-on-dark greys come back, so text there stays readable in both modes */
+html[data-mode="dark"] .hero-ink, html[data-mode="dark"] .bg-slate-900 {
+  --color-slate-50: #f8f5ee; --color-slate-100: #f0ebe0; --color-slate-200: #e3dccd; --color-slate-300: #cfc6b3; --color-slate-400: #9e9683;
+  --color-slate-500: #766f5f; --color-slate-600: #595345; --color-slate-700: #413c31; --color-slate-800: #2a2720; --color-slate-900: #1b1913;
+  --color-indigo-50: #eef5f0; --color-indigo-100: #d9e9df; --color-indigo-200: #b5d4c2; --color-indigo-300: #86b79c;
+  --color-emerald-300: #6ee7b7;
+}
+html[data-mode="dark"] .bg-slate-900 { background-color: #0a110d; }
+html[data-mode="dark"] .bg-slate-800 { background-color: #131c17; }

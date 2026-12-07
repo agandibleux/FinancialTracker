@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowRight, Banknote, Home, Receipt, Wallet } from 'lucide-react';
+import { Banknote, Home, Receipt } from 'lucide-react';
+import { Button } from '@astryxdesign/core/Button';
+import { Rail } from '@lucasmarkes/hairline/react';
 import { useAccounts, useCategories, useMonth, useMonths, usePeople, useSettings } from '../api';
 import { EmergencyFund } from '../components/EmergencyFund';
 import MonthReview from '../components/MonthReview';
 import { Rule503020 } from '../components/Rule503020';
 import { emergencyStatus } from '../lib/emergency';
 import { MONTHS, money, sum } from '../lib/calc';
-import { COLORS, Card, ChartTooltip, CountUp, EmptyState, GRID, Kpi, MonthNav, PageHeader, HeroRing, btnCls } from '../components/ui';
+import { COLORS, Card, ChartTooltip, CountUp, EmptyState, GRID, Kpi, MonthNav, PageHeader, HeroRing } from '../components/ui';
 import { ACCOUNT_META, ACCOUNT_TYPES, type AccountType, type MonthSummary } from '../lib/types';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
@@ -55,8 +57,8 @@ export default function Dashboard() {
   if (!cur) return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader title="Dashboard" />
-      <EmptyState title="Welcome" text="Add your first month, or import your spreadsheet, to see your dashboard come alive."
-        action={<Link to="/month" className={btnCls}>Add a month</Link>} />
+      <EmptyState figure={<Rail theme="light" label="An empty garment rail: no months yet" />} title="No months yet" text="Add your first month or import your spreadsheet."
+        action={<Button label="Add a month" variant="primary" href="#/month" />} />
     </div>
   );
 
@@ -94,14 +96,14 @@ export default function Dashboard() {
               <p className="display tabular num-hero-c max-w-full"><CountUp value={saved} /></p>
               <p className="mt-0.5 text-base text-[#b9cbbf]">{cur.actual == null ? 'you will save' : 'saved'} this month</p>
             </div>
-            <HeroRing pct={rate} size={80} stroke={10} className="sm:scale-[1.15] sm:origin-right"><div><p className="text-xl font-semibold leading-none tabular"><CountUp value={rate} format={n => `${n.toFixed(2)}%`} /></p><p className="mt-0.5 text-[9px] uppercase tracking-widest text-indigo-100">of income</p></div></HeroRing>
+            <HeroRing pct={rate} size={104} stroke={9}><div><p className="text-[17px] font-semibold leading-none tabular"><CountUp value={rate} format={n => `${n.toFixed(2)}%`} /></p><p className="mt-1 text-[10px] text-indigo-100">of income</p></div></HeroRing>
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             {cur.actual != null && <span className="rounded-full bg-white/15 px-3 py-1">Predicted <b>{money(cur.predicted)}</b></span>}
             {gap != null && <span className={`rounded-full px-3 py-1 font-semibold ${gap >= 0 ? 'bg-emerald-400/25 text-emerald-50' : 'bg-rose-400/30 text-rose-50'}`}>{gap >= 0 ? '+' : '−'}{money(Math.abs(gap))} vs predicted</span>}
           </div>
 
-          <p className="mb-2 mt-5 text-xs font-medium uppercase tracking-[0.12em] text-[#b9cbbf]">Where each dollar of the {money(cur.income)} you earned went</p>
+          <p className="mb-2 mt-5 text-sm text-[#b9cbbf]">Where your {money(cur.income)} went</p>
           <div className="relative flex h-3 w-full overflow-hidden rounded-full bg-white/15 sm:h-3.5">
             {segs.map(s => s.value > 0 && <div key={s.label} title={`${s.label}: ${money(s.value)}`} className="grow" style={{ width: `${(s.value / base) * 100}%`, background: s.color }} />)}
             <span className="sheen pointer-events-none absolute inset-0" />
@@ -115,13 +117,13 @@ export default function Dashboard() {
             ))}
           </div>
           {cur.note && <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm text-indigo-50">{cur.note}</p>}
-          {cur.actual == null && <Link to="/month" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline">Month over? Record the actual savings <ArrowRight size={15} /></Link>}
+          {cur.actual == null && <Link to="/month" className="mt-3 inline-flex text-sm font-semibold text-white underline-offset-4 hover:underline">Month over? Record the actual savings</Link>}
         </section>
 
-        <Card className="xl:col-span-4" title="Net worth" subtitle={accounts.length ? 'All your accounts' : 'Add accounts to track your wealth'} right={<Link to="/accounts" className="text-sm font-medium text-indigo-600 hover:underline">Manage</Link>}>
+        <Card className="xl:col-span-4" title="Net worth" subtitle={accounts.length ? undefined : 'Add accounts to track your wealth'} right={<Link to="/accounts" className="text-sm font-medium text-indigo-600 hover:underline">Manage</Link>}>
           <div className="cq"><p className="tabular display whitespace-nowrap text-indigo-700" style={{ fontSize: 'min(3rem, 11cqi)', lineHeight: 1.05 }}><CountUp value={netWorth} /></p></div>
           {byType.length === 0
-            ? <Link to="/accounts" className={`${btnCls} mt-5`}>Add your accounts</Link>
+            ? <div className="mt-5"><Button label="Add your accounts" variant="primary" href="#/accounts" /></div>
             : <>
               <div className="mt-4 flex flex-col gap-4">
                 <div className="relative mx-auto h-32 w-32 shrink-0">
@@ -130,7 +132,7 @@ export default function Dashboard() {
                       {byType.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                     </Pie></PieChart>
                   </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p className="text-lg font-semibold leading-none text-slate-900">{byType.length}</p><p className="mt-0.5 text-[9px] uppercase tracking-widest text-slate-500">types</p></div></div>
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p className="text-lg font-semibold leading-none text-slate-900">{byType.length}</p><p className="mt-0.5 text-[9px] text-slate-500">types</p></div></div>
                 </div>
                 <ul className="min-w-0 divide-y divide-slate-100">{byType.map(({ t, v }, i) => (
                   <li key={t} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -169,7 +171,7 @@ export default function Dashboard() {
           </ul>
         </Card>
 
-        <Card className="xl:col-span-8 xl:order-1" title="How much you saved each month" subtitle="Last 12 months · dashed line = average"
+        <Card className="xl:col-span-8 xl:order-1" title="Monthly savings" subtitle="Last 12 months"
           right={<span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">avg {money(avgSaved)}</span>}>
           <div className="h-[210px] sm:h-[240px]">
           <ResponsiveContainer width="100%" height="100%" minHeight={220}>

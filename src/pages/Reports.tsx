@@ -4,6 +4,7 @@ import { useCategories, useMonths, useYearExpenses } from '../api';
 import { MONTHS, money, sum } from '../lib/calc';
 import ExportExcelButton from '../components/ExportExcelButton';
 import { COLORS, Card, ChartTooltip, Kpi, PageHeader, btnGhost, inputCls, CrossTable, GRID, Tabs } from '../components/ui';
+import { Btn, Dropdown } from '../components/controls';
 
 // Column groups of the month-by-month table (styled in index.css: .g-income / .g-spend / .g-save).
 const colGroup = ['income', 'spend', 'spend', 'spend', 'spend', 'spend', 'save', 'save', 'save', 'save', 'save'] as const;
@@ -51,10 +52,10 @@ export default function Reports() {
   const td = 'px-2 py-1.5 text-right';
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Yearly report" subtitle="Every month side by side, with utilities and category totals."
+      <PageHeader title="Yearly report"
         actions={<>
-          <select className={`${inputCls} !w-auto`} value={year} onChange={e => setSel(Number(e.target.value))}>{(years.length ? years : [year]).map(y => <option key={y}>{y}</option>)}</select>
-          <button className={btnGhost} onClick={exportCsv}>Export CSV</button>
+          <Dropdown className="!w-auto" value={year} onChange={e => setSel(Number(e.target.value))}>{(years.length ? years : [year]).map(y => <option key={y}>{y}</option>)}</Dropdown>
+          <Btn variant="secondary" onClick={exportCsv}>Export CSV</Btn>
           <ExportExcelButton />
         </>} />
 
@@ -75,7 +76,7 @@ export default function Reports() {
             <Bar dataKey="Income" fill="#10b981" radius={[3, 3, 0, 0]} /><Bar dataKey="Spent" fill="#f43f5e" radius={[3, 3, 0, 0]} /><Bar dataKey="Saved" fill="#0ea5e9" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
-        <h4 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Where it went: top categories</h4>
+        <h4 className="mb-2 mt-4 text-xs font-semibold text-slate-500">Where it went: top categories</h4>
         <ul className="space-y-2">
           {catTotals.slice(0, 5).map(({ c, total }) => (
             <li key={c.id} className="text-sm">
@@ -100,7 +101,7 @@ export default function Reports() {
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                   {[['Spent', money(m.expenses), 'text-rose-700 bg-rose-50'], ['Saved', m.actual == null ? '—' : money(m.actual), 'text-sky-700 bg-sky-50'], ['Invested', money(m.to_investments), 'text-violet-700 bg-violet-50']].map(([l, v, c]) => (
-                    <div key={l} className={`rounded-xl px-1 py-2 ${c}`}><div className="text-[11px] font-medium uppercase tracking-wide opacity-70">{l}</div><div className="tabular text-sm font-bold">{v}</div></div>
+                    <div key={l} className={`rounded-xl px-1 py-2 ${c}`}><div className="text-xs font-medium opacity-70">{l}</div><div className="tabular text-sm font-bold">{v}</div></div>
                   ))}
                 </div>
                 {gap !== null && <p className={`mt-2 text-xs font-medium ${gap >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{gap >= 0 ? '▲' : '▼'} {money(Math.abs(gap))} {gap >= 0 ? 'above' : 'below'} the {money(m.predicted)} predicted</p>}
@@ -153,7 +154,7 @@ export default function Reports() {
       </Card>}
 
       <div className="grid gap-4 sm:gap-6">
-        {tab === 'utilities' && <Card title="Utilities by sub-category" subtitle="They change every month — see which one moves">
+        {tab === 'utilities' && <Card title="Utilities by sub-category" subtitle="They change every month. See which one moves">
           {utilCats.length === 0 ? <p className="text-sm text-slate-500">No utility categories yet.</p> : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={utilChart}>

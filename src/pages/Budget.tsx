@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, PencilLine, TriangleAlert } from 'lucide-react';
+import { Check, PencilLine, TriangleAlert } from 'lucide-react';
 import { useCategories, useMonth, useMonths } from '../api';
 import { MONTHS, money, sum } from '../lib/calc';
 import type { MonthSummary } from '../lib/types';
 import { Card, EmptyState, GRID, MonthNav, PageHeader, Tabs, btnGhost } from '../components/ui';
 import { PILL, Rule503020, bucket503020, useEverydayAs, type Verdict } from '../components/Rule503020';
+import { Btn, Segmented } from '../components/controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const BUCKETS = [
@@ -48,11 +49,7 @@ function EverydayToggle({ mode }: { mode: ReturnType<typeof useEverydayAs> }) {
   return (
     <div className="inline-flex items-center gap-2 text-xs text-slate-500">
       <span>Count everyday spending as</span>
-      <div className="inline-flex rounded-lg border border-slate-300 bg-[var(--card)] p-0.5 font-semibold" role="group" aria-label="Count everyday spending as">
-        {(['needs', 'wants'] as const).map(v => (
-          <button key={v} onClick={() => mode[1](v)} aria-pressed={mode[0] === v} className={`min-h-0 rounded-md px-2.5 py-1 capitalize ${mode[0] === v ? 'bg-[#10281f] text-[#f6f1e4]' : 'text-slate-500 hover:text-slate-800'}`}>{v}</button>
-        ))}
-      </div>
+      <Segmented label="Count everyday spending as" value={mode[0]} onChange={mode[1]} items={[['needs', 'Needs'], ['wants', 'Wants']]} />
     </div>
   );
 }
@@ -155,7 +152,7 @@ export default function Budget() {
                   <li className="flex justify-between gap-2 py-1.5"><span className="text-slate-700">Investments</span><b className="tabular text-slate-900">{money(cur.to_investments)}</b></li>
                 </>}
             </ul>
-            {cur.actual == null && <Link to={entry} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline">Record the actual savings <ArrowRight size={12} /></Link>}
+            {cur.actual == null && <Link to={entry} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline">Record the actual savings</Link>}
           </section>
         </div>
       </Card>
@@ -191,7 +188,7 @@ export default function Budget() {
       {history.length > 0 && (
         <Card pad={false} title="Every month" subtitle="Green = within target, amber = up to 5 points off, red = further off.">
           <div className="px-4 pb-4 sm:px-6 sm:pb-6">
-            <div className="grid grid-cols-[1fr_repeat(3,4.5rem)] items-center gap-x-2 border-b border-slate-200 pb-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 sm:grid-cols-[1fr_repeat(3,6rem)]">
+            <div className="grid grid-cols-[1fr_repeat(3,4.5rem)] items-center gap-x-2 border-b border-slate-200 pb-2 text-xs font-semibold text-slate-400 sm:grid-cols-[1fr_repeat(3,6rem)]">
               <span>Month</span>{BUCKETS.map(x => <span key={x.key} className="text-right">{x.label}</span>)}
             </div>
             <ul>
@@ -233,7 +230,7 @@ export default function Budget() {
 
       <Card pad={false} title="Each year" subtitle="Dashed totals use every month entered that year.">
         <div className="px-4 pb-4 sm:px-6 sm:pb-6">
-          <div className="grid grid-cols-[1fr_repeat(3,4.5rem)] items-center gap-x-2 border-b border-slate-200 pb-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 sm:grid-cols-[1fr_repeat(3,6rem)]">
+          <div className="grid grid-cols-[1fr_repeat(3,4.5rem)] items-center gap-x-2 border-b border-slate-200 pb-2 text-xs font-semibold text-slate-400 sm:grid-cols-[1fr_repeat(3,6rem)]">
             <span>Year</span>{BUCKETS.map(x => <span key={x.key} className="text-right">{x.label}</span>)}
           </div>
           <ul>

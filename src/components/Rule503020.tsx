@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, TriangleAlert } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { money } from '../lib/calc';
 import { Card } from './ui';
+import { Btn, Segmented } from './controls';
 
 export type Verdict = 'good' | 'near' | 'off';
 export type EverydayAs = 'needs' | 'wants';
@@ -61,11 +62,7 @@ export function Rule503020({ income, fixed, utility, everyday, oneOff, saved, mo
 
   return (
     <Card className={className} title="The 50/30/20 check" subtitle={`How ${month} split across needs, wants and savings`}
-      right={<div className="inline-flex rounded-lg border border-slate-300 bg-[var(--card)] p-0.5 text-xs font-semibold" role="group" aria-label="Count everyday spending as">
-        {(['needs', 'wants'] as const).map(v => (
-          <button key={v} onClick={() => pick(v)} aria-pressed={everydayAs === v} className={`min-h-0 rounded-md px-2.5 py-1 capitalize ${everydayAs === v ? 'bg-[#10281f] text-[#f6f1e4]' : 'text-slate-500 hover:text-slate-800'}`}>Everyday: {v}</button>
-        ))}
-      </div>}>
+      right={<Segmented label="Count everyday spending as" value={everydayAs} onChange={pick} items={[['needs', 'Everyday: needs'], ['wants', 'Everyday: wants']]} />}>
       <p className="display mb-4 text-[22px] leading-tight text-slate-900 sm:text-[26px]">{verdict}</p>
 
       <ul className="grid gap-4 md:grid-cols-3 md:gap-5">
@@ -92,7 +89,7 @@ export function Rule503020({ income, fixed, utility, everyday, oneOff, saved, mo
           {money(Math.abs(unplaced))} of income {unplaced > 0 ? 'is not accounted for, so some savings may not be recorded yet.' : 'was spent beyond what you earned.'}
         </p>
       )}
-      {seeMonths && <Link to="/budget" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline">Compare other months <ArrowRight size={14} /></Link>}
+      {seeMonths && <Link to="/budget" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline">Compare other months</Link>}
     </Card>
   );
 }

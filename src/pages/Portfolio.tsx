@@ -17,6 +17,7 @@ import { AccountCards, YearlyHero } from '../components/YearlyOverview';
 import { fetchKv } from '../lib/remote';
 import { applyRemoteSales, loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
 import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, PageHeader, Tabs, btnCls, btnGhost, inputCls } from '../components/ui';
+import { Btn, NumberField, TextField } from '../components/controls';
 
 const pct = (n: number, d = 2) => `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
 const tone = (n: number) => (n >= 0 ? 'text-emerald-600' : 'text-rose-600');
@@ -107,7 +108,7 @@ function YearlyView({ stats, scope, perAcct, overrides, setOverride }: {
                   {scope.flatMap(a => [...(perAcct[a.id] ?? [])].reverse().map(y => {
                     const o = overrides[a.id]?.[y.year] ?? {};
                     const cell = (field: keyof Override, shown: number | null) => (
-                      <input type="number" step="any" className={`${inputCls} tabular !min-h-0 !w-28 !py-1 text-right`} value={o[field] ?? ''} placeholder={shown === null ? 'enter' : shown.toFixed(2)}
+                      <NumberField step="any" className="tabular !min-h-0 !w-28 !py-1 text-right" value={o[field] ?? ''} placeholder={shown === null ? 'enter' : shown.toFixed(2)}
                         onChange={e => setOverride(a.id, y.year, field, e.target.value === '' ? null : Number(e.target.value))} />
                     );
                     return (
@@ -226,20 +227,20 @@ export default function Portfolio() {
 
   const editable = holdings.filter(h => h.account_id === accId);
   const numField = (h: Holding, k: keyof Holding, w = '!py-1 w-20') => (
-    <input type="number" step="any" className={`${inputCls} tabular ${w}`} value={h[k] as number}
+    <NumberField step="any" className={`tabular ${w}`} value={h[k] as number}
       onChange={e => setDraft(d => ({ ...d, [h.id ?? -1]: { ...h, [k]: Number(e.target.value) } }))} />
   );
   const txtField = (h: Holding, k: keyof Holding, w = '!py-1 w-24') => (
-    <input className={`${inputCls} ${w}`} value={h[k] as string}
+    <TextField className={`${w}`} value={h[k] as string}
       onChange={e => setDraft(d => ({ ...d, [h.id ?? -1]: { ...h, [k]: e.target.value } }))} />
   );
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="ETF portfolio" subtitle="Yearly results first, then every account down to its positions."
+      <PageHeader title="ETF portfolio"
         actions={<>
-          <button className={btnGhost} onClick={() => setPaste('')}><ClipboardPaste size={16} />Paste table</button>
-          <button className={btnCls} onClick={() => refresh()} disabled={busy}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Refresh prices</button>
+          <Btn variant="secondary" onClick={() => setPaste('')}><ClipboardPaste size={16} />Paste table</Btn>
+          <Btn variant="primary" onClick={() => refresh()} disabled={busy}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Refresh prices</Btn>
         </>} />
 
       {yearly.length > 0 ? (
@@ -271,28 +272,28 @@ export default function Portfolio() {
         <Card title="Paste from spreadsheet" subtitle={`Copy your table (with the "ETF/Stock" header row) and paste it. It replaces the holdings of ${acct?.type} · ${owner(acct?.person_id ?? 0)}.`}>
           <textarea className={`${inputCls} h-40 font-mono text-xs`} value={paste} onChange={e => setPaste(e.target.value)} placeholder="ETF/Stock	Info	Sector	..." />
           <div className="mt-3 flex gap-2">
-            <button className={btnCls} disabled={!paste.trim()} onClick={() => {
+            <Btn variant="primary" disabled={!paste.trim()} onClick={() => {
               const parsed = parsePasted(paste, accId);
-              if (!parsed.length) return toast('No rows found — include the header row starting with ETF/Stock', 'error');
+              if (!parsed.length) return toast('No rows found. Include the header row starting with ETF/Stock', 'error');
               const old = holdings.filter(h => h.account_id === accId);
               Promise.all(old.map(h => apiFetch(`/api/holdings/${h.id}`, { method: 'DELETE' }))).then(() =>
                 save.mutate(parsed, { onSuccess: () => { setPaste(null); refresh(); } }));
-            }}>Import {paste.trim() ? parsePasted(paste, accId).length : 0} holdings</button>
-            <button className={btnGhost} onClick={() => setPaste(null)}>Cancel</button>
+            }}>Import {paste.trim() ? parsePasted(paste, accId).length : 0} holdings</Btn>
+            <Btn variant="secondary" onClick={() => setPaste(null)}>Cancel</Btn>
           </div>
         </Card>
       )}
 
       <div ref={detailRef} className="scroll-mt-4 flex flex-wrap items-end justify-between gap-2 border-t border-slate-200 pt-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Account detail</p>
+          <p className="text-xs font-semibold text-slate-500">Account detail</p>
           <h2 className="display text-3xl text-slate-900">{acct?.type}{acct?.name && acct.name !== acct.type ? ` · ${acct.name}` : ''} <span className="text-slate-400">· {owner(acct?.person_id ?? 0)}</span></h2>
         </div>
       </div>
 
       {!rows.length && tab === 'positions' ? (
         <EmptyState title="No holdings yet" text="Paste your spreadsheet table or add positions manually in the Edit tab."
-          action={<button className={btnCls} onClick={() => setTab('edit')}><Plus size={16} />Add holdings</button>} />
+          action={<Btn variant="primary" onClick={() => setTab('edit')}><Plus size={16} />Add holdings</Btn>} />
       ) : (
         <>
           {(() => {
@@ -332,7 +333,7 @@ export default function Portfolio() {
                         <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
                           <span className="min-w-0"><b className="text-slate-900">{x.ticker}</b> <span className="text-slate-500">{x.shares} sh @ {money(x.price)} · {x.date} · {label(x.account_id)} {where(x.dest)}</span></span>
                           <span className="flex items-center gap-3"><span className="tabular text-slate-700">{money(x.proceeds)}</span><span className={`tabular w-24 text-right font-semibold ${tone(x.gain)}`}>{x.gain >= 0 ? '+' : ''}{money(x.gain)}</span>
-                            <button type="button" className="text-xs text-slate-400 underline hover:text-slate-600" title="Remove from this list only. Holdings are not changed." onClick={() => setSales(sales.filter(y => y.id !== x.id))}>remove</button></span>
+                            <Btn variant="ghost" size="sm" type="button" title="Remove from this list only. Holdings are not changed." onClick={() => setSales(sales.filter(y => y.id !== x.id))}>remove</Btn></span>
                         </li>
                       ))}
                     </ul>
@@ -370,7 +371,7 @@ export default function Portfolio() {
             </>
           ) : (
             <Card title="Edit holdings" subtitle="Yahoo symbol is only for price refresh (default: ticker + .TO, e.g. XAW.TO). Geography and asset-class splits should each add up to 100."
-              right={<button className={btnGhost} onClick={() => save.mutate([blank(accId)])}><Plus size={16} />Add</button>}>
+              right={<Btn variant="secondary" onClick={() => save.mutate([blank(accId)])}><Plus size={16} />Add</Btn>}>
               <div className="space-y-4">
                 {editable.length === 0 && <p className="text-sm text-slate-500">No holdings in this account yet. Press Add to create one.</p>}
                 {editable.map(base => {
@@ -379,9 +380,9 @@ export default function Portfolio() {
                   const num = (label: string, k: keyof Holding) => fld(label, numField(h, k, '!py-2 w-full'));
                   const geo = h.usa + h.can + h.other_geo, cls = h.stocks + h.bonds + h.other_cls;
                   const sumPill = (v: number) => <span className={`tabular rounded-full px-2 py-0.5 text-[11px] font-semibold ${Math.abs(v - 100) < 0.5 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{+v.toFixed(2)}% / 100</span>;
-                  const group = 'text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400';
+                  const group = 'text-xs font-bold text-slate-400';
                   return (
-                    <div key={base.id} className={`cq overflow-hidden rounded-3xl border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition ${dirty ? 'border-amber-300 ring-4 ring-amber-100' : 'border-slate-200/70'}`}>
+                    <div key={base.id} className={`cq overflow-hidden rounded-xl border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition ${dirty ? 'border-amber-300 ring-4 ring-amber-100' : 'border-slate-200/70'}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-700">{(h.ticker || '?').slice(0, 3)}</span>
@@ -389,8 +390,8 @@ export default function Portfolio() {
                           {dirty && <Badge tone="amber">Unsaved</Badge>}
                         </div>
                         <div className="flex items-center gap-2">
-                          <button className={btnGhost} aria-label={`Delete ${h.ticker}`} onClick={() => confirm(`Delete ${h.ticker}?`) && del.mutate(base.id!)}><Trash2 size={15} /></button>
-                          <button className={btnCls} disabled={!dirty} onClick={() => save.mutate([h], { onSuccess: () => setDraft(d => { const { [base.id!]: _, ...r } = d; return r; }) })}>Save</button>
+                          <Btn variant="secondary" aria-label={`Delete ${h.ticker}`} onClick={() => confirm(`Delete ${h.ticker}?`) && del.mutate(base.id!)}><Trash2 size={15} /></Btn>
+                          <Btn variant="primary" disabled={!dirty} onClick={() => save.mutate([h], { onSuccess: () => setDraft(d => { const { [base.id!]: _, ...r } = d; return r; }) })}>Save</Btn>
                         </div>
                       </div>
                       <div className="space-y-5 p-4 sm:p-5">

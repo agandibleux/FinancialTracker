@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CircleAlert, CircleCheck, Info, Sparkles } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { useAccounts, useAllExpenses, useCategories, useMonths, useSettings } from '../api';
 import { buildInsights, healthScore, type InsightTone } from '../lib/freedom';
 import ExportMenu from '../components/ExportMenu';
@@ -21,7 +21,7 @@ export default function Insights() {
   const items = useMemo(() => buildInsights(months, expenses, cats), [months, expenses, cats]);
 
   if (!health) return (
-    <div className="space-y-6"><PageHeader title="Insights" subtitle="What your numbers are quietly telling you." />
+    <div className="space-y-6"><PageHeader title="Insights" />
       <EmptyState title="Not enough history yet" text="Log at least 3 finished months and insights appear here." /></div>
   );
   const color = health.score >= 75 ? '#1f5c44' : health.score >= 50 ? '#e3a21a' : '#b4503a';
@@ -29,7 +29,7 @@ export default function Insights() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Insights" subtitle="Plain-language findings from your last finished month and the months before it."
+      <PageHeader title="Insights"
         actions={<ExportMenu />} />
       <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <Card title="Money health" subtitle="Four habits, 25 points each">
@@ -50,7 +50,7 @@ export default function Insights() {
           </ul>
         </Card>
 
-        <Card title="What we noticed" subtitle={`${items.length} findings`} right={<Sparkles size={18} className="text-[#e3a21a]" />}>
+        <Card title="What we noticed" subtitle={`${items.length} findings`}>
           {items.length === 0 ? <p className="text-sm text-slate-500">Nothing unusual. Steady months are good months.</p> : (
             <ul className="space-y-3">
               {items.map((it, i) => {

@@ -5,6 +5,7 @@ import { MONTHS, money } from '../lib/calc';
 import { fixedBase, fixedFor, fixedOverride, type PlanRow } from '../lib/fixedPlan';
 import type { Category } from '../lib/types';
 import { Badge, Card, btnCls, btnGhost, inputCls } from './ui';
+import { Btn, Segmented, TextField } from './controls';
 
 type Patch = { category_id: number; year: number; month: number; amount: number | null };
 
@@ -21,10 +22,9 @@ function Amount({ value, onCommit, placeholder, className = '', highlight = fals
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
-      <input aria-label={label} inputMode="decimal" placeholder={placeholder ?? '0'} value={text ?? idle}
+      <TextField aria-label={label} inputMode="decimal" placeholder={placeholder ?? '0'} value={text ?? idle}
         onFocus={e => { setText(value ? String(value) : ''); requestAnimationFrame(() => e.target.select()); }}
-        onBlur={commit} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} onChange={e => setText(e.target.value)}
-        className={`${inputCls} tabular !min-h-0 !py-1.5 pl-6 text-right ${highlight ? '!border-amber-400 !bg-amber-50/70 font-semibold' : ''} ${className}`} />
+        onBlur={commit} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} onChange={e => setText(e.target.value)} className={`tabular !min-h-0 !py-1.5 pl-6 text-right ${highlight ? '!border-amber-400 !bg-amber-50/70 font-semibold' : ''} ${className}`} />
     </div>
   );
 }
@@ -83,13 +83,8 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
       <Card pad={false}>
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Fixed costs in</p>
-            <div className="fade-x -mx-1 mt-1.5 overflow-x-auto px-1"><div className="flex w-max gap-1.5 pb-1">
-              {years.map(y => (
-                <button key={y} onClick={() => setYear(y)} aria-pressed={y === year}
-                  className={`min-h-0 rounded-lg border px-3.5 py-1.5 text-sm font-semibold ${y === year ? 'border-[#10281f] bg-[#10281f] text-[#f6f1e4]' : 'border-slate-300 bg-[var(--card)] text-slate-600 hover:bg-slate-50'}`}>{y}</button>
-              ))}
-            </div></div>
+            <p className="text-xs font-semibold text-slate-400">Fixed costs in</p>
+            <Segmented className="mt-1.5" label="Year" value={year} onChange={setYear} items={years.map(y => [y, String(y)] as const)} />
           </div>
           <div className="text-right">
             <p className="display tabular text-[34px] leading-none text-slate-900">{money(yearTotal)}</p>
@@ -97,12 +92,12 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 bg-slate-50/60 px-4 py-3 sm:px-5">
-          <button className={btnGhost} onClick={copyPrev} disabled={!fixed.length}><CopyPlus size={15} />Copy from {year - 1}</button>
-          <button className={btnGhost} disabled={!entered || !fixed.length}
+          <Btn variant="secondary" onClick={copyPrev} disabled={!fixed.length}><CopyPlus size={15} />Copy from {year - 1}</Btn>
+          <Btn variant="secondary" disabled={!entered || !fixed.length}
             title={entered ? `Rewrite the fixed costs of the ${entered} month${entered > 1 ? 's' : ''} already entered in ${year}` : `No months entered in ${year} yet`}
             onClick={() => confirm(`Rewrite the fixed costs in the ${entered} month${entered > 1 ? 's' : ''} already entered for ${year} so they match this plan? Income, spending and savings are not touched.`) && apply.mutate({ year })}>
             <Wand2 size={15} />Apply to {entered} entered month{entered === 1 ? '' : 's'}
-          </button>
+          </Btn>
           <p className="ml-auto hidden text-xs text-slate-400 md:block">New months are prefilled from this plan. Months you already entered only change if you press Apply.</p>
         </div>
       </Card>
@@ -124,9 +119,9 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
                     {n > 0 && <Badge tone="amber">{n} month{n > 1 ? 's' : ''} adjusted</Badge>}
                   </p>
                 </div>
-                <label className="block"><span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Every month</span>
+                <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-400">Every month</span>
                   <Amount label={`${c.name}, every month of ${year}`} value={base.amount} onCommit={v => setBase(c, v)} /></label>
-                <div className="sm:text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Year total</p><p className="tabular text-base font-semibold text-slate-900">{money(rowTotal(c))}</p></div>
+                <div className="sm:text-right"><p className="text-xs font-semibold text-slate-400">Year total</p><p className="tabular text-base font-semibold text-slate-900">{money(rowTotal(c))}</p></div>
               </div>
 
               <button onClick={() => setOpen(o => ({ ...o, [c.id]: !isOpen }))} aria-expanded={isOpen}
@@ -160,9 +155,9 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
       <div className="rounded-2xl border border-dashed border-slate-300 p-4 sm:p-5">
         <p className="mb-3 text-sm font-semibold text-slate-800">Add a fixed cost</p>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
-          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">Name</span><input className={inputCls} placeholder="e.g. Rent, Car insurance" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} /></label>
-          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">Per month in {year}</span><input className={`${inputCls} tabular text-right`} inputMode="decimal" placeholder="0" value={nc.amount} onChange={e => setNc({ ...nc, amount: e.target.value })} /></label>
-          <button className={btnCls} disabled={!nc.name.trim()} onClick={add}><Plus size={16} />Add</button>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">Name</span><TextField placeholder="e.g. Rent, Car insurance" value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">Per month in {year}</span><TextField className="tabular text-right" inputMode="decimal" placeholder="0" value={nc.amount} onChange={e => setNc({ ...nc, amount: e.target.value })} /></label>
+          <Btn variant="primary" disabled={!nc.name.trim()} onClick={add}><Plus size={16} />Add</Btn>
         </div>
       </div>
     </div>

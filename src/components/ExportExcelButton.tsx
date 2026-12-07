@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { toast } from '../lib/toast';
 import { btnGhost } from './ui';
+import { Btn } from './controls';
 
 export default function ExportExcelButton() {
   const [busy, setBusy] = useState(false);
@@ -15,5 +16,5 @@ export default function ExportExcelButton() {
       toast(`Could not export: ${(e as Error).message}`, 'error');
     } finally { setBusy(false); }
   };
-  return <button className={btnGhost} disabled={busy} onClick={run}><FileSpreadsheet size={16} />{busy ? 'Preparing…' : 'Export to Excel'}</button>;
+  return <Btn variant="secondary" disabled={busy} onClick={run}><FileSpreadsheet size={16} />{busy ? 'Preparing…' : 'Export to Excel'}</Btn>;
 }

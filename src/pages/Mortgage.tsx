@@ -16,6 +16,7 @@ import { Activity, Scale, SlidersHorizontal } from 'lucide-react';
 import { emergencyStatus } from '../lib/emergency';
 import { useAccountHistory, useAccounts, useDeposits, useHoldingHistory, useMonths, useSettings } from '../api';
 import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs, btnCls, inputCls } from '../components/ui';
+import { Btn, Dropdown, NumberField, Segmented, TextField } from '../components/controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
 const k = (v: number) => `$${(v / 1000).toFixed(0)}k`;
@@ -28,7 +29,7 @@ function NumField({ label, value, onChange, step = 1, suffix, hint }: { label: s
   return (
     <label className="block text-sm"><span className="font-medium text-slate-700">{label}</span>
       <span className="mt-1 flex items-center gap-2">
-        <input className={inputCls} type="text" inputMode="decimal" step={step} placeholder="0" value={text ?? (value || '')}
+        <TextField inputMode="decimal" step={step} placeholder="0" value={text ?? (value || '')}
           onFocus={() => setText(value ? String(value) : '')} onBlur={() => setText(null)}
           onChange={e => { const t = e.target.value.replace(',', '.'); if (/^\d*\.?\d*$/.test(t)) { setText(t); onChange(parseFloat(t) || 0); } }} />
         {suffix && <span className="w-5 shrink-0 text-slate-500">{suffix}</span>}
@@ -41,18 +42,13 @@ function NumField({ label, value, onChange, step = 1, suffix, hint }: { label: s
 function Sel({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: (readonly [string, string])[] }) {
   return (
     <label className="block text-sm"><span className="font-medium text-slate-700">{label}</span>
-      <select className={`${inputCls} mt-1`} value={value} onChange={e => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      <Dropdown className="mt-1" value={value} onChange={e => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Dropdown></label>
   );
 }
 
 function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[] }) {
   return (
-    <div className="inline-flex rounded-lg bg-slate-200/60 p-0.5" role="group">
-      {options.map(([v, l]) => (
-        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v}
-          className={`min-h-8 rounded-md px-3 text-xs font-semibold transition ${value === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{l}</button>
-      ))}
-    </div>
+    <Segmented label="Choose one" value={value} onChange={onChange} items={options} />
   );
 }
 
@@ -109,7 +105,7 @@ function BreakEvenCard({ m, a, retEff, mode, setMode }: { m: MortgageInputs; a: 
       <i className="hero-grain" aria-hidden />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">Break-even point</p>
+          <p className="text-xs font-semibold text-[#b9cbbf]">Break-even point</p>
           <p className="display tabular mt-2 text-[44px] leading-none sm:text-[64px]">{be.breakeven != null ? `${be.breakeven.toFixed(2)}%` : '—'}</p>
           <p className="mt-2 max-w-md text-[15px] leading-snug text-[#cfe6d8]">
             {be.breakeven != null
@@ -117,11 +113,7 @@ function BreakEvenCard({ m, a, retEff, mode, setMode }: { m: MortgageInputs; a: 
               : 'Prepaying wins at every realistic return, or investing wins at every one. Adjust your numbers to see a crossover.'}
           </p>
         </div>
-        <div className="inline-flex rounded-xl bg-white/10 p-1 text-sm font-semibold" role="group" aria-label="What to compare">
-          {([['monthly', 'Monthly extra'], ['lump', 'Yearly lump sum']] as const).map(([v, l]) => (
-            <button key={v} type="button" onClick={() => setMode(v)} aria-pressed={mode === v} className={`min-h-9 rounded-lg px-3 py-1.5 transition ${mode === v ? 'bg-[#f6f1e4] text-[#10281f]' : 'text-[#cfe6d8]'}`}>{l}</button>
-          ))}
-        </div>
+        <Segmented label="What to compare" value={mode} onChange={setMode} items={[['monthly', 'Monthly extra'], ['lump', 'Yearly lump sum']]} />
       </div>
 
       {/* scale: green = prepay wins, amber = invest wins */}
@@ -140,7 +132,7 @@ function BreakEvenCard({ m, a, retEff, mode, setMode }: { m: MortgageInputs; a: 
             </div>
           ))}
         </div>
-        <div className="flex justify-between text-[10px] uppercase tracking-wider text-[#8aa497]"><span>0% · prepay wins</span><span>{MAX}% · invest wins</span></div>
+        <div className="flex justify-between text-xs text-[#8aa497]"><span>0% · prepay wins</span><span>{MAX}% · invest wins</span></div>
       </div>
 
       <div className={`mt-5 rounded-xl px-4 py-3 text-sm ${prepayWins ? 'bg-emerald-400/15 text-[#d9f2e4]' : 'bg-amber-300/15 text-[#fbe7b5]'}`}>
@@ -150,7 +142,7 @@ function BreakEvenCard({ m, a, retEff, mode, setMode }: { m: MortgageInputs; a: 
       </div>
 
       <div className="mt-5 rounded-xl bg-white/[.06] p-3">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#b9cbbf]">Who wins at each investing return</p>
+        <p className="mb-2 text-xs font-semibold text-[#b9cbbf]">Who wins at each investing return</p>
         <div className="h-48 sm:h-56">
           <ResponsiveContainer>
             <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
@@ -206,7 +198,7 @@ export default function Mortgage() {
   }, [a, best]);
 
   const form = (
-    <Card title="Your mortgage" subtitle="Four numbers from your lender's statement are enough to start." right={a && <button className="text-sm font-semibold text-indigo-700" onClick={() => setEditing(false)}>Done</button>}>
+    <Card title="Your mortgage" subtitle="Four numbers from your lender's statement are enough to start." right={a && <Btn variant="ghost" size="sm" onClick={() => setEditing(false)}>Done</Btn>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <NumField label={t.active ? `Balance on ${raw.balanceDate}` : 'Balance owing today'} value={raw.balance} onChange={v => set({ balance: v })} step={1000} suffix="$" />
         <NumField label={t.active ? `Interest rate on ${raw.balanceDate}` : 'Interest rate'} value={raw.ratePct} onChange={v => set({ ratePct: v, renewalPct: raw.renewalPct === raw.ratePct ? v : raw.renewalPct })} step={0.01} suffix="%" />
@@ -238,9 +230,9 @@ export default function Mortgage() {
             const upd = (patch: Partial<typeof d>) => { const next = [0, 1, 2].map(j => (j === i ? { ...d, ...patch } : raw.debts[j] ?? { name: '', balance: 0, rate: 0 })); set({ debts: next.filter(x => x.name || x.balance) }); };
             return (
               <div key={i} className="grid grid-cols-[1fr_6.5rem_4.5rem] gap-2">
-                <input className={inputCls} placeholder="Name" value={d.name} onChange={e => upd({ name: e.target.value })} />
-                <input className={inputCls} type="number" inputMode="decimal" placeholder="Balance $" value={d.balance || ''} onChange={e => upd({ balance: +e.target.value })} />
-                <input className={inputCls} type="number" inputMode="decimal" step={0.1} placeholder="Rate %" value={d.rate || ''} onChange={e => upd({ rate: +e.target.value })} />
+                <TextField placeholder="Name" value={d.name} onChange={e => upd({ name: e.target.value })} />
+                <NumberField inputMode="decimal" placeholder="Balance $" value={d.balance || ''} onChange={e => upd({ balance: +e.target.value })} />
+                <NumberField inputMode="decimal" step={0.1} placeholder="Rate %" value={d.rate || ''} onChange={e => upd({ rate: +e.target.value })} />
               </div>
             );
           })}
@@ -250,7 +242,7 @@ export default function Mortgage() {
   );
 
   if (!a) return (
-    <div className="space-y-4 sm:space-y-6"><PageHeader title="Mortgage" subtitle="See when you will be mortgage-free, and how to get there sooner." actions={<ExportMenu />} />
+    <div className="space-y-4 sm:space-y-6"><PageHeader title="Mortgage" actions={<ExportMenu />} />
       {form}<EmptyState title="Enter your balance" text="Add what you owe, the rate and the time left. Your payoff date and best strategy appear here." /></div>
   );
 
@@ -279,7 +271,7 @@ export default function Mortgage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Mortgage" subtitle="When you will be mortgage-free, and how to get there sooner." actions={<ExportMenu />} />
+      <PageHeader title="Mortgage" actions={<ExportMenu />} />
 
       {open ? form : (
         <button type="button" onClick={() => setEditing(true)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-slate-300/60 bg-[var(--card)] px-4 py-3 text-left">
@@ -292,21 +284,21 @@ export default function Mortgage() {
       {/* the answer, first */}
       <section className="hero-ink cq overflow-hidden rounded-2xl p-4 sm:p-7">
         <i className="hero-grain" aria-hidden />
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#b9cbbf]">Mortgage-free in</p>
+        <p className="text-xs font-semibold text-[#b9cbbf]">Mortgage-free in</p>
         <div className="mt-3 flex items-center justify-between gap-4 sm:gap-8">
           <div className="min-w-0">
             <p className="display tabular text-[44px] leading-none sm:text-[68px]">{yrs(a.base.years)}</p>
             <p className="mt-2 text-base text-[#b9cbbf]">around <b className="text-[#f6f1e4]">{fmtDate(done)}</b> at your current plan</p>
           </div>
           {paidPct != null && (
-            <HeroRing pct={paidPct} size={104} stroke={10} className="sm:scale-[1.2] sm:origin-right"><div><p className="tabular text-xl font-semibold leading-none">{Math.round(paidPct)}%</p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#b9cbbf]">paid off</p></div></HeroRing>
+            <HeroRing pct={paidPct} size={104} stroke={10} className="sm:scale-[1.2] sm:origin-right"><div><p className="tabular text-xl font-semibold leading-none">{Math.round(paidPct)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">paid off</p></div></HeroRing>
           )}
         </div>
         <div className="mt-6 grid gap-3 min-[480px]:grid-cols-3">
           {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Best idea saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
             <div key={l} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-3">
               <I size={18} className="shrink-0 text-[#e3a21a]" />
-              <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-[#b9cbbf]">{l}</p><p className="tabular truncate text-lg font-semibold">{v}</p><p className="truncate text-[11px] text-[#b9cbbf]">{sub}</p></div>
+              <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular truncate text-lg font-semibold">{v}</p><p className="truncate text-xs text-[#b9cbbf]">{sub}</p></div>
             </div>
           ))}
         </div>
@@ -341,12 +333,12 @@ export default function Mortgage() {
                 : <>Rates are close ({m.ratePct.toFixed(2)}% saved vs about {retEff.toFixed(2)}% after tax), so it is split between both.</>}
             </p>
             {ratioSum > 0 && split.invest > 0 && (<>
-              <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Your investing share, by account (your allocation ratios)</p>
+              <p className="mt-4 text-xs font-semibold text-slate-500">Your investing share, by account (your allocation ratios)</p>
               <ul className="mt-2 space-y-1.5 text-sm">{ratios.map(r => (
                 <li key={r.account} className="flex items-center justify-between gap-3"><span className="text-slate-700">{ACCOUNT_META[r.account].label}<span className="text-xs text-slate-400"> {((r.pct / ratioSum) * 100).toFixed(0)}%</span></span><b className="tabular text-slate-900">{money((split.invest * r.pct) / ratioSum, 0)}</b></li>))}</ul>
             </>)}
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button className={btnCls} disabled={suggested <= 0 || suggested === m.budget} onClick={() => set({ budget: suggested })}>{suggested === m.budget ? 'Already using this' : `Use ${money(suggested, 0)} a month for the mortgage`}</button>
+              <Btn variant="primary" disabled={suggested <= 0 || suggested === m.budget} onClick={() => set({ budget: suggested })}>{suggested === m.budget ? 'Already using this' : `Use ${money(suggested, 0)} a month for the mortgage`}</Btn>
               <span className="text-xs text-slate-500">You plan {money(m.budget, 0)} a month now.</span>
             </div>
           </>) : <p className="text-sm text-slate-600">Log a few finished months of income and spending and we will suggest how much of your savings can go to the mortgage.</p>}
@@ -358,9 +350,9 @@ export default function Mortgage() {
               <p className="display text-2xl sm:text-3xl">{best.name}</p>
               <p className="mt-1 text-sm text-[#cfe6d8]">{best.how}</p>
               <div className="mt-4 grid grid-cols-3 gap-3">
-                <div><p className="text-[11px] uppercase tracking-wide text-[#a9bdb1]">Interest saved</p><p className="display tabular text-xl sm:text-2xl">{money(best.interestSaved, 0)}</p></div>
-                <div><p className="text-[11px] uppercase tracking-wide text-[#a9bdb1]">Time saved</p><p className="display tabular text-xl sm:text-2xl">{yrs(best.yearsSaved)}</p></div>
-                <div><p className="text-[11px] uppercase tracking-wide text-[#a9bdb1]">Free by</p><p className="display tabular text-xl sm:text-2xl">{bestDone && bestDone.toLocaleString('en-CA', { month: 'short', year: 'numeric' })}</p></div>
+                <div><p className="text-xs text-[#a9bdb1]">Interest saved</p><p className="display tabular text-xl sm:text-2xl">{money(best.interestSaved, 0)}</p></div>
+                <div><p className="text-xs text-[#a9bdb1]">Time saved</p><p className="display tabular text-xl sm:text-2xl">{yrs(best.yearsSaved)}</p></div>
+                <div><p className="text-xs text-[#a9bdb1]">Free by</p><p className="display tabular text-xl sm:text-2xl">{bestDone && bestDone.toLocaleString('en-CA', { month: 'short', year: 'numeric' })}</p></div>
               </div>
             </div>
           </Card>
@@ -441,7 +433,7 @@ export default function Mortgage() {
             {' '}{m.risk === 'low' ? 'You prefer certainty, which favours prepaying.' : m.risk === 'high' ? 'You accept market swings, so investing can make sense, though not every year.' : 'Many people split it between the two.'}
           </p>
         </Card>
-      ) : <EmptyState title="Add a monthly extra" text="Enter how much extra you can add per month to compare prepaying with investing." action={<button className={btnCls} onClick={() => setEditing(true)}>Edit my mortgage</button>} />)}
+      ) : <EmptyState title="Add a monthly extra" text="Enter how much extra you can add per month to compare prepaying with investing." action={<Btn variant="primary" onClick={() => setEditing(true)}>Edit my mortgage</Btn>} />)}
     </div>
   );
 }

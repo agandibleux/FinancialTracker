@@ -6,6 +6,7 @@ import { useAccounts, useHoldings } from '../api';
 import { apiFetch } from '../local/routes';
 import { googleUrl as gUrl, yahooUrl } from '../lib/source';
 import { Card, COLORS, EmptyState, GRID, PageHeader, Tabs } from '../components/ui';
+import { Btn } from '../components/controls';
 
 interface Series { ticker: string; symbol: string; name: string; currency: string; points: { t: number; c: number }[]; error?: boolean }
 const RANGES = ['1M', '6M', 'YTD', '1Y', '5Y', 'MAX'] as const;
@@ -34,7 +35,7 @@ function TickerCard({ s, range }: { s: Series; range: Range }) {
   const color = up ? '#059669' : '#e11d48', id = `g-${s.ticker.replace(/\W/g, '')}`;
   const lo = Math.min(...s.points.map(p => p.c)), hi = Math.max(...s.points.map(p => p.c));
   return (
-    <div className="group lift cq rounded-3xl border border-slate-200/70 bg-white/95 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5">
+    <div className="group lift cq rounded-xl border border-slate-200/70 bg-white/95 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-lg font-bold tracking-tight text-slate-900">{s.ticker}</p>
@@ -111,14 +112,13 @@ export default function Charts() {
 
       {sources.length > 1 && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by account">
-          <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Account</span>
+          <span className="mr-1 text-xs font-semibold text-slate-500">Account</span>
           {[{ id: 0, name: 'All', n: 0 }, ...sources].map(a => {
             const on = a.id === 0 ? picked.length === 0 : picked.includes(a.id);
             return (
-              <button key={a.id} aria-pressed={on} onClick={() => (a.id === 0 ? setPicked([]) : toggle(a.id))}
-                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${on ? 'border-transparent bg-gradient-to-r from-indigo-600 to-teal-500 text-white shadow-md shadow-indigo-500/25' : 'border-slate-200 bg-white/80 text-slate-600 hover:-translate-y-px hover:border-indigo-300 hover:text-indigo-700'}`}>
+              <Btn variant={on ? 'primary' : 'secondary'} size="sm" key={a.id} aria-pressed={on} onClick={() => (a.id === 0 ? setPicked([]) : toggle(a.id))}>
                 {a.name}{a.id !== 0 && <span className={`rounded-full px-1.5 text-xs ${on ? 'bg-white/25' : 'bg-slate-100 text-slate-500'}`}>{a.n}</span>}
-              </button>
+              </Btn>
             );
           })}
         </div>

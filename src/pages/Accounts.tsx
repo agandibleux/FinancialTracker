@@ -7,6 +7,7 @@ import { downloadBlob } from '../local/download';
 import { money, sum } from '../lib/calc';
 import { ACCOUNT_META, isInvested, type AccountType } from '../lib/types';
 import { COLORS, Card, ChartTooltip, Kpi, PageHeader, btnGhost } from '../components/ui';
+import { Btn, IconBtn } from '../components/controls';
 
 
 export default function Accounts() {
@@ -56,16 +57,16 @@ export default function Accounts() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Accounts" subtitle="Balances and net worth. A snapshot of every account is saved automatically each day." />
+      <PageHeader title="Accounts" subtitle="A snapshot of every account is saved automatically each day." />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex items-center gap-1 rounded-2xl bg-slate-200/60 p-1">
-          <button aria-label="Previous day" disabled={idx <= 0} onClick={() => step(-1)} className="rounded-xl p-2 text-slate-600 hover:bg-white disabled:opacity-30"><ChevronLeft size={18} /></button>
+          <IconBtn aria-label="Previous day" disabled={idx <= 0} onClick={() => step(-1)}><ChevronLeft size={18} /></IconBtn>
           <input type="date" value={eff} min={dates[0]} max={latest} onChange={e => setDay(e.target.value && e.target.value < latest ? e.target.value : '')}
             className="rounded-xl bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 shadow-sm" />
-          <button aria-label="Next day" disabled={atLatest} onClick={() => step(1)} className="rounded-xl p-2 text-slate-600 hover:bg-white disabled:opacity-30"><ChevronRight size={18} /></button>
+          <IconBtn aria-label="Next day" disabled={atLatest} onClick={() => step(1)}><ChevronRight size={18} /></IconBtn>
         </div>
-        {!atLatest && <button className={btnGhost} onClick={() => setDay('')}>Latest</button>}
+        {!atLatest && <Btn variant="secondary" onClick={() => setDay('')}>Latest</Btn>}
         <select value={acct} onChange={e => setAcct(e.target.value)} aria-label="Account"
           className="min-w-0 max-w-full rounded-2xl bg-slate-200/60 px-3 py-2.5 text-sm font-medium text-slate-900">
           <option value="all">All accounts</option>
@@ -213,7 +214,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
 
   const stat = (title: string, value: string, sub: string, tone = 'text-slate-900') => (
     <div className="cq rounded-2xl bg-slate-50/80 p-3.5 ring-1 ring-slate-200/60">
-      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{title}</p>
+      <p className="text-xs font-bold text-slate-400">{title}</p>
       <p className={`tabular num-xl mt-1 font-semibold tracking-tight ${tone}`}>{value}</p>
       <p className="mt-0.5 truncate text-xs text-slate-500">{sub}</p>
     </div>
@@ -221,7 +222,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
 
   return (
     <Card title="Daily history" subtitle="How your total moved, day by day. Tap a day to see each account."
-      right={<button className={btnGhost} onClick={() => downloadBlob(new Blob([accountHistoryCsv()], { type: 'text/csv' }), 'account-history.csv')}><Download size={16} />CSV</button>}>
+      right={<Btn variant="secondary" onClick={() => downloadBlob(new Blob([accountHistoryCsv()], { type: 'text/csv' }), 'account-history.csv')}><Download size={16} />CSV</Btn>}>
       {days.length === 0 ? <p className="text-sm text-slate-500">No snapshots yet. One is saved each day the app is open.</p> : (
         <div className="space-y-5">
           {/* range chips */}
@@ -235,7 +236,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
           </div>
 
           {/* headline for the range */}
-          <div className="hero-ink cq overflow-hidden rounded-3xl p-5 sm:p-6">
+          <div className="hero-ink cq overflow-hidden rounded-xl p-5 sm:p-6">
             <p className="text-xs font-medium text-indigo-100">Total on {last && parse(last.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
             <p className="display tabular num-hero mt-1">{money(last?.total ?? 0)}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -268,7 +269,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
           {/* daily moves as bars */}
           {moves.length > 1 && (
             <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Change each day</p>
+              <p className="mb-2 text-xs font-bold text-slate-400">Change each day</p>
               <div className="h-32">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={moves} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
@@ -295,12 +296,12 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
               const isOpen = open === d.date, dt = parse(d.date), share = d.total || 1;
               return (
                 <li key={d.date}>
-                  {newMonth && <p className="sticky top-12 z-[1] -mx-1 bg-white/90 px-1 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400 backdrop-blur md:top-0">{m}</p>}
+                  {newMonth && <p className="sticky top-12 z-[1] -mx-1 bg-white/90 px-1 pb-1 pt-4 text-xs font-bold text-slate-400 backdrop-blur md:top-0">{m}</p>}
                   <div className={`lift overflow-hidden rounded-2xl border ${isOpen ? 'border-indigo-200 bg-indigo-50/40' : 'border-slate-200/70 bg-white'}`}>
                     <button onClick={() => setOpen(isOpen ? null : d.date)} aria-expanded={isOpen} className="block w-full p-3 text-left sm:p-3.5">
                     <div className="flex items-center gap-3">
                       <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-100 text-center leading-none">
-                        <span><span className="block text-lg font-semibold text-slate-900">{dt.getDate()}</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-500">{dt.toLocaleDateString('en-CA', { weekday: 'short' })}</span></span>
+                        <span><span className="block text-lg font-semibold text-slate-900">{dt.getDate()}</span><span className="mt-0.5 block text-xs font-semibold text-slate-500">{dt.toLocaleDateString('en-CA', { weekday: 'short' })}</span></span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -329,7 +330,7 @@ function DailyHistory({ series, accounts, label }: { series: Row[]; accounts: { 
               );
             })}
           </ol>
-          {list.length > limit && <button className={`${btnGhost} w-full`} onClick={() => setLimit(l => l + 14)}>Show 14 more days ({list.length - limit} left)</button>}
+          {list.length > limit && <Btn variant="secondary" className="w-full" onClick={() => setLimit(l => l + 14)}>Show 14 more days ({list.length - limit} left)</Btn>}
         </div>
       )}
     </Card>

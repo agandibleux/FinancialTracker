@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { LockKeyhole, CloudCog, LineChart, ShieldCheck, KeyRound, Laptop, Smartphone, HardDrive, ArrowRight } from 'lucide-react';
+import { CloudCog, KeyRound, Laptop, Smartphone } from 'lucide-react';
+import { Button } from '@astryxdesign/core/Button';
+import { Vault } from '@lucasmarkes/hairline/react';
 import { signIn, signInLocal } from '../local/auth';
 import { getConfig } from '../local/config';
 import { GoogleSetupGuide, PrivacyNote } from '../components/SyncUI';
@@ -18,10 +20,10 @@ function useCountUp(to: number, ms = 1600) {
 }
 const fmt = (n: number) => Math.round(n).toLocaleString('en-CA');
 
-const FEATURES: [typeof LockKeyhole, string, string, 'bars' | 'accounts' | 'sync'][] = [
-  [LineChart, 'See where the money goes', 'Monthly income and living cost, predicted versus actual savings, and a wealth projection that stays honest about what really happened.', 'bars'],
-  [ShieldCheck, 'Built for Canadian households', 'Plan Jan 1 contributions across TFSA, RRSP and FHSA with ratio-based allocation, and track your ETF portfolio with live prices.', 'accounts'],
-  [CloudCog, 'Works offline, syncs everywhere', 'Your data lives in your browser and syncs between your computer and phone through your own Google Drive.', 'sync'],
+const FEATURES: [string, string, 'bars' | 'accounts' | 'sync'][] = [
+  ['See where the money goes', 'Monthly income and living cost, predicted versus actual savings, and a wealth projection that stays honest about what really happened.', 'bars'],
+  ['Built for Canadian households', 'Plan Jan 1 contributions across TFSA, RRSP and FHSA with ratio-based allocation, and track your ETF portfolio with live prices.', 'accounts'],
+  ['Works offline, syncs everywhere', 'Your data lives in your browser and syncs between your computer and phone through your own Google Drive.', 'sync'],
 ];
 
 function BarsViz() {
@@ -59,7 +61,7 @@ export default function Landing() {
       <header className="lp-nav" style={{ paddingTop: 'calc(env(safe-area-inset-top,0px) + 1rem)' }}>
         <div className="lp-wrap flex items-center justify-between">
           <div className="flex items-center gap-3 text-[#10281f]"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-10 w-10 rounded-lg " /><span className="text-[15px] font-semibold tracking-tight">Financial Planner</span></div>
-          <button onClick={go} disabled={busy || !configured} className="lp-btn-ghost">Sign in</button>
+          <Button label="Sign in" variant="ghost" onClick={go} isDisabled={busy || !configured} />
         </div>
       </header>
 
@@ -70,14 +72,11 @@ export default function Landing() {
           <div className="lp-grid" aria-hidden />
           <div className="lp-wrap lp-hero-grid">
             <div className="lp-copy">
-              <span className="lp-pill"><span className="live-dot" />Private by design · Invite only</span>
               <h1 className="display lp-h1">Know where your <em>household</em> stands.</h1>
               <p className="lp-lede">A private planner for monthly spending, savings and long-term wealth. Encrypted on your device before anything is stored, and readable only by you.</p>
               <div className="lp-actions">
-                <button onClick={go} disabled={busy || !configured} className="lp-btn">
-                  <KeyRound size={16} />{busy ? 'Opening Google…' : 'Sign in with Google'}<ArrowRight size={16} className="lp-arrow" />
-                </button>
-                {import.meta.env.DEV && <button onClick={() => signInLocal().catch(e => setError(String(e?.message ?? e)))} className="lp-btn-ghost lp-btn-lg">Continue on this computer</button>}
+                <Button label={busy ? 'Opening Google…' : 'Sign in with Google'} variant="primary" size="lg" icon={<KeyRound size={16} />} onClick={go} isDisabled={busy || !configured} />
+                {import.meta.env.DEV && <Button label="Continue on this computer" variant="secondary" size="lg" onClick={() => signInLocal().catch(e => setError(String(e?.message ?? e)))} />}
               </div>
               <p className="lp-fine">Your account must be on the allowed list.</p>
               {error && <p className="mt-4 text-sm text-rose-700">{error}</p>}
@@ -105,20 +104,18 @@ export default function Landing() {
                   <div className="lp-savebar"><div><span className="sheen" style={{ width: `${pct}%` }} /></div><small>Savings goal · {pct.toFixed(2)}%</small></div>
                 </div>
               </div>
-              <div className="lp-chip lp-chip-a"><ShieldCheck size={14} />TFSA room used <b>$7,000</b></div>
-              <div className="lp-chip lp-chip-b"><LockKeyhole size={14} />Encrypted on device</div>
             </div>
           </div>
         </section>
 
         <section className="lp-sec">
           <div className="lp-wrap">
-            <h2 className="display lp-h2">One calm place for the whole picture.</h2>
+            <h2 className="display lp-h2">Spending, savings and wealth in one place.</h2>
             <div className="lp-cards">
-              {FEATURES.map(([Icon, t, d, v]) => (
+              {FEATURES.map(([t, d, v]) => (
                 <article key={t} className="lp-card">
                   {v === 'bars' ? <BarsViz /> : v === 'accounts' ? <AccountsViz /> : <SyncViz />}
-                  <Icon size={20} className="lp-ic" /><h3>{t}</h3><p>{d}</p>
+                  <h3>{t}</h3><p>{d}</p>
                 </article>
               ))}
             </div>
@@ -130,13 +127,7 @@ export default function Landing() {
             <div>
               <h2 className="display lp-h2">Your data never leaves your hands.</h2>
               <p className="lp-lede">Everything is encrypted with your passphrase before it reaches Google Drive. Not us, not Google: only you can read it.</p>
-              <div className="lp-flow" aria-hidden>
-                <div><Laptop size={22} /><span>Your device</span></div>
-                <span className="lp-wire lp-wire-lg"><i /></span>
-                <div className="lp-lock"><LockKeyhole size={22} /><span>Encrypt</span></div>
-                <span className="lp-wire lp-wire-lg"><i style={{ animationDelay: '.9s' }} /></span>
-                <div><HardDrive size={22} /><span>Your Drive</span></div>
-              </div>
+              <div className="mt-8 w-64 max-w-full"><Vault theme="dark" label="A vault door: your data is locked with your passphrase" /></div>
             </div>
             <div className="text-slate-900"><PrivacyNote /></div>
           </div>

@@ -12,6 +12,7 @@ import { findVault } from '../local/drive';
 import { useSyncState } from '../local/useSync';
 import { toast } from '../lib/toast';
 import { Badge, Card, btnCls, btnGhost, inputCls } from './ui';
+import { Btn, TextField } from './controls';
 
 const LABEL: Record<Status, { text: string; tone: 'green' | 'amber' | 'rose' | 'indigo' | 'blue' }> = {
   local: { text: 'Local only', tone: 'blue' }, idle: { text: 'Synced', tone: 'green' }, syncing: { text: 'Syncing…', tone: 'indigo' },
@@ -38,8 +39,8 @@ function Passphrase({ value, onChange, confirm, onConfirm, remember, onRemember 
 }) {
   return (
     <div className="space-y-2">
-      <input className={inputCls} type="password" autoComplete="off" placeholder="Vault passphrase" value={value} onChange={e => onChange(e.target.value)} />
-      {onConfirm && <input className={inputCls} type="password" autoComplete="off" placeholder="Repeat passphrase" value={confirm} onChange={e => onConfirm(e.target.value)} />}
+      <TextField type="password" autoComplete="off" placeholder="Vault passphrase" value={value} onChange={e => onChange(e.target.value)} />
+      {onConfirm && <TextField type="password" autoComplete="off" placeholder="Repeat passphrase" value={confirm} onChange={e => onConfirm(e.target.value)} />}
       <label className="flex items-center gap-2 text-xs text-slate-600">
         <input type="checkbox" checked={remember} onChange={e => onRemember(e.target.checked)} />Remember on this device (stored as a non-exportable key; skip on shared computers)
       </label>
@@ -53,7 +54,7 @@ function ClientIdFields() {
   return (
     <div className="space-y-3 text-sm">
       <label className="block"><span className="mb-1 block font-medium">Google OAuth client ID</span>
-        <input className={inputCls} value={cfg.googleClientId} onChange={e => save({ googleClientId: e.target.value })} placeholder="1234-abc.apps.googleusercontent.com" /></label>
+        <TextField value={cfg.googleClientId} onChange={e => save({ googleClientId: e.target.value })} placeholder="1234-abc.apps.googleusercontent.com" /></label>
     </div>
   );
 }
@@ -67,12 +68,12 @@ export function PrivacyNote({ compact = false }: { compact?: boolean }) {
     ['Nothing is shared or tracked', 'No accounts, analytics or servers of ours. The optional price proxy only sees ticker symbols (e.g. “VFV.TO”), never amounts or holdings.'],
   ];
   return (
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
       <p className="mb-2 flex items-center gap-2 font-semibold text-emerald-900"><LockKeyhole size={16} />Private to you</p>
       <ul className="space-y-2 text-emerald-900/90">
         {(compact ? rows.slice(0, 2) : rows).map(([t, d]) => <li key={t}><b>{t}.</b> {d}</li>)}
       </ul>
-      {!compact && <p className="mt-3 text-xs text-emerald-900/70">Keep the passphrase safe — it can’t be recovered. Turn on the device passcode (Settings → Sync & data) so someone holding your unlocked phone can’t open the app.</p>}
+      {!compact && <p className="mt-3 text-xs text-emerald-900/80">Keep the passphrase safe. It can’t be recovered. Turn on the device passcode (Settings → Sync & data) so someone holding your unlocked phone can’t open the app.</p>}
     </div>
   );
 }
@@ -83,9 +84,9 @@ export function LockScreen() {
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 p-6 pt-safe">
       <div className="flex items-center gap-3"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-11 w-11 rounded-xl" /><h1 className="text-lg font-semibold">Financial Planner is locked</h1></div>
-      <input className={inputCls} type="password" autoFocus placeholder="Device passcode" value={code} onChange={e => { setCode(e.target.value); setError(''); }} onKeyDown={e => e.key === 'Enter' && code && go()} />
+      <TextField type="password" autoFocus placeholder="Device passcode" value={code} onChange={e => { setCode(e.target.value); setError(''); }} onKeyDown={e => e.key === 'Enter' && code && go()} />
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button className={btnCls} disabled={!code} onClick={go}><Lock size={16} />Unlock</button>
+      <Btn variant="primary" disabled={!code} onClick={go}><Lock size={16} />Unlock</Btn>
     </div>
   );
 }
@@ -97,10 +98,10 @@ function DeviceLock() {
     <div className="space-y-2 text-sm">
       <p className="font-medium">Device passcode {on && <Badge tone="green">On</Badge>}</p>
       <p className="text-xs text-slate-500">Asks for a passcode when the app opens and after 5 minutes in the background. Stays on this device only.</p>
-      {on ? <button className={btnGhost} onClick={async () => { await disableLock(); setOn(false); }}>Turn off</button> : (
+      {on ? <Btn variant="secondary" onClick={async () => { await disableLock(); setOn(false); }}>Turn off</Btn> : (
         <div className="flex max-w-sm gap-2">
-          <input className={inputCls} type="password" placeholder="Choose a passcode (4+ characters)" value={code} onChange={e => setCode(e.target.value)} />
-          <button className={btnCls} disabled={code.length < 4} onClick={async () => { await enableLock(code); setCode(''); setOn(true); }}>Turn on</button>
+          <TextField type="password" placeholder="Choose a passcode (4+ characters)" value={code} onChange={e => setCode(e.target.value)} />
+          <Btn variant="primary" disabled={code.length < 4} onClick={async () => { await enableLock(code); setCode(''); setOn(true); }}>Turn on</Btn>
         </div>
       )}
     </div>
@@ -133,7 +134,7 @@ export function PriceSourceCard() {
           {info.source === 'snapshot' && row('Updates', <>scheduled deploy every ~30 min on weekdays · <a className="text-sky-700 underline" href={runs} target="_blank" rel="noreferrer">see runs</a></>)}
         </dl>
       )}
-      <div className="mt-3"><button className={btnGhost} disabled={busy} onClick={check}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Check for newer prices</button></div>
+      <div className="mt-3"><Btn variant="secondary" disabled={busy} onClick={check}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Check for newer prices</Btn></div>
     </Card>
   );
 }
@@ -142,8 +143,8 @@ function SetupLinkCard() {
   const cfg = getConfig();
   if (!cfg.googleClientId) return null;
   return (
-    <Card title="Add another device" subtitle="Send this link to yourself (Messages, AirDrop, notes). It carries only the public setup values — not your passphrase or data — so the new device only asks for your passphrase.">
-      <button className={btnGhost} onClick={async () => { await navigator.clipboard.writeText(makeSetupLink()); toast('Setup link copied'); }}><Copy size={16} />Copy setup link</button>
+    <Card title="Add another device" subtitle="Send this link to yourself (Messages, AirDrop, notes). It carries only the public setup values, not your passphrase or data, so the new device only asks for your passphrase.">
+      <Btn variant="secondary" onClick={async () => { await navigator.clipboard.writeText(makeSetupLink()); toast('Setup link copied'); }}><Copy size={16} />Copy setup link</Btn>
       <p className="mt-3 text-xs text-slate-500">On the iPhone: open the link in Safari → Share → Add to Home Screen → open it → “I already set it up on another device” → passphrase.</p>
     </Card>
   );
@@ -225,7 +226,7 @@ export function Welcome() {
   return (
     <div className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-5 p-5 pt-safe">
       <div className="flex items-center gap-3"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-12 w-12 rounded-xl" />
-        <div><h1 className="text-xl font-semibold tracking-tight">Financial Planner</h1><p className="text-sm text-slate-500">Your data stays on your devices — and in your own encrypted Google Drive file.</p></div></div>
+        <div><h1 className="text-xl font-semibold tracking-tight">Financial Planner</h1><p className="text-sm text-slate-500">Your data stays on your devices and in your own encrypted Google Drive file.</p></div></div>
 
       <PrivacyNote compact />
 
@@ -243,7 +244,7 @@ export function Welcome() {
               <p className="text-sm text-slate-500">Choose your existing database file: the <code className="rounded bg-slate-100 px-1">data/finance.db</code> file inside your FinancialTracker project folder. No data yet? Start empty instead.</p>
               <div className="flex flex-wrap gap-2">
                 <FilePicker label="Choose finance.db" onBytes={importFile} className={btnCls} />
-                <button className={btnGhost} onClick={() => void startFresh()}>Start empty</button>
+                <Btn variant="secondary" onClick={() => void startFresh()}>Start empty</Btn>
               </div>
             </Step>
             <Step n={2} title="Then turn on Drive sync">
@@ -260,16 +261,16 @@ export function Welcome() {
         <Card title="Restore from Google Drive" subtitle="You need the passphrase you chose when you turned on sync.">
           <div className="space-y-4">
             {configured
-              ? <p className="flex items-center gap-2 text-sm text-emerald-700"><ShieldCheck size={16} />Google setup received — just enter your passphrase.</p>
+              ? <p className="flex items-center gap-2 text-sm text-emerald-700"><ShieldCheck size={16} />Google setup received. Enter your passphrase.</p>
               : (<><p className="text-sm text-slate-600">Easiest: open the <b>setup link</b> from your first device (Settings → Sync & data → Copy setup link). Or paste the values by hand:</p>
                   <div onChange={() => force(n => n + 1)}><ClientIdFields /></div><GoogleSetupGuide /></>)}
             {configured && <Passphrase value={pass} onChange={setPass} remember={remember} onRemember={setRemember} />}
             {(error || s.message) && <p className="text-sm text-red-600">{error || s.message}</p>}
-            <button className={btnCls} disabled={busy || !pass || !configured} onClick={async () => {
+            <Btn variant="primary" disabled={busy || !pass || !configured} onClick={async () => {
               setBusy(true); setError('');
               try { await restoreFromDrive(pass, remember); } catch (e) { setError(errMsg(e)); }
               setBusy(false);
-            }}><Cloud size={16} />{busy ? 'Restoring…' : 'Sign in with Google & restore'}</button>
+            }}><Cloud size={16} />{busy ? 'Restoring…' : 'Sign in with Google & restore'}</Btn>
           </div>
         </Card>
       )}
@@ -306,9 +307,9 @@ export function SyncPanel() {
             <div onChange={() => force(n => n + 1)}><ClientIdFields /></div>
             <GoogleSetupGuide open={!configured} />
             {configured && <Passphrase value={pass} onChange={setPass} confirm={pass2} onConfirm={setPass2} remember={remember} onRemember={setRemember} />}
-            <p className="text-xs text-slate-500">Choose a passphrase you will remember — it cannot be recovered. The same passphrase is needed on every device.</p>
-            <button className={btnCls} disabled={busy || !configured || pass.length < 8 || pass !== pass2} onClick={() => act(() => enableSync(pass, remember))}>
-              <Cloud size={16} />Turn on Drive sync</button>
+            <p className="text-xs text-slate-500">Choose a passphrase you will remember. It cannot be recovered. The same passphrase is needed on every device.</p>
+            <Btn variant="primary" disabled={busy || !configured || pass.length < 8 || pass !== pass2} onClick={() => act(() => enableSync(pass, remember))}>
+              <Cloud size={16} />Turn on Drive sync</Btn>
             {pass && pass.length < 8 && <p className="text-xs text-slate-500">Use at least 8 characters.</p>}
           </>)}
 
@@ -317,23 +318,23 @@ export function SyncPanel() {
               <p className="font-medium text-red-800">Drive already holds a vault.</p>
               <p className="text-red-700">“Merge” combines both (this device wins if the same row differs). The other two replace one side; a safety copy of this device is kept.</p>
               <div className="flex flex-wrap gap-2">
-                <button className={btnCls} disabled={busy} onClick={() => act(() => resolveConflict('merge'))}>Merge both</button>
-                <button className={btnGhost} disabled={busy} onClick={() => act(() => resolveConflict('mine'))}>Keep this device’s data</button>
-                <button className={btnGhost} disabled={busy} onClick={() => act(() => resolveConflict('drive'))}>Use Drive’s data</button>
+                <Btn variant="primary" disabled={busy} onClick={() => act(() => resolveConflict('merge'))}>Merge both</Btn>
+                <Btn variant="secondary" disabled={busy} onClick={() => act(() => resolveConflict('mine'))}>Keep this device’s data</Btn>
+                <Btn variant="secondary" disabled={busy} onClick={() => act(() => resolveConflict('drive'))}>Use Drive’s data</Btn>
               </div>
             </div>
           )}
 
           {s.linked && s.status === 'locked' && (
             <div className="max-w-sm space-y-2"><Passphrase value={pass} onChange={setPass} remember={remember} onRemember={setRemember} />
-              <button className={btnCls} disabled={busy || !pass} onClick={() => act(() => unlock(pass, remember))}><Lock size={16} />Unlock</button></div>
+              <Btn variant="primary" disabled={busy || !pass} onClick={() => act(() => unlock(pass, remember))}><Lock size={16} />Unlock</Btn></div>
           )}
 
           {s.linked && (
             <div className="flex flex-wrap gap-2">
-              <button className={btnCls} disabled={busy || s.status === 'syncing' || s.status === 'conflict'} onClick={() => act(() => syncNow(true))}>
-                <RefreshCw size={16} className={s.status === 'syncing' ? 'animate-spin' : ''} />{s.status === 'auth' ? 'Reconnect & sync' : 'Sync now'}</button>
-              <button className={btnGhost} disabled={busy} onClick={() => confirm('Stop syncing on this device? The Drive file is kept.') && act(unlink)}>Turn off on this device</button>
+              <Btn variant="primary" disabled={busy || s.status === 'syncing' || s.status === 'conflict'} onClick={() => act(() => syncNow(true))}>
+                <RefreshCw size={16} className={s.status === 'syncing' ? 'animate-spin' : ''} />{s.status === 'auth' ? 'Reconnect & sync' : 'Sync now'}</Btn>
+              <Btn variant="secondary" disabled={busy} onClick={() => confirm('Stop syncing on this device? The Drive file is kept.') && act(unlink)}>Turn off on this device</Btn>
             </div>
           )}
         </div>
@@ -346,7 +347,7 @@ export function SyncPanel() {
       <Card title="This device" subtitle="Your data is stored in this browser. Make sure to keep a copy you control.">
         <div className="mb-5 border-b border-slate-100 pb-5"><DeviceLock /></div>
         <div className="flex flex-wrap gap-2">
-          <button className={btnGhost} onClick={() => downloadBlob(exportFile(), `finance-${new Date().toLocaleDateString('en-CA')}.db`)}>Download backup (.db)</button>
+          <Btn variant="secondary" onClick={() => downloadBlob(exportFile(), `finance-${new Date().toLocaleDateString('en-CA')}.db`)}>Download backup (.db)</Btn>
           <ExportExcelButton />
           <FilePicker label="Replace with a .db file" onBytes={async b => { if (confirm('Replace ALL data on this device with the selected file?')) await importFile(b); }} />
         </div>

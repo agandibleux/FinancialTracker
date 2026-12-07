@@ -5,6 +5,7 @@ import { money } from '../lib/calc';
 import { GOAL_ORDER, goalStatus, ymOf, type Goal, type GoalState } from '../lib/goals';
 import { useKv } from '../lib/kvStore';
 import { Badge, Card, EmptyState, MoneyInput, PageHeader, btnCls, btnGhost, inputCls } from '../components/ui';
+import { Btn, Dropdown, TextField } from '../components/controls';
 
 const STATE: Record<GoalState, { label: string; tone: 'green' | 'amber' | 'rose' | 'blue'; bar: string }> = {
   done: { label: 'Reached', tone: 'green', bar: '#1f5c44' },
@@ -38,11 +39,11 @@ export default function Goals() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Goals" subtitle="Money you need by a date: a trip, a car, a tax bill. See what to set aside each month."
-        actions={<button className={btnCls} onClick={() => setEdit(blank())}><Plus size={16} />New goal</button>} />
+      <PageHeader title="Goals"
+        actions={<Btn variant="primary" onClick={() => setEdit(blank())}><Plus size={16} />New goal</Btn>} />
 
       {rows.length === 0 && !edit && <EmptyState title="No goals yet" text="Add a goal with an amount and a date. You will see the monthly amount that keeps you on track."
-        action={<button className={btnCls} onClick={() => setEdit(blank())}><Plus size={16} />New goal</button>} />}
+        action={<Btn variant="primary" onClick={() => setEdit(blank())}><Plus size={16} />New goal</Btn>} />}
 
       {rows.length > 0 && (
         <p className="rounded-xl border border-slate-300/60 bg-[var(--card)] px-4 py-3 text-sm text-slate-600">
@@ -77,7 +78,7 @@ export default function Goals() {
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Flag size={18} />{goals.some(g => g.id === edit.id) ? 'Edit goal' : 'New goal'}</h2>
             <div className="mt-4 space-y-4">
               <label className="block text-sm font-medium text-slate-700">Name
-                <input className={`${inputCls} mt-1`} value={edit.name} placeholder="Holiday, car, tax bill" onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
+                <TextField className="mt-1" value={edit.name} placeholder="Holiday, car, tax bill" onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-sm font-medium text-slate-700">Amount needed
                   <div className="mt-1"><MoneyInput value={edit.target} onChange={n => setEdit({ ...edit, target: n })} /></div></label>
@@ -85,19 +86,19 @@ export default function Goals() {
                   <input type="month" className={`${inputCls} mt-1`} value={edit.due} onChange={e => e.target.value && setEdit({ ...edit, due: e.target.value })} /></label>
               </div>
               <label className="block text-sm font-medium text-slate-700">Where is the money?
-                <select className={`${inputCls} mt-1`} value={edit.accountId ?? ''} onChange={e => setEdit({ ...edit, accountId: e.target.value === '' ? null : Number(e.target.value) })}>
+                <Dropdown className="mt-1" value={edit.accountId ?? ''} onChange={e => setEdit({ ...edit, accountId: e.target.value === '' ? null : Number(e.target.value) })}>
                   <option value="">Track it by hand</option>
                   {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ({money(a.balance, 0)})</option>)}
-                </select></label>
+                </Dropdown></label>
               {edit.accountId != null
                 ? <p className="text-xs text-slate-500">Progress uses this account's whole balance. Link one account to one goal.</p>
                 : <label className="block text-sm font-medium text-slate-700">Set aside so far
                   <div className="mt-1"><MoneyInput value={edit.saved} onChange={n => setEdit({ ...edit, saved: n })} /></div></label>}
             </div>
             <div className="mt-6 flex gap-2">
-              {goals.some(g => g.id === edit.id) && <button className={`${btnGhost} text-rose-700`} onClick={() => remove(edit.id)} aria-label="Delete goal"><Trash2 size={16} /></button>}
-              <button className={`${btnGhost} ml-auto`} onClick={() => setEdit(null)}>Cancel</button>
-              <button className={btnCls} onClick={save} disabled={!edit.name.trim() || edit.target <= 0}>Save</button>
+              {goals.some(g => g.id === edit.id) && <Btn variant="secondary" className="text-rose-700" onClick={() => remove(edit.id)} aria-label="Delete goal"><Trash2 size={16} /></Btn>}
+              <Btn variant="secondary" className="ml-auto" onClick={() => setEdit(null)}>Cancel</Btn>
+              <Btn variant="primary" onClick={save} disabled={!edit.name.trim() || edit.target <= 0}>Save</Btn>
             </div>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { useAccountHistory, useAllExpenses, useCategories, useMonths } from '../
 import { MONTHS, money, movingAvg, sum } from '../lib/calc';
 import type { MonthSummary } from '../lib/types';
 import { COLORS, Card, ChartTooltip, CrossTable, GRID, Kpi, MonthNav, PageHeader, Tabs, inputCls } from '../components/ui';
+import { Dropdown } from '../components/controls';
 
 type Section = 'all' | 'cash' | 'spending' | 'saving' | 'worth' | 'yoy';
 const SECTIONS: { id: Section; label: string }[] = [
@@ -152,12 +153,12 @@ export default function Trends() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader title="Trends" subtitle="Follow how your money moves month over month, and compare with the same month last year."
+      <PageHeader title="Trends"
         actions={<>
           <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={includeCurrent} onChange={e => setIncludeCurrent(e.target.checked)} />Include current &amp; estimated months</label>
-          <select className={`${inputCls} !w-auto`} value={range} onChange={e => setRange(Number(e.target.value))}>
+          <Dropdown className="!w-auto" value={range} onChange={e => setRange(Number(e.target.value))}>
             <option value={6}>Last 6 months</option><option value={12}>Last 12 months</option><option value={24}>Last 24 months</option><option value={0}>All months</option>
-          </select>
+          </Dropdown>
         </>} />
 
       <Tabs tabs={SECTIONS} value={section} onChange={setSection} />
@@ -324,8 +325,8 @@ export default function Trends() {
         </Card>}
 
         {show('yoy') && <Card title="Compare with last year" subtitle="Each line is a year – see how the same month looks year over year."
-          right={<select className={`${inputCls} !w-auto`} value={metric} onChange={e => setMetric(e.target.value as MetricKey)}>
-            {(Object.keys(METRICS) as MetricKey[]).map(m => <option key={m} value={m}>{METRICS[m].label}</option>)}</select>}>
+          right={<Dropdown className="!w-auto" value={metric} onChange={e => setMetric(e.target.value as MetricKey)}>
+            {(Object.keys(METRICS) as MetricKey[]).map(m => <option key={m} value={m}>{METRICS[m].label}</option>)}</Dropdown>}>
           <ResponsiveContainer width="100%" height={290}>
             <LineChart data={yoy} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={k} />
@@ -336,8 +337,8 @@ export default function Trends() {
         </Card>}
 
         {show('spending') && <Card title="One category over time" className="xl:col-span-2" subtitle="Pick any category – sub-categories (e.g. Hydro under Utilities) are added up."
-          right={<select className={`${inputCls} !w-auto`} value={chosen?.id ?? ''} onChange={e => setCatId(Number(e.target.value))}>
-            {options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}>
+          right={<Dropdown className="!w-auto" value={chosen?.id ?? ''} onChange={e => setCatId(Number(e.target.value))}>
+            {options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Dropdown>}>
           <ResponsiveContainer width="100%" height={290}>
             <ComposedChart data={catSeries} margin={{ left: -8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="name" {...axis} /><YAxis {...axis} tickFormatter={(v: number) => `$${v}`} />

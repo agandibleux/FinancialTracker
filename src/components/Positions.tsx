@@ -22,7 +22,7 @@ function driftNote(r: Row) {
 }
 
 function Stat({ label, children, cls = '' }: { label: string; children: React.ReactNode; cls?: string }) {
-  return <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">{label}</p><p className={`tabular mt-0.5 text-sm font-medium text-slate-800 ${cls}`}>{children}</p></div>;
+  return <div className="min-w-0"><p className="text-xs font-semibold text-slate-400">{label}</p><p className={`tabular mt-0.5 text-sm font-medium text-slate-800 ${cls}`}>{children}</p></div>;
 }
 
 function PositionCard({ r, i, scale, onSell }: { r: Row; i: number; scale: number; onSell?: (r: Row) => void }) {
@@ -66,7 +66,7 @@ function PositionCard({ r, i, scale, onSell }: { r: Row; i: number; scale: numbe
 
         {/* money (desktop) */}
         <div className="hidden items-center gap-6 md:flex">
-          <div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Today</p>
+          <div className="text-right"><p className="text-xs font-semibold text-slate-400">Today</p>
             <p className={`tabular mt-0.5 text-sm font-semibold ${r.prev_close ? tone(r.dayChange) : 'text-slate-400'}`}>{r.prev_close ? pct(r.dayPct) : '–'}</p></div>
           <div className="min-w-[7.5rem] text-right"><p className="tabular text-lg font-semibold tracking-tight text-slate-900">{money(r.value)}</p>
             <p className={`tabular inline-flex items-center gap-1 text-xs font-semibold ${tone(r.gain)}`}>{up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{money(r.gain)} · {pct(r.gainPct)}</p></div>
@@ -121,8 +121,8 @@ export function Positions({ rows, sort, setSort, totals, onSell }: { rows: Row[]
 
       <div className="mt-3 grid grid-cols-3 gap-3 rounded-2xl p-4 text-white sm:p-5" style={{ background: 'linear-gradient(135deg,#16294a,#0e1a2e)' }}>
         <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/60">Total value</p><p className="tabular mt-1 truncate text-base font-semibold sm:text-xl">{money(totals.value)}</p></div>
-        <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/60">Profit</p><p className={`tabular mt-1 truncate text-base font-semibold sm:text-xl ${profit >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{money(profit)}{totals.cost ? <span className="ml-1.5 text-xs font-medium opacity-80">{pct((profit / totals.cost) * 100)}</span> : null}</p></div>
-        <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-white/60">Today</p><p className={`tabular mt-1 truncate text-base font-semibold sm:text-xl ${totals.day >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{money(totals.day)}</p></div>
+        <div className="min-w-0"><p className="text-xs font-semibold text-white/60">Profit</p><p className={`tabular mt-1 truncate text-base font-semibold sm:text-xl ${profit >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{money(profit)}{totals.cost ? <span className="ml-1.5 text-xs font-medium opacity-80">{pct((profit / totals.cost) * 100)}</span> : null}</p></div>
+        <div className="min-w-0"><p className="text-xs font-semibold text-white/60">Today</p><p className={`tabular mt-1 truncate text-base font-semibold sm:text-xl ${totals.day >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{money(totals.day)}</p></div>
       </div>
     </div>
   );

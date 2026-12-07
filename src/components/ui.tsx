@@ -4,6 +4,9 @@ import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Calculator, Delet
 import { MONTHS, money } from '../lib/calc';
 import { evalExpr, isExpr, isRelative } from '../lib/expr';
 import { toast, type ToastKind } from '../lib/toast';
+import { Badge as AstryxBadge } from '@astryxdesign/core/Badge';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 
 /* ---------- motion helpers ---------- */
 /** Counts up to `value` once on mount and eases to new values after that. */
@@ -76,11 +79,11 @@ export function Card({ title, subtitle, right, children, className = '', pad = t
   title?: string; subtitle?: string; right?: ReactNode; children: ReactNode; className?: string; pad?: boolean; id?: string;
 }) {
   return (
-    <section id={id} className={`cq glass-lift rounded-2xl border border-slate-300/60 bg-[var(--card)] shadow-[0_1px_0_rgba(27,25,19,0.04)] ${pad ? 'p-4 sm:p-6' : ''} ${className}`}>
+    <section id={id} className={`cq card-fx rounded-xl border border-slate-300/50 bg-[var(--card)] ${pad ? 'p-4 sm:p-6' : ''} ${className}`}>
       {(title || right) && (
         <header className={`flex flex-wrap items-start justify-between gap-3 ${pad ? 'mb-4 sm:mb-5' : 'p-4 pb-3 sm:p-6 sm:pb-3'}`}>
           <div>
-            {title && <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">{title}</h2>}
+            {title && <h2 className="text-base font-semibold tracking-tight text-slate-900">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
           </div>
           {right}
@@ -95,10 +98,6 @@ const TONES = {
   green: 'bg-emerald-50 text-emerald-600', blue: 'bg-sky-50 text-sky-600', violet: 'bg-violet-50 text-violet-600',
   amber: 'bg-amber-50 text-amber-600', rose: 'bg-rose-50 text-rose-600', indigo: 'bg-indigo-50 text-indigo-600',
 };
-const BADGE = {
-  green: 'bg-emerald-50 text-emerald-700', blue: 'bg-sky-50 text-sky-700', violet: 'bg-violet-50 text-violet-700',
-  amber: 'bg-amber-50 text-amber-700', rose: 'bg-rose-50 text-rose-700', indigo: 'bg-indigo-50 text-indigo-700',
-};
 export type Tone = keyof typeof TONES;
 
 const TILE: Record<Tone, { bg: string; glow: string; line: string }> = {
@@ -110,7 +109,7 @@ const TILE: Record<Tone, { bg: string; glow: string; line: string }> = {
   violet: { bg: '#5d4630', glow: 'transparent', line: '#eadcc8' },
 };
 
-export function Kpi({ label, value, num, hint, tone = 'indigo', icon: Icon, delta, goodWhenUp = true, spark }: {
+export function Kpi({ label, value, num, hint, tone = 'indigo', delta, goodWhenUp = true, spark }: {
   label: string; value: string; hint?: string; tone?: Tone; icon?: LucideIcon;
   /** numeric value: counts up instead of showing `value` */ num?: number;
   /** % change vs reference; omit to hide */ delta?: number | null; goodWhenUp?: boolean; spark?: number[];
@@ -118,28 +117,26 @@ export function Kpi({ label, value, num, hint, tone = 'indigo', icon: Icon, delt
   const good = delta == null ? true : goodWhenUp ? delta >= 0 : delta <= 0;
   const t = TILE[tone];
   return (
-    <div className="tile cq rounded-2xl p-3.5 text-white sm:p-4" style={{ background: t.bg, '--glow': t.glow, '--glow-strong': t.line + '99', boxShadow: 'none' } as React.CSSProperties}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-xs font-semibold uppercase leading-snug tracking-[0.1em] text-white/85">{label}</p>
-        {Icon && <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/20 backdrop-blur-sm"><Icon size={18} /></span>}
-      </div>
-      <p className="tabular num-fit mt-1.5 whitespace-nowrap font-semibold tracking-[-0.03em]">{num != null ? <CountUp value={num} /> : value}</p>
-      {spark && <Spark data={spark} color={t.line} height={30} className="mt-1.5 hidden sm:block" />}
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+    <div className="cq card-fx rounded-xl border border-slate-300/50 bg-[var(--card)] p-4 sm:p-5">
+      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className="tabular num-fit mt-1.5 whitespace-nowrap font-semibold tracking-[-0.03em] text-slate-900">{num != null ? <CountUp value={num} /> : value}</p>
+      {spark && <Spark data={spark} color={t.bg} height={30} className="mt-2 hidden sm:block" />}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {delta != null && Number.isFinite(delta) && (
-          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${good ? 'bg-white/25 text-white' : 'bg-black/25 text-white'}`}>
-            {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(delta).toFixed(2)}%
+          <span className={`inline-flex items-center gap-1 font-semibold ${good ? 'text-emerald-700' : 'text-rose-700'}`}>
+            {delta >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(delta).toFixed(2)}%
           </span>
         )}
-        {hint && <span className="text-white/80">{hint}</span>}
+        {hint && <span className="text-slate-500">{hint}</span>}
       </div>
     </div>
   );
 }
 
-export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+export function EmptyState({ title, text, action, figure }: { title: string; text: string; action?: ReactNode; figure?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-[var(--card)]/70 p-8 sm:p-12 text-center">
+    <div className="rounded-xl border border-slate-300/50 bg-[var(--card)] p-8 sm:p-12 text-center">
+      {figure && <div className="mx-auto mb-4 w-44 sm:w-56">{figure}</div>}
       <p className="text-lg font-semibold text-slate-900">{title}</p>
       <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{text}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
@@ -148,8 +145,8 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
 }
 
 /* ---------- controls ---------- */
-export const inputCls = 'min-h-10 w-full rounded-lg border border-slate-300 bg-[var(--card)] px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
-export const btnCls = 'relative inline-flex items-center justify-center gap-2 rounded-lg bg-[#10281f] px-4 py-2.5 text-sm font-semibold text-[#f6f1e4] shadow-[0_2px_0_#e3a21a] transition hover:bg-indigo-700 active:translate-y-px active:shadow-none disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none';
+export const inputCls = 'min-h-10 w-full rounded-lg border border-slate-300 bg-[var(--card)] px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
+export const btnCls = 'relative inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-[#fffdf8] transition hover:bg-indigo-700 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400';
 export const btnGhost = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-[var(--card)] px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40';
 
 export function NumInput({ value, onChange, className = '' }: { value: number; onChange: (n: number) => void; className?: string }) {
@@ -275,7 +272,7 @@ function CalcPopover({ anchor, base, onApply, onClose }: { anchor: HTMLElement; 
           <input ref={field} value={expr} placeholder="0" aria-label="Expression" inputMode={touch ? 'none' : 'text'} autoComplete="off"
             onChange={e => setExpr(e.target.value.replace(/x/gi, '×').replace(/[^0-9.+\-*/×÷()%−–]/g, ''))}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }}
-            className="tabular w-full bg-transparent text-right text-xl font-medium text-slate-700 outline-none placeholder:text-slate-300" />
+            className="tabular w-full bg-transparent text-right text-xl font-medium text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 placeholder:text-slate-300" />
           <p className={`tabular mt-1 text-3xl font-bold tracking-tight ${result == null ? 'text-slate-300' : result < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{result == null ? (expr ? '…' : money(base)) : money(result)}</p>
           {result != null && base !== 0 && mode !== 'set' && <p className="tabular text-xs text-slate-400">{money(base)} {mode === 'add' ? '+' : '−'} {money(amount!)}</p>}
         </div>
@@ -292,14 +289,9 @@ function CalcPopover({ anchor, base, onApply, onClose }: { anchor: HTMLElement; 
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; icon?: LucideIcon }[]; value: T; onChange: (t: T) => void }) {
   return (
-    <div className="fade-x -mx-1 max-w-[calc(100%+0.5rem)] min-w-0 overflow-x-auto px-1"><div className="inline-flex gap-1 rounded-2xl bg-slate-200/60 p-1 backdrop-blur">
-      {tabs.map(t => (
-        <button key={t.id} onClick={() => onChange(t.id)}
-          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition ${value === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-          {t.icon && <t.icon size={14} />}{t.label}
-        </button>
-      ))}
-    </div></div>
+    <TabList value={value} onChange={v => onChange(v as T)} hasDivider>
+      {tabs.map(t => <Tab key={t.id} value={t.id} label={t.label} icon={t.icon ? <t.icon size={14} /> : undefined} />)}
+    </TabList>
   );
 }
 
@@ -307,23 +299,23 @@ export function MonthNav({ year, month, onChange, months }: {
   year: number; month: number; onChange: (y: number, m: number) => void; months?: { year: number; month: number }[];
 }) {
   const step = (d: number) => { const t = year * 12 + (month - 1) + d; onChange(Math.floor(t / 12), (t % 12) + 1); };
-  const btn = 'grid h-10 w-10 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900';
   return (
     <div className="month-nav inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
-      <button className={btn} onClick={() => step(-1)} aria-label="Previous month"><ChevronLeft size={18} /></button>
+      <IconButton variant="ghost" label="Previous month" icon={<ChevronLeft size={18} />} onClick={() => step(-1)} />
       {months ? (
-        <select className="min-w-0 flex-1 cursor-pointer rounded-xl bg-transparent py-2 pl-3 text-center text-sm font-semibold text-slate-900 outline-none" value={`${year}-${month}`}
+        <select className="min-w-0 flex-1 cursor-pointer rounded-xl bg-transparent py-2 pl-3 text-center text-sm font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600" value={`${year}-${month}`}
           onChange={e => { const [y, m] = e.target.value.split('-').map(Number); onChange(y, m); }}>
           {[...months].reverse().map(m => <option key={`${m.year}-${m.month}`} value={`${m.year}-${m.month}`}>{MONTHS[m.month - 1]} {m.year}</option>)}
         </select>
       ) : <span className="min-w-[120px] px-2 text-center text-sm font-semibold text-slate-900">{MONTHS[month - 1]} {year}</span>}
-      <button className={btn} onClick={() => step(1)} aria-label="Next month"><ChevronRight size={18} /></button>
+      <IconButton variant="ghost" label="Next month" icon={<ChevronRight size={18} />} onClick={() => step(1)} />
     </div>
   );
 }
 
+const BADGE_VARIANT = { green: 'success', blue: 'info', violet: 'purple', amber: 'warning', rose: 'error', indigo: 'green' } as const;
 export function Badge({ children, tone = 'indigo' }: { children: ReactNode; tone?: Tone }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE[tone]}`}>{children}</span>;
+  return <AstryxBadge variant={BADGE_VARIANT[tone]} label={children} />;
 }
 
 /* ---------- tables: highlights the hovered row AND column (styles live in index.css) ---------- */
@@ -397,7 +389,7 @@ export function ChartTooltip({ active, payload, label, fmt = money }: any) {
   );
 }
 export const COLORS = ['#1f5c44', '#e3a21a', '#b4503a', '#2b7a8c', '#7c5a3a', '#8aa05a', '#d17a3c', '#4d6b8a', '#a89b6e', '#5b8f7b', '#8c3d3d', '#6b6f5a'];
-export const GRID = '#e3dccd';
+export const GRID = 'var(--grid)';
 
 /* ---------- toasts ---------- */
 export function ToastHost() {
