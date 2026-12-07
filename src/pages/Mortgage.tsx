@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CalendarCheck, ChevronDown, Pencil, Percent, PiggyBank, Trophy, Wallet } from 'lucide-react';
 import { money } from '../lib/calc';
-import { FREQ, MORTGAGE_DEFAULTS, analyse, effectiveReturn, loadMortgage, termLeft, breakEven, prepayVsInvest, renewalStress, suggestSplit, type Freq, type MortgageInputs } from '../lib/mortgage';
+import { FREQ, MORTGAGE_DEFAULTS, analyse, effectiveReturn, type Analysis, loadMortgage, termLeft, breakEven, prepayVsInvest, renewalStress, suggestSplit, type Freq, type MortgageInputs } from '../lib/mortgage';
 import { addMonths, baseline, fmtDuration } from '../lib/freedom';
 import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
@@ -19,6 +19,44 @@ import { Card, ChartTooltip, EmptyState, GRID, HeroRing, PageHeader, Tabs, btnCl
 import { Btn, Dropdown, NumberField, Segmented, TextField } from '../components/controls';
 
 const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false };
+/** The plan as it was when you opened the page, so every change you make shows its effect. */
+interface Snap { years: number; interest: number; payment: number; yearly: number[] }
+const snapOf = (a: Analysis): Snap => ({ years: a.base.years, interest: a.base.interest, payment: a.basePayment, yearly: [...a.base.yearly] });
+const changed = (b: Snap, c: Snap) => Math.abs(b.years - c.years) > 1 / 24 || Math.abs(b.interest - c.interest) > 1 || Math.abs(b.payment - c.payment) > 0.005;
+
+function useChangeImpact(a: Analysis | null) {
+  const [before, setBefore] = useState<Snap | null>(null);
+  useEffect(() => { if (a && !before) setBefore(snapOf(a)); }, [a, before]);
+  const now = a ? snapOf(a) : null;
+  const diff = before && now && changed(before, now) ? { before, now, dYears: now.years - before.years, dInterest: now.interest - before.interest, dPayment: now.payment - before.payment } : null;
+  return { before: diff ? before : null, diff, reset: () => a && setBefore(snapOf(a)) };
+}
+
+const signed = (n: number, f: (x: number) => string) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${f(Math.abs(n))}`;
+
+/** What your edits did: shown only once something differs from when you opened the page. */
+function ImpactCard({ diff, reset }: { diff: NonNullable<ReturnType<typeof useChangeImpact>['diff']>; reset: () => void }) {
+  const good = diff.dYears < 0 || diff.dInterest < 0;
+  const rows: [string, string, string, boolean][] = [
+    ['Mortgage-free in', yrs(diff.before.years), yrs(diff.now.years), diff.dYears <= 0],
+    ['Interest still to pay', money(diff.before.interest, 0), money(diff.now.interest, 0), diff.dInterest <= 0],
+    ['Your payment', money(diff.before.payment, 2), money(diff.now.payment, 2), true],
+  ];
+  return (
+    <section className={`rounded-xl border p-4 sm:p-5 ${good ? 'border-emerald-500/50 bg-emerald-50 text-slate-900' : 'border-amber-500/50 bg-amber-50 text-slate-900'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-base font-semibold">{diff.dYears < -1 / 24 ? `${yrs(-diff.dYears)} sooner` : diff.dYears > 1 / 24 ? `${yrs(diff.dYears)} later` : 'Same end date'}, {diff.dInterest <= 0 ? `${money(-diff.dInterest, 0)} less interest` : `${money(diff.dInterest, 0)} more interest`} <span className="font-normal opacity-80">since you opened this page</span></p>
+        <Btn variant="secondary" size="sm" onClick={reset}>Start comparing from now</Btn>
+      </div>
+      <dl className="mt-3 grid gap-2 sm:grid-cols-3">
+        {rows.map(([l, b, n, ok]) => (
+          <div key={l} className="rounded-lg bg-slate-100/70 px-3 py-2"><dt className="text-xs text-slate-500">{l}</dt><dd className="tabular text-sm"><span className="opacity-60 line-through">{b}</span> → <b>{n}</b></dd></div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 const k = (v: number) => `$${(v / 1000).toFixed(0)}k`;
 const yrs = (y: number) => fmtDuration(Math.round(y * 12)) || '0 mo';
 const fmtDate = (d: Date) => d.toLocaleString('en-CA', { month: 'long', year: 'numeric' });
@@ -185,6 +223,7 @@ export default function Mortgage() {
   const pvi = useMemo(() => (a && m.budget > 0 ? prepayVsInvest(m, m.budget, retEff) : null), [a, saved, retEff]); // eslint-disable-line react-hooks/exhaustive-deps
   const stress = useMemo(() => (a ? renewalStress(m) : []), [a, saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = a?.best ?? null;
+  const impact = useChangeImpact(a);
   const [editing, setEditing] = useState<boolean | null>(null);
   const [beMode, setBeMode] = useState<'monthly' | 'lump'>('monthly');
   const [tab, setTab] = useState<'now' | 'future' | 'simulate' | 'invest' | 'track' | 'renewal'>('now');
@@ -196,6 +235,7 @@ export default function Mortgage() {
     const now = new Date().getFullYear();
     return Array.from({ length: n }, (_, i) => ({ name: i === 0 ? 'Now' : `${now + i}`, ...(a.ahead ? { 'Original plan': Math.round(a.original.yearly[i] ?? 0) } : {}), 'Current plan': Math.round(a.base.yearly[i] ?? 0), ...(best ? { 'Best strategy': Math.round(best.res.yearly[i] ?? 0) } : {}) }));
   }, [a, best]);
+  const chartWithBefore = useMemo(() => chart.map((row, i) => (impact.before ? { ...row, 'Before your changes': Math.round(impact.before.yearly[i] ?? 0) } : row)), [chart, impact.before]);
 
   const form = (
     <Card title="Your mortgage" subtitle="Four numbers from your lender's statement are enough to start." right={a && <Btn variant="ghost" size="sm" onClick={() => setEditing(false)}>Done</Btn>}>
@@ -289,6 +329,7 @@ export default function Mortgage() {
           <div className="min-w-0">
             <p className="display tabular text-[44px] leading-none sm:text-[68px]">{yrs(a.base.years)}</p>
             <p className="mt-2 text-base text-[#b9cbbf]">around <b className="text-[#f6f1e4]">{fmtDate(done)}</b> at your current plan</p>
+            {impact.diff && Math.abs(impact.diff.dYears) > 1 / 24 && <p className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-semibold ${impact.diff.dYears < 0 ? 'bg-emerald-400/25 text-emerald-50' : 'bg-rose-400/30 text-rose-50'}`}>{impact.diff.dYears < 0 ? '▼' : '▲'} {yrs(Math.abs(impact.diff.dYears))} {impact.diff.dYears < 0 ? 'sooner' : 'later'} than before your changes</p>}
           </div>
           {paidPct != null && (
             <HeroRing pct={paidPct} size={104} stroke={10} className="sm:scale-[1.2] sm:origin-right"><div><p className="tabular text-xl font-semibold leading-none">{Math.round(paidPct)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">paid off</p></div></HeroRing>
@@ -304,6 +345,8 @@ export default function Mortgage() {
         </div>
       </section>
 
+      {impact.diff && <ImpactCard diff={impact.diff} reset={impact.reset} />}
+
       {warns.map((c, i) => (
         <p key={i} className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b className="shrink-0">!</b><span><b>{c.title}.</b> {c.text}</span></p>
       ))}
@@ -318,7 +361,7 @@ export default function Mortgage() {
 
       {tab === 'simulate' && <MortgageSimulator m={m} a={a} retEff={retEff} ret={ret} cash={{ state: cash.state, monthsCovered: cash.monthsCovered, targetMonths: cash.targetMonths }} worseDebts={worse.map(d => `${d.name || 'A debt'} at ${d.rate.toFixed(2)}%`)} />}
 
-      {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} />}
+      {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} before={impact.before?.yearly ?? null} />}
 
       {tab === 'now' && (<>
         <MortgageJourney a={a} best={best} m={m} />
@@ -326,12 +369,13 @@ export default function Mortgage() {
         <Card title="Balance over time" subtitle="Original schedule, current plan and suggested plan">
           <div className="h-72">
             <ResponsiveContainer>
-              <LineChart data={chart} margin={{ left: 0, right: 8, top: 8 }}>
+              <LineChart data={chartWithBefore} margin={{ left: 0, right: 8, top: 8 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={24} /><YAxis {...axis} tickFormatter={k} width={56} />
                 <Tooltip content={<ChartTooltip />} /><Legend />
+                {impact.before && <Line type="monotone" dataKey="Before your changes" stroke="#9e9683" strokeWidth={2} strokeDasharray="2 4" dot={false} />}
                 {a?.ahead && <Line type="monotone" dataKey="Original plan" stroke="#9e9683" strokeWidth={2} dot={false} />}
-                <Line type="monotone" dataKey="Current plan" stroke="#1f5c44" strokeWidth={3} dot={false} />
+                <Line type="monotone" dataKey="Current plan" stroke="#3f9a72" strokeWidth={3} dot={false} />
                 {best && <Line type="monotone" dataKey="Best strategy" stroke="#e3a21a" strokeWidth={2} strokeDasharray="5 4" dot={false} />}
               </LineChart>
             </ResponsiveContainer>

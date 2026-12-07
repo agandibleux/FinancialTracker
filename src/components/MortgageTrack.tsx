@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, ComposedChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { money } from '../lib/calc';
 import { FREQ, type Analysis, type MortgageInputs } from '../lib/mortgage';
@@ -190,12 +190,13 @@ function RateChart({ raw, t }: { raw: MortgageInputs; t: Track }) {
 }
 
 /** What you owed (solid) and what the current rate path says you will owe (dashed). */
-function BalancePath({ raw, t, a }: { raw: MortgageInputs; t: Track; a: Analysis }) {
+function BalancePath({ raw, t, a, before }: { raw: MortgageInputs; t: Track; a: Analysis; before?: number[] | null }) {
   const now = new Date(), nowMs = now.getTime(), d0 = parseDay(raw.balanceDate)!.getTime();
   const hist = [{ t: d0, past: t.startBalance }, ...t.rows.map(r => ({ t: parseDay(r.date)!.getTime(), past: Math.round(r.balance) }))];
   const fut = a.base.yearly.map((v, i) => ({ t: nowMs + i * 365.2425 * DAYMS, ahead: Math.round(v) }));
   const orig = a.ahead ? a.original.yearly.map((v, i) => ({ t: nowMs + i * 365.2425 * DAYMS, original: Math.round(v) })) : [];
-  const data = [...hist, { t: nowMs, past: Math.round(t.balance), ahead: Math.round(t.balance), ...(a.ahead ? { original: Math.round(t.balance) } : {}) }, ...fut.slice(1), ...orig.slice(1)];
+  const prior = before ? before.map((v, i) => ({ t: nowMs + i * 365.2425 * DAYMS, before: Math.round(v) })) : [];
+  const data = [...hist, ...prior.slice(0, 1), { t: nowMs, past: Math.round(t.balance), ahead: Math.round(t.balance), ...(a.ahead ? { original: Math.round(t.balance) } : {}) }, ...fut.slice(1), ...orig.slice(1), ...prior.slice(1)];
   const hasPlanned = raw.rateChanges.some(c => c.date > isoDay(now));
   return (
     <Card title="Balance: past and future" subtitle={hasPlanned ? 'The dashed line includes your planned rate changes.' : 'Solid is what really happened. Dashed is where you are heading at today\'s rate.'}>
@@ -209,6 +210,7 @@ function BalancePath({ raw, t, a }: { raw: MortgageInputs; t: Track; a: Analysis
             <Legend />
             <ReferenceLine x={nowMs} stroke="#94a3b8" strokeDasharray="3 3" />
             {a.ahead && <Line type="monotone" dataKey="original" name="Original plan" stroke="#cbd5e1" strokeWidth={2} dot={false} connectNulls />}
+            {before && <Line type="monotone" dataKey="before" name="Before your changes" stroke="#9e9683" strokeWidth={2} strokeDasharray="2 4" dot={false} connectNulls />}
             <Line type="monotone" dataKey="ahead" name="Projected" stroke={INT} strokeWidth={3} strokeDasharray="6 4" dot={false} connectNulls />
             <Line type="monotone" dataKey="past" name="History" stroke={PRIN} strokeWidth={3} dot={false} connectNulls />
           </LineChart>
@@ -218,7 +220,7 @@ function BalancePath({ raw, t, a }: { raw: MortgageInputs; t: Track; a: Analysis
   );
 }
 
-export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageInputs; set: (p: Partial<MortgageInputs>) => void; t: Track; eff: MortgageInputs; a: Analysis }) {
+export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: MortgageInputs; set: (p: Partial<MortgageInputs>) => void; t: Track; eff: MortgageInputs; a: Analysis; before?: number[] | null }) {
   const today = isoDay(new Date());
   const [next, setNext] = useState(raw.nextPayment || '');
   const [all, setAll] = useState(false);
@@ -247,7 +249,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
 
   const paidOff = Math.max(0, t.startBalance - t.balance);
   const rows = [...t.rows].reverse(), shown = all ? rows : rows.slice(0, 8);
-  const chart = a.base.yearlyInterest.map((v, i) => ({ name: `${new Date().getFullYear() + i}`, Interest: Math.round(v), Principal: Math.round(a.base.yearlyPrincipal[i] ?? 0) }));
+  const chart = a.base.yearlyInterest.map((v, i) => ({ name: `${new Date().getFullYear() + i}`, Interest: Math.round(v), Principal: Math.round(a.base.yearlyPrincipal[i] ?? 0), Total: Math.round(v + (a.base.yearlyPrincipal[i] ?? 0)) }));
   // what you actually paid, per month while the history is short, per year once it is long
   const byYear = t.rows.filter(r => r.kind === 'payment').length > 36;
   const actual = (() => {
@@ -258,7 +260,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
       const x = g.get(k) ?? { name, Interest: 0, Principal: 0, Extra: 0 };
       x.Interest += r.interest; x.Principal += Math.max(0, r.principal); x.Extra += r.extra; g.set(k, x);
     }
-    return [...g.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, v]) => ({ ...v, Interest: Math.round(v.Interest), Principal: Math.round(v.Principal), Extra: Math.round(v.Extra) }));
+    return [...g.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, v]) => ({ ...v, Interest: Math.round(v.Interest), Principal: Math.round(v.Principal), Extra: Math.round(v.Extra), Total: Math.round(v.Interest + v.Principal + v.Extra) }));
   })();
   const share = t.next ? (t.next.interest / Math.max(1e-9, t.next.payment)) * 100 : 0;
   const origin = raw.originalPrincipal > t.balance ? raw.originalPrincipal : null;
@@ -285,9 +287,9 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
 
     <RateCard raw={raw} set={set} t={t} />
     <RateChart raw={raw} t={t} />
-    <BalancePath raw={raw} t={t} a={a} />
+    <BalancePath raw={raw} t={t} a={a} before={before} />
 
-    <Card title="Where your money went" subtitle={`${t.paymentsMade} payment${t.paymentsMade === 1 ? '' : 's'} since ${nice(raw.balanceDate)}`}>
+    <Card title="Where your money went" subtitle={`${t.paymentsMade} payment${t.paymentsMade === 1 ? '' : 's'} since ${nice(raw.balanceDate)}. The line is the total paid each ${byYear ? 'year' : 'month'}.`}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([['Interest paid', t.interestPaid, INT], ['Principal paid', t.principalPaid, PRIN], ['Extra payments', t.prepaid, EXTRA], ['Total paid', t.interestPaid + t.principalPaid + t.prepaid, '#10281f']] as const).map(([l, v, c]) => (
           <div key={l} className="rounded-xl border border-slate-300/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><i className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</p><p className="display tabular mt-1 text-2xl text-slate-900">{money(v, 0)}</p></div>
@@ -297,12 +299,13 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
       {actual.length > 1 && (
         <div className="mt-4 h-56">
           <ResponsiveContainer>
-            <BarChart data={actual} margin={{ left: 0, right: 8, top: 8 }}>
+            <ComposedChart data={actual} margin={{ left: 0, right: 8, top: 8 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={18} /><YAxis {...axis} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} width={48} />
               <Tooltip content={<ChartTooltip />} /><Legend />
               <Bar dataKey="Interest" stackId="a" fill={INT} /><Bar dataKey="Principal" stackId="a" fill={PRIN} /><Bar dataKey="Extra" stackId="a" fill={EXTRA} />
-            </BarChart>
+              <Line type="monotone" dataKey="Total" name="Total paid" stroke="#10281f" strokeWidth={2} dot={{ r: 3 }} />
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       )}
@@ -324,7 +327,7 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
         <ul className="divide-y divide-slate-200">
           {shown.map((r, i) => (
             <li key={i} className="py-3">
-              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-slate-500">owe {money(r.balance, 0)}</span></div>
+              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-slate-500">{r.kind === 'payment' && <b className="mr-3 text-slate-900">paid {money(r.interest + Math.max(0, r.principal), 2)}</b>}owe {money(r.balance, 0)}</span></div>
               {r.kind === 'payment' ? (<>
                 <div className="mt-1.5"><Split interest={r.interest} principal={r.principal} /></div>
                 <p className="mt-1 flex justify-between text-xs"><span className="tabular text-amber-800">interest {money(r.interest, 2)}</span><span className="tabular text-emerald-800">principal {money(r.principal, 2)}</span></p>
@@ -335,15 +338,16 @@ export default function MortgageTrack({ raw, set, t, eff, a }: { raw: MortgageIn
       )}
     </Card>
 
-    <Card title="Where payments go, year by year" subtitle="From today to the end. Interest shrinks and principal grows as the balance falls.">
+    <Card title="Where payments go, year by year" subtitle="From today to the end. The line is the total paid each year; interest shrinks and principal grows.">
       <div className="h-64">
         <ResponsiveContainer>
-          <BarChart data={chart} margin={{ left: 0, right: 8, top: 8 }}>
+          <ComposedChart data={chart} margin={{ left: 0, right: 8, top: 8 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="name" {...axis} interval="preserveStartEnd" minTickGap={20} /><YAxis {...axis} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} width={52} />
             <Tooltip content={<ChartTooltip />} /><Legend />
             <Bar dataKey="Interest" stackId="a" fill={INT} /><Bar dataKey="Principal" stackId="a" fill={PRIN} />
-          </BarChart>
+            <Line type="monotone" dataKey="Total" name="Total paid" stroke="#10281f" strokeWidth={2} dot={{ r: 3 }} />
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </Card>
