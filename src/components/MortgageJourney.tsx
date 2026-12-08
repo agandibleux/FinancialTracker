@@ -29,17 +29,17 @@ export default function MortgageJourney({ a, best, m }: { a: Analysis; best: Str
           return (
             <li key={s.key}>
               {i > 0 && <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-emerald-700"><ArrowDown size={14} />{i === 1 && a.ahead ? 'Your extra payments so far' : 'Doing this as well'}: {money(steps[i - 1].interest - s.interest, 0)} less interest, {yrs(steps[i - 1].years - s.years)} sooner</div>}
-              <div className="rounded-2xl border border-slate-300/60 p-4" style={i === steps.length - 1 && steps.length > 1 ? { borderColor: s.color, background: `${s.color}0d` } : undefined}>
+              <div className="rounded-xl border border-slate-300/60 p-3 sm:p-4" style={i === steps.length - 1 && steps.length > 1 ? { borderColor: s.color, background: `${s.color}0d` } : undefined}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="flex items-center gap-2 font-semibold text-slate-900"><i className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.label}</p>
                   <p className="tabular text-sm text-slate-500">{money(s.payment, 2)} {per}</p>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">{s.sub}</p>
                 <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-200/70"><i className="block h-full rounded-full transition-all" style={{ width: `${(s.years / maxY) * 100}%`, background: s.color }} /></div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm min-[520px]:grid-cols-3">
                   <div><p className="text-xs text-slate-400">Mortgage-free</p><p className="tabular font-semibold text-slate-900">{when(s.years)}</p><p className="text-xs text-slate-500">{yrs(s.years)}</p></div>
                   <div><p className="text-xs text-slate-400">Interest to pay</p><p className="tabular font-semibold text-slate-900">{money(s.interest, 0)}</p></div>
-                  <div><p className="text-xs text-slate-400">Vs the minimum</p>{i === 0 ? <p className="text-slate-400">starting point</p> : <><p className="tabular font-semibold text-emerald-700">−{money(dI, 0)}</p><p className="text-xs text-emerald-700">{yrs(dY)} sooner</p></>}</div>
+                  <div className="col-span-2 min-[520px]:col-span-1"><p className="text-xs text-slate-400">Vs the minimum</p>{i === 0 ? <p className="text-slate-400">starting point</p> : <><p className="tabular font-semibold text-emerald-700">−{money(dI, 0)}</p><p className="text-xs text-emerald-700">{yrs(dY)} sooner</p></>}</div>
                 </div>
               </div>
             </li>

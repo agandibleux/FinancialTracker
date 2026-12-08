@@ -55,17 +55,30 @@ export function track(m: MortgageInputs, today = new Date()): Track {
     ...(m.paymentChanges ?? []).filter(c => valid(c.date) && c.amount > 0).map(c => ({ t: parseDay(c.date)!.getTime() - 1, kind: 'paychange' as const, amount: c.amount, date: parseDay(c.date)! })),
   ].sort((a, b) => a.t - b.t);
 
+  // Interest accrues by the day inside each payment period: a statement dated mid-period, or a prepayment, only owes the days it was outstanding.
+  const pdates = evs.filter(e => e.kind === 'payment').map(e => e.date);
+  const prevSched = paymentDates(anchor, m.freq, new Date(d0.getTime() - 45 * DAY), d0).pop() ?? new Date(d0.getTime() - (YEAR / ppy));
+  const days = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / DAY));
+  let pi = 0, segStart = d0, accr = 0;
+  const accrue = (to: Date, balNow: number) => {
+    const next = pdates[pi]; if (!next) return;
+    const prevB = pi === 0 ? prevSched : pdates[pi - 1], full = Math.max(1, days(prevB, next));
+    accr += balNow * periodRate(rateAt(to), m.variable, ppy) * Math.min(1, days(segStart, to) / full);
+    segStart = to;
+  };
   let bal = m.balance, lastRate = rateAt(d0), interestPaid = 0, principalPaid = 0, prepaid = 0, made = 0, below = false, adjusted = 0;
   const rows: TrackRow[] = [];
   for (const e of evs) {
     if (e.kind === 'paychange') { payment = e.amount; continue; }
     if (e.kind === 'checkpoint') {
+      accrue(e.date, bal);
       const diff = e.amount - bal; adjusted += diff; bal = e.amount;
       rows.push({ date: isoDay(e.date), kind: 'adjust', rate: lastRate, payment: 0, interest: 0, principal: 0, extra: 0, balance: bal, adjust: diff });
       continue;
     }
     if (bal <= 0.005) break;
     if (e.kind === 'prepay') {
+      accrue(e.date, bal);
       const amt = Math.min(bal, e.amount); bal -= amt; prepaid += amt;
       rows.push({ date: isoDay(e.date), kind: 'prepay', rate: lastRate, payment: 0, interest: 0, principal: 0, extra: amt, balance: bal });
       continue;
@@ -73,7 +86,9 @@ export function track(m: MortgageInputs, today = new Date()): Track {
     const r = rateAt(e.date);
     if (r !== lastRate && m.paymentFollowsRate) payment = regularPayment(bal, r, m.variable, Math.max(1 / 12, m.amortYears - (e.date.getTime() - d0.getTime()) / YEAR), m.freq);
     lastRate = r;
-    const interest = bal * periodRate(r, m.variable, ppy), due = bal + interest, pay = Math.min(due, payment);
+    accrue(e.date, bal);
+    const interest = accr, due = bal + interest, pay = Math.min(due, payment);
+    accr = 0; pi++;
     if (payment < interest - 0.005) below = true;
     bal = due - pay; interestPaid += interest; principalPaid += pay - interest; made++;
     rows.push({ date: isoDay(e.date), kind: 'payment', rate: r, payment: pay, interest, principal: pay - interest, extra: 0, balance: bal });

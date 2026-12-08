@@ -79,3 +79,20 @@ describe('crystal ball outlook', () => {
   });
   it('needs history for drivers', () => { expect(drivers([], [], [])).toEqual([]); });
 });
+
+import { track as trackLoan } from './mortgageTrack';
+import { MORTGAGE_DEFAULTS as MD } from './mortgage';
+describe('mortgage tracking interest', () => {
+  const base = { ...MD, balance: 400000, ratePct: 5, amortYears: 25, freq: 'monthly' as const, payment: 2400, nextPayment: '2026-07-01' };
+  it('charges only the days outstanding when the balance date is mid-period', () => {
+    const full = trackLoan({ ...base, balanceDate: '2026-06-01' } as any, new Date('2026-07-05')).rows[0].interest;
+    const half = trackLoan({ ...base, balanceDate: '2026-06-16' } as any, new Date('2026-07-05')).rows[0].interest;
+    expect(half / full).toBeGreaterThan(0.45); expect(half / full).toBeLessThan(0.55);
+  });
+  it('sends all extra money to principal and never raises interest', () => {
+    const low = trackLoan({ ...base, balanceDate: '2026-06-01' } as any, new Date('2026-07-05')).rows[0];
+    const high = trackLoan({ ...base, payment: 3000, balanceDate: '2026-06-01' } as any, new Date('2026-07-05')).rows[0];
+    expect(high.interest).toBeCloseTo(low.interest, 6);
+    expect(high.principal - low.principal).toBeCloseTo(600, 6);
+  });
+});

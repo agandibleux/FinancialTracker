@@ -290,10 +290,10 @@ function CalcPopover({ anchor, base, onApply, onClose }: { anchor: HTMLElement; 
     </div>, document.body);
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; icon?: LucideIcon }[]; value: T; onChange: (t: T) => void }) {
+export function Tabs<T extends string>({ tabs, value, onChange, fill = false }: { tabs: { id: T; label: string; icon?: LucideIcon }[]; value: T; onChange: (t: T) => void; /** stretch the tabs across the width and drop their icons (few tabs, phone friendly) */ fill?: boolean }) {
   return (
-    <TabList value={value} onChange={v => onChange(v as T)} hasDivider>
-      {tabs.map(t => <Tab key={t.id} value={t.id} label={t.label} icon={t.icon ? <t.icon size={14} /> : undefined} />)}
+    <TabList value={value} onChange={v => onChange(v as T)} hasDivider layout={fill ? 'fill' : 'hug'}>
+      {tabs.map(t => <Tab key={t.id} value={t.id} label={t.label} icon={t.icon && !fill ? <t.icon size={14} /> : undefined} />)}
     </TabList>
   );
 }

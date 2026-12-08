@@ -248,7 +248,10 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
   );
 
   const paidOff = Math.max(0, t.startBalance - t.balance);
-  const rows = [...t.rows].reverse(), shown = all ? rows : rows.slice(0, 8);
+  const lifeInterest = t.interestPaid + a.base.interest;
+  let cum = 0;
+  const withLeft = t.rows.map(r => { cum += r.interest; return { ...r, interestLeft: Math.max(0, lifeInterest - cum) }; });
+  const rows = [...withLeft].reverse(), shown = all ? rows : rows.slice(0, 8);
   const chart = a.base.yearlyInterest.map((v, i) => ({ name: `${new Date().getFullYear() + i}`, Interest: Math.round(v), Principal: Math.round(a.base.yearlyPrincipal[i] ?? 0), Total: Math.round(v + (a.base.yearlyPrincipal[i] ?? 0)) }));
   // what you actually paid, per month while the history is short, per year once it is long
   const byYear = t.rows.filter(r => r.kind === 'payment').length > 36;
@@ -331,6 +334,7 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
               {r.kind === 'payment' ? (<>
                 <div className="mt-1.5"><Split interest={r.interest} principal={r.principal} /></div>
                 <p className="mt-1 flex justify-between text-xs"><span className="tabular text-amber-800">interest {money(r.interest, 2)}</span><span className="tabular text-emerald-800">principal {money(r.principal, 2)}</span></p>
+                <p className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-slate-500"><span className="tabular">principal left {money(r.balance, 0)}</span><span className="tabular">interest left {money(r.interestLeft, 0)}</span></p>
               </>) : r.kind === 'adjust' ? <p className="mt-1 text-sm text-violet-800">Matched to your lender: {(r.adjust ?? 0) >= 0 ? '+' : '−'}{money(Math.abs(r.adjust ?? 0), 2)} vs our calculation</p> : <p className="mt-1 text-sm text-sky-800">{money(r.extra, 0)} straight off the principal</p>}
             </li>
           ))}

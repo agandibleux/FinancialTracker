@@ -8,6 +8,7 @@ import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
 import ExportMenu from '../components/ExportMenu';
 import MortgageJourney from '../components/MortgageJourney';
+import MortgageRemaining from '../components/MortgageRemaining';
 import MortgageSimulator from '../components/MortgageSimulator';
 import { investReturns } from '../lib/investReturns';
 import MortgageTrack from '../components/MortgageTrack';
@@ -340,11 +341,11 @@ export default function Mortgage() {
             <HeroRing pct={paidPct} size={104} stroke={10} className="sm:scale-[1.2] sm:origin-right"><div><p className="tabular text-xl font-semibold leading-none">{Math.round(paidPct)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">paid off</p></div></HeroRing>
           )}
         </div>
-        <div className="mt-6 grid gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-          {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Total interest, whole mortgage', money(interestTotal, 0), Percent, interestPaidSoFar > 0 ? `${money(interestPaidSoFar, 0)} paid + ${money(a.base.interest, 0)} to come` : 'all of it still to come'], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
-            <div key={l} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-3">
-              <I size={18} className="shrink-0 text-[#e3a21a]" />
-              <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular truncate text-lg font-semibold">{v}</p><p className="truncate text-xs text-[#b9cbbf]">{sub}</p></div>
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 xl:grid-cols-4">
+          {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Total interest, all', money(interestTotal, 0), Percent, interestPaidSoFar > 0 ? `${money(interestPaidSoFar, 0)} paid + ${money(a.base.interest, 0)} to come` : 'all of it still to come'], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
+            <div key={l} className="flex items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 sm:px-3.5 sm:py-3">
+              <I size={18} className="hidden shrink-0 text-[#e3a21a] sm:block" />
+              <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular truncate text-base font-semibold sm:text-lg">{v}</p><p className="line-clamp-2 text-xs text-[#b9cbbf]">{sub}</p></div>
             </div>
           ))}
         </div>
@@ -357,8 +358,8 @@ export default function Mortgage() {
       ))}
 
       <div className="space-y-3">
-        <Tabs tabs={[{ id: 'now' as const, label: 'Overview', icon: Activity }, { id: 'track' as const, label: 'My history', icon: CalendarCheck }, { id: 'future' as const, label: 'Suggested plan', icon: PiggyBank }, { id: 'whatif' as const, label: 'What-if', icon: SlidersHorizontal }]} value={area} onChange={setArea} />
-        <p className={`flex flex-wrap items-center gap-x-2 rounded-lg px-3 py-2 text-sm ${isWhatIf ? 'bg-amber-50 text-slate-800' : area === 'future' ? 'bg-sky-50 text-slate-800' : 'bg-emerald-50 text-slate-800'}`}>
+        <Tabs tabs={[{ id: 'now' as const, label: 'Overview', icon: Activity }, { id: 'track' as const, label: 'History', icon: CalendarCheck }, { id: 'future' as const, label: 'Plan', icon: PiggyBank }, { id: 'whatif' as const, label: 'What-if', icon: SlidersHorizontal }]} value={area} onChange={setArea} fill />
+        <p className={`flex flex-wrap items-baseline gap-x-2 rounded-lg px-3 py-2 text-xs sm:text-sm ${isWhatIf ? 'bg-amber-50 text-slate-800' : area === 'future' ? 'bg-sky-50 text-slate-800' : 'bg-emerald-50 text-slate-800'}`}>
           <b>{isWhatIf ? 'What-if' : area === 'future' ? 'Suggested' : 'Real'}</b>
           <span>{{ now: 'Your mortgage as entered: the original schedule, what you pay today, and where it leads.', track: 'What you actually paid, payment by payment. Log rate changes and extra payments here.', future: 'Ideas based on your numbers. Nothing changes until you choose to use one.', whatif: 'Try things out. Nothing here changes your saved plan.' }[area]}</span>
         </p>
@@ -371,6 +372,8 @@ export default function Mortgage() {
 
       {tab === 'now' && (<>
         <MortgageJourney a={a} best={best} m={m} />
+
+        <MortgageRemaining a={a} />
 
         <Card title="Balance over time" subtitle="Original schedule, current plan and suggested plan">
           <div className="h-72">
