@@ -311,6 +311,7 @@ export default function Mortgage() {
 
   const done = addMonths(new Date(), Math.round(a.base.years * 12));
   const bestDone = best ? addMonths(new Date(), Math.round(best.years * 12)) : null;
+  const interestPaidSoFar = t.active ? t.interestPaid : 0, interestTotal = interestPaidSoFar + a.base.interest;
   const paidPct = m.originalPrincipal > m.balance ? ((m.originalPrincipal - m.balance) / m.originalPrincipal) * 100 : null;
 
   return (
@@ -339,8 +340,8 @@ export default function Mortgage() {
             <HeroRing pct={paidPct} size={104} stroke={10} className="sm:scale-[1.2] sm:origin-right"><div><p className="tabular text-xl font-semibold leading-none">{Math.round(paidPct)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">paid off</p></div></HeroRing>
           )}
         </div>
-        <div className="mt-6 grid gap-3 min-[480px]:grid-cols-3">
-          {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
+        <div className="mt-6 grid gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
+          {([['Your payment', money(a.basePayment, 0), Wallet, FREQ[m.freq].label.toLowerCase()], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Total interest, whole mortgage', money(interestTotal, 0), Percent, interestPaidSoFar > 0 ? `${money(interestPaidSoFar, 0)} paid + ${money(a.base.interest, 0)} to come` : 'all of it still to come'], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
             <div key={l} className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-3">
               <I size={18} className="shrink-0 text-[#e3a21a]" />
               <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular truncate text-lg font-semibold">{v}</p><p className="truncate text-xs text-[#b9cbbf]">{sub}</p></div>
