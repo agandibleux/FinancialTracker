@@ -24,7 +24,7 @@ export interface MortgageInputs {
   /** true if your lender re-sets the payment when the rate changes */ paymentFollowsRate: boolean;
   /** the regular payment became `amount` on `date` */ paymentChanges: { date: string; amount: number }[];
   /** balance on a lender statement: tracking is matched to it from that date, history is kept */ checkpoints: { date: string; balance: number }[];
-  /** mortgage insurance premium you pay each month: a cost on top, never principal or interest */ insurancePerMonth: number;
+  /** mortgage insurance premium inside your monthly payment: it is not interest or principal */ insurancePerMonth: number;
 }
 export const MORTGAGE_DEFAULTS: MortgageInputs = {
   balance: 0, ratePct: 4.5, variable: false, amortYears: 25, termYears: 5, renewalPct: 4.5,
@@ -77,6 +77,11 @@ export function regularPayment(balance: number, ratePct: number, variable: boole
 /** What a payment of this frequency is worth per month, so frequencies can be compared. */
 export const monthlyEquivalent = (payment: number, freq: Freq) => { const f = FREQ[freq]; return f.accel ? payment * f.accel : (payment * f.ppy) / 12; };
 export const paymentFor = (monthlyEq: number, freq: Freq) => { const f = FREQ[freq]; return f.accel ? monthlyEq / f.accel : (monthlyEq * 12) / f.ppy; };
+
+/** Insurance inside each payment, in the payment's own frequency. */
+export const insurancePerPayment = (m: Pick<MortgageInputs, 'insurancePerMonth' | 'freq'>) => (m.insurancePerMonth > 0 ? paymentFor(m.insurancePerMonth, m.freq) : 0);
+/** The part of what you pay that goes to the mortgage itself (interest + principal): your payment minus the insurance that is inside it. */
+export const piPayment = (m: MortgageInputs) => (m.payment > 0 ? Math.max(0, m.payment - insurancePerPayment(m)) : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq));
 
 export interface Loan {
   balance: number; ratePct: number; variable: boolean; amortYears: number; termYears: number; renewalPct: number;
@@ -136,7 +141,7 @@ export interface Analysis {
 export function analyse(m: MortgageInputs): Analysis | null {
   if (m.balance <= 0 || m.amortYears <= 0) return null;
   const loan = loanOf(m);
-  const basePay = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
+  const basePay = piPayment(m);
   const monthlyEq = monthlyEquivalent(basePay, m.freq);
   const base = simulate(loan, { freq: m.freq, payment: basePay });
   const requiredPayment = regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
@@ -183,7 +188,7 @@ const fmt = (n: number) => new Intl.NumberFormat('en-CA', { style: 'currency', c
 /** Same cash out the door each month: pay the mortgage down faster, or invest the extra. Ending wealth when the original schedule would have finished. */
 export function prepayVsInvest(m: MortgageInputs, extraMonthly: number, returnPct: number) {
   const loan = loanOf(m);
-  const pay = monthlyEquivalent(m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq), m.freq);
+  const pay = monthlyEquivalent(piPayment(m), m.freq);
   const base = simulate(loan, { freq: 'monthly', payment: pay });
   const fast = simulate(loan, { freq: 'monthly', payment: pay, extraPerPeriod: extraMonthly });
   const H = base.periods, T = fast.periods;
@@ -201,7 +206,7 @@ export function prepayVsInvest(m: MortgageInputs, extraMonthly: number, returnPc
 /** Payment and cost if the renewal rate lands above or below your assumption. */
 export function renewalStress(m: MortgageInputs, deltas = [-1, 0, 1, 2, 3]) {
   const loan = loanOf(m);
-  const pay = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
+  const pay = piPayment(m);
   const keep = simulate(loan, { freq: m.freq, payment: pay });
   return deltas.map(d => {
     const rate = Math.max(0, m.renewalPct + d);
@@ -236,7 +241,7 @@ export function suggestSplit(i: SplitInput): Split {
 /** At which investing return does prepaying stop making sense? Compares equal cash out the door, as ending wealth when the original schedule would have finished. */
 export function breakEven(m: MortgageInputs, mode: 'monthly' | 'lump', amount: number, lumpCap = Infinity) {
   const loan = loanOf(m);
-  const pay = monthlyEquivalent(m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq), m.freq);
+  const pay = monthlyEquivalent(piPayment(m), m.freq);
   const base = simulate(loan, { freq: 'monthly', payment: pay });
   const lump = Math.min(amount, lumpCap);
   const fast = simulate(loan, mode === 'monthly' ? { freq: 'monthly', payment: pay, extraPerPeriod: amount } : { freq: 'monthly', payment: pay, lumpAnnual: lump });
@@ -265,7 +270,7 @@ export const NO_COMBO: Combo = { extraMonthly: 0, lumpYearly: 0, lumpNow: 0, rai
 /** Runs one combination of extra monthly money, a yearly lump sum, a lump sum today, a bigger payment and accelerated payments. */
 export function runCombo(m: MortgageInputs, c: Combo) {
   const loan = loanOf(m);
-  const basePay = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
+  const basePay = piPayment(m);
   const monthlyEq = monthlyEquivalent(basePay, m.freq);
   const accel = c.accel && !FREQ[m.freq].accel;
   const freq: Freq = accel ? 'acc-biweekly' : m.freq, ppy = FREQ[freq].ppy;
@@ -286,7 +291,7 @@ export function runCombo(m: MortgageInputs, c: Combo) {
 /** Same cash out of your pocket either way: prepay with this combination, or invest the difference. Ending wealth when the unchanged mortgage would have finished. */
 export function compareCombo(m: MortgageInputs, c: Combo, returnPct: number) {
   const loan = loanOf(m);
-  const pay = monthlyEquivalent(m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq), m.freq);
+  const pay = monthlyEquivalent(piPayment(m), m.freq);
   const base = simulate(loan, { freq: 'monthly', payment: pay });
   const extra = c.extraMonthly + (c.accel ? pay / 12 : 0) + pay * (c.raisePct / 100);
   const fast = simulate({ ...loan, balance: Math.max(0, loan.balance - c.lumpNow) }, { freq: 'monthly', payment: pay, extraPerPeriod: c.extraMonthly + (c.accel ? pay / 12 : 0) + pay * (c.raisePct / 100), lumpAnnual: c.lumpYearly || undefined });

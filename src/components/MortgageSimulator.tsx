@@ -56,14 +56,14 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
         <Slider label="Extra every month" value={c.extraMonthly} min={0} max={3000} step={25} onChange={v => put({ extraMonthly: v })} fmt={v => money(v, 0)} hint="Added to each regular payment" />
         <Slider label="Lump sum every year" value={c.lumpYearly} min={0} max={50000} step={500} onChange={v => put({ lumpYearly: v })} fmt={v => money(v, 0)} hint="Bonus or tax refund, paid at each year end" />
         <Slider label="Lump sum today" value={c.lumpNow} min={0} max={Math.max(10000, Math.min(200000, Math.round(m.balance / 2 / 1000) * 1000))} step={1000} onChange={v => put({ lumpNow: v })} fmt={v => money(v, 0)} hint="One time, straight off the balance" />
-        <Slider label="Raise my payment by" value={c.raisePct} min={0} max={50} step={1} onChange={v => put({ raisePct: v })} fmt={v => `${v}%`} hint={`Contract requires ${money(a.requiredPayment, 2)}. ${money(a.basePayment * (1 + c.raisePct / 100), 2)} per ${FREQ[m.freq].label.toLowerCase()} payment`} />
+        <Slider label="Raise my payment by" value={c.raisePct} min={0} max={50} step={1} onChange={v => put({ raisePct: v })} fmt={v => `${v}%`} hint={`Contract requires ${money(a.requiredPayment, 2)} (excluding insurance). ${money(a.basePayment * (1 + c.raisePct / 100), 2)} per ${FREQ[m.freq].label.toLowerCase()} payment`} />
       </div>
       {accelOk && <label className="mt-4 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={c.accel} onChange={e => put({ accel: e.target.checked })} /><span>Switch to accelerated bi-weekly<span className="block text-xs text-slate-500">Half your monthly payment every 2 weeks: one extra monthly payment a year</span></span></label>}
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
-        <span className="self-center text-xs font-semibold text-slate-500">Quick start</span>
-        <Btn variant="secondary" onClick={() => put({ extraMonthly: m.budget })}>My {money(m.budget, 0)} budget</Btn>
-        <Btn variant="secondary" onClick={() => put({ lumpYearly: m.lumpPerYear > 0 ? m.lumpPerYear : Math.round(m.budget * 12 / 500) * 500 })}>My yearly lump sum</Btn>
-        <Btn variant="secondary" onClick={() => put({ extraMonthly: 200, lumpYearly: 2000, accel: accelOk })}>Small mix</Btn>
+        <span className="w-full text-xs font-semibold text-slate-500 sm:w-auto sm:self-center">Quick start</span>
+        <Btn variant="secondary" size="sm" onClick={() => put({ extraMonthly: m.budget })}>My {money(m.budget, 0)} budget</Btn>
+        <Btn variant="secondary" size="sm" onClick={() => put({ lumpYearly: m.lumpPerYear > 0 ? m.lumpPerYear : Math.round(m.budget * 12 / 500) * 500 })}>My yearly lump sum</Btn>
+        <Btn variant="secondary" size="sm" onClick={() => put({ extraMonthly: 200, lumpYearly: 2000, accel: accelOk })}>Small mix</Btn>
       </div>
     </Card>
 
@@ -80,7 +80,7 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
 
     <Card title="Now vs your plan" subtitle="Same mortgage, side by side">
       <div className="-mx-2 overflow-x-auto px-2">
-        <table className="w-full min-w-[22rem] text-sm">
+        <table className="w-full text-[13px] sm:text-sm">
           <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500"><th className="py-2" /><th className="text-right">Current plan</th><th className="text-right">Your plan</th></tr></thead>
           <tbody className="[&_td]:py-2.5 [&_tr]:border-t [&_tr]:border-slate-200">
             {[['Payment', money(a.basePayment, 2), money(sim.payment, 2)], ['Mortgage-free', when(a.base.years), when(sim.res.years)], ['Time left', yrs(a.base.years), yrs(sim.res.years)], ['Interest still to pay', money(a.base.interest, 0), money(sim.res.interest, 0)], ['You put in per year', '—', money(sim.extraPerYear, 0)]].map(([l, x, y]) => (

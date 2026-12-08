@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bar, ComposedChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { money } from '../lib/calc';
-import { FREQ, type Analysis, type MortgageInputs } from '../lib/mortgage';
+import { FREQ, insurancePerPayment, type Analysis, type MortgageInputs } from '../lib/mortgage';
 import { isoDay, parseDay, type Track } from '../lib/mortgageTrack';
 import { fmtDuration } from '../lib/freedom';
 import { Card, ChartTooltip, GRID, HeroRing, btnCls, btnGhost, inputCls } from './ui';
@@ -52,7 +52,7 @@ function EditList<T extends { date: string }>({ items, onChange, field, label, s
   return (
     <ul className="space-y-2">
       {items.map((it, i) => (
-        <li key={i} className="grid grid-cols-[1fr_6.5rem_auto] items-center gap-2">
+        <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_6.5rem_auto] sm:gap-2">
           <input className={inputCls} type="date" value={it.date} aria-label={`${label} date`} onChange={e => put(i, { date: e.target.value } as Partial<T>)} />
           <span className="flex items-center gap-1"><NumCell value={it[field] as unknown as number} label={`${label} ${suffix}`} onChange={n => put(i, { [field]: n } as unknown as Partial<T>)} /><span className="w-3 text-xs text-slate-400">{suffix}</span></span>
           <IconBtn aria-label={`Remove ${label}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><X size={16} /></IconBtn>
@@ -106,8 +106,8 @@ function Backfill({ raw, set, active }: { raw: MortgageInputs; set: (p: Partial<
 function AddRow({ label, placeholder, onAdd, max }: { label: string; placeholder: string; onAdd: (date: string, v: number) => void; max?: string }) {
   const [d, setD] = useState(isoDay(new Date())), [v, setV] = useState('');
   return (
-    <div className="mt-3 grid grid-cols-[1fr_6.5rem_auto] gap-2">
-      <input className={inputCls} type="date" value={d} max={max} onChange={e => setD(e.target.value)} aria-label={`${label}: date`} />
+    <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_auto]">
+      <input className={`${inputCls} col-span-2 sm:col-span-1`} type="date" value={d} max={max} onChange={e => setD(e.target.value)} aria-label={`${label}: date`} />
       <input className={inputCls} inputMode="decimal" placeholder={placeholder} value={v} onChange={e => setV(e.target.value)} aria-label={`${label}: amount`} />
       <Btn variant="secondary" disabled={!v || !d} onClick={() => { onAdd(d, num(v)); setV(''); }}><Plus size={16} />Add</Btn>
     </div>
@@ -129,10 +129,10 @@ function RateCard({ raw, set, t }: { raw: MortgageInputs; set: (p: Partial<Mortg
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-semibold text-slate-500">Your rate today</p><p className="display tabular text-5xl text-slate-900">{t.rate.toFixed(2)}%</p>
           {planned > 0 && <p className="mt-1 text-sm font-semibold text-amber-700">{planned} planned change{planned > 1 ? 's' : ''}, ending at {last.toFixed(2)}%</p>}</div>
-        <div className="min-w-[15rem] flex-1 sm:max-w-sm">
+        <div className="w-full sm:max-w-sm sm:flex-1">
           <p className="mb-1 text-xs font-semibold text-slate-500">Rate changed or will change</p>
-          <div className="grid grid-cols-[1fr_5.5rem_auto] gap-2">
-            <input className={inputCls} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date the rate changes" />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_auto]">
+            <input className={`${inputCls} col-span-2 sm:col-span-1`} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date the rate changes" />
             <input className={inputCls} inputMode="decimal" placeholder="New %" value={rr} onChange={e => setRr(e.target.value)} aria-label="New rate" />
             <Btn variant="primary" disabled={!rr || !rd} onClick={() => { add(rd, num(rr)); setRr(''); }}><Plus size={16} />Set</Btn>
           </div>
@@ -143,12 +143,12 @@ function RateCard({ raw, set, t }: { raw: MortgageInputs; set: (p: Partial<Mortg
       <p className="mb-2 mt-5 text-xs font-semibold text-slate-500">What if the rate moves next month?</p>
       <div className="flex flex-wrap gap-2">
         {[-0.5, -0.25, 0.25, 0.5, 1].map(dl => (
-          <Btn key={dl} variant="secondary" onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{Math.abs(dl).toFixed(2)}%</Btn>
+          <Btn key={dl} variant="secondary" size="sm" onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{Math.abs(dl).toFixed(2)}%</Btn>
         ))}
       </div>
 
       <div className="mt-5 space-y-2">
-        <div className="grid grid-cols-[1fr_6.5rem_auto] items-center gap-2 text-sm"><span className="text-slate-600">{nice(raw.balanceDate)} <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">start</span></span>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)_auto] items-center gap-1.5 text-sm sm:grid-cols-[minmax(0,1fr)_6.5rem_auto] sm:gap-2"><span className="text-slate-600">{nice(raw.balanceDate)} <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">start</span></span>
           <span className="flex items-center gap-1"><NumCell value={raw.ratePct} label="Starting rate" onChange={n => set({ ratePct: n })} /><span className="w-3 text-xs text-slate-400">%</span></span><span className="w-8" /></div>
         <EditList items={raw.rateChanges} field="ratePct" label="rate change" suffix="%" empty="No changes logged yet." onChange={n => set({ rateChanges: n })} />
         {raw.rateChanges.some(c => c.date > today) && <p className="text-xs font-semibold text-amber-700">Dates after today are planned changes.</p>}
@@ -247,6 +247,7 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
     </Card>
   );
 
+  const ins = insurancePerPayment(raw);
   const paidOff = Math.max(0, t.startBalance - t.balance);
   const lifeInterest = t.interestPaid + a.base.interest;
   let cum = 0;
@@ -280,7 +281,7 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
         {origin && <HeroRing pct={((origin - t.balance) / origin) * 100} size={96} stroke={10}><div><p className="tabular text-lg font-semibold leading-none">{Math.round(((origin - t.balance) / origin) * 100)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">owned</p></div></HeroRing>}
       </div>
       <div className="mt-5 grid gap-3 min-[480px]:grid-cols-3">
-        {([['Rate now', `${t.rate.toFixed(2)}%`, raw.variable ? 'variable' : 'fixed'], ['Payment', money(t.payment, 2), `${FREQ[raw.freq].label.toLowerCase()} · required ${money(a.requiredPayment, 2)}${raw.insurancePerMonth > 0 ? ` + ${money(raw.insurancePerMonth, 0)}/mo insurance` : ''}`], ['Time left', yrs(t.amortLeft), 'to pay it off']] as const).map(([l, v, s]) => (
+        {([['Rate now', `${t.rate.toFixed(2)}%`, raw.variable ? 'variable' : 'fixed'], ['Payment', money(t.payment + ins, 2), `${FREQ[raw.freq].label.toLowerCase()} · required ${money(a.requiredPayment + ins, 2)}${ins > 0 ? ` · ${money(ins, 2)} insurance inside` : ''}`], ['Time left', yrs(t.amortLeft), 'to pay it off']] as const).map(([l, v, s]) => (
           <div key={l} className="rounded-xl bg-white/10 px-3.5 py-3"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular text-lg font-semibold">{v}</p><p className="text-xs text-[#b9cbbf]">{s}</p></div>
         ))}
       </div>
@@ -312,12 +313,12 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
           </ResponsiveContainer>
         </div>
       )}
-      {t.insurancePaid > 0.5 && <p className="mt-2 text-sm text-slate-600">Mortgage insurance paid: <b>{money(t.insurancePaid, 0)}</b> over the same period, on top of the amounts above. Total out of pocket: <b>{money(t.interestPaid + t.principalPaid + t.prepaid + t.insurancePaid, 0)}</b>.</p>}
+      {t.insurancePaid > 0.5 && <p className="mt-2 text-sm text-slate-600">Of what you paid, <b>{money(t.insurancePaid, 0)}</b> was mortgage insurance. It is not counted as interest or principal. Total out of pocket: <b>{money(t.interestPaid + t.principalPaid + t.prepaid + t.insurancePaid, 0)}</b>.</p>}
       <p className="mt-2 text-sm text-slate-600">Of every dollar you paid, <b>{t.interestPaid + t.principalPaid + t.prepaid > 0 ? ((t.interestPaid / (t.interestPaid + t.principalPaid + t.prepaid)) * 100).toFixed(0) : 0}¢</b> went to interest.</p>
     </Card>
 
     {t.next && (
-      <Card title="Your next payment" subtitle={`${nice(t.next.date)} · ${money(t.next.payment, 2)} (required ${money(a.requiredPayment, 2)})`}>
+      <Card title="Your next payment" subtitle={`${nice(t.next.date)} · ${money(t.next.payment + ins, 2)} (required ${money(a.requiredPayment + ins, 2)})${ins > 0 ? `, ${money(ins, 2)} is insurance` : ''}`}>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl p-3" style={{ background: '#fbf1d9' }}><p className="text-xs font-semibold text-amber-900/70">Interest</p><p className="display tabular text-2xl text-amber-950">{money(t.next.interest, 2)}</p><p className="text-xs text-amber-900/70">{share.toFixed(0)}% of the payment</p></div>
           <div className="rounded-xl p-3" style={{ background: '#e1efe6' }}><p className="text-xs font-semibold text-emerald-900/70">Principal</p><p className="display tabular text-2xl text-emerald-950">{money(t.next.principal, 2)}</p><p className="text-xs text-emerald-900/70">{(100 - share).toFixed(0)}% reduces what you owe</p></div>
@@ -331,7 +332,7 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
         <ul className="divide-y divide-slate-200">
           {shown.map((r, i) => (
             <li key={i} className="py-3">
-              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-slate-500">{r.kind === 'payment' && <><b className="mr-2 text-slate-900">paid {money(r.interest + Math.max(0, r.principal), 2)}</b><span className="mr-3">(required {money(r.required ?? 0, 2)})</span></>}owe {money(r.balance, 0)}</span></div>
+              <div className="flex items-start justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-right text-slate-500">{r.kind === 'payment' ? <><b className="block text-slate-900">paid {money(r.interest + Math.max(0, r.principal) + ins, 2)}</b><span className="block text-xs">required {money((r.required ?? 0) + ins, 2)}</span></> : <>owe {money(r.balance, 0)}</>}</span></div>
               {r.kind === 'payment' ? (<>
                 <div className="mt-1.5"><Split interest={r.interest} principal={r.principal - (r.above ?? 0)} extra={r.above ?? 0} /></div>
                 <p className="mt-1 flex justify-between text-xs"><span className="tabular text-amber-800">interest {money(r.interest, 2)}</span><span className="tabular text-emerald-800">principal {money(r.principal - (r.above ?? 0), 2)}{(r.above ?? 0) > 0.005 && <span className="text-sky-700"> + extra {money(r.above ?? 0, 2)}</span>}</span></p>

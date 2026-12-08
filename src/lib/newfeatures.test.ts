@@ -125,12 +125,12 @@ describe('mortgage payment rules', () => {
 });
 
 describe('mortgage insurance', () => {
-  it('is a monthly cost on top that never touches principal or interest', () => {
-    const base = { ...MD, balance: 400000, ratePct: 5, amortYears: 25, freq: 'monthly' as const, payment: 2400, balanceDate: '2026-06-01', nextPayment: '2026-07-01' };
-    const a = trackLoan({ ...base, insurancePerMonth: 0 } as any, new Date('2026-12-07'));
-    const b = trackLoan({ ...base, insurancePerMonth: 100 } as any, new Date('2026-12-07'));
-    expect(b.interestPaid).toBeCloseTo(a.interestPaid, 6);
-    expect(b.principalPaid).toBeCloseTo(a.principalPaid, 6);
-    expect(b.insurancePaid).toBeGreaterThan(550); expect(b.insurancePaid).toBeLessThan(650);
+  it('is taken out of the payment before it is split into interest and principal', () => {
+    const base = { ...MD, balance: 400000, ratePct: 5, amortYears: 25, freq: 'monthly' as const, balanceDate: '2026-06-01', nextPayment: '2026-07-01' };
+    const plain = trackLoan({ ...base, payment: 2400, insurancePerMonth: 0 } as any, new Date('2026-12-07'));
+    const withIns = trackLoan({ ...base, payment: 2500, insurancePerMonth: 100 } as any, new Date('2026-12-07'));
+    expect(withIns.interestPaid).toBeCloseTo(plain.interestPaid, 6);
+    expect(withIns.principalPaid).toBeCloseTo(plain.principalPaid, 6);
+    expect(withIns.insurancePaid).toBeGreaterThan(550); expect(withIns.insurancePaid).toBeLessThan(650);
   });
 });

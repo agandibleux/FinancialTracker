@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CalendarCheck, ChevronDown, Pencil, Percent, PiggyBank, Trophy, Wallet } from 'lucide-react';
 import { money } from '../lib/calc';
-import { FREQ, MORTGAGE_DEFAULTS, analyse, effectiveReturn, regularPayment, type Analysis, loadMortgage, termLeft, breakEven, prepayVsInvest, renewalStress, suggestSplit, type Freq, type MortgageInputs } from '../lib/mortgage';
+import { FREQ, MORTGAGE_DEFAULTS, analyse, effectiveReturn, insurancePerPayment, piPayment, regularPayment, type Analysis, loadMortgage, termLeft, breakEven, prepayVsInvest, renewalStress, suggestSplit, type Freq, type MortgageInputs } from '../lib/mortgage';
 import { addMonths, baseline, fmtDuration } from '../lib/freedom';
 import { ACCOUNT_META, isInvested } from '../lib/types';
 import { useKv } from '../lib/kvStore';
@@ -67,11 +67,11 @@ function NumField({ label, value, onChange, step = 1, suffix, hint }: { label: s
   const [text, setText] = useState<string | null>(null);
   return (
     <label className="block text-sm"><span className="font-medium text-slate-700">{label}</span>
-      <span className="mt-1 flex items-center gap-2">
-        <TextField inputMode="decimal" step={step} placeholder="0" value={text ?? (value || '')}
+      <span className="relative mt-1 block">
+        <TextField inputMode="decimal" step={step} placeholder="0" className="[&_input]:pr-9" value={text ?? (value || '')}
           onFocus={() => setText(value ? String(value) : '')} onBlur={() => setText(null)}
           onChange={e => { const t = e.target.value.replace(',', '.'); if (/^\d*\.?\d*$/.test(t)) { setText(t); onChange(parseFloat(t) || 0); } }} />
-        {suffix && <span className="w-5 shrink-0 text-slate-500">{suffix}</span>}
+        {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">{suffix}</span>}
       </span>
       {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
     </label>
@@ -102,10 +102,10 @@ function TimeLeft({ label, years, onYears, hint, date, onDate }: { label: string
   const months = Math.round(years * 12);
   return (
     <div className="block text-sm">
-      <div className="flex items-center justify-between gap-2"><span className="font-medium text-slate-700">{label}</span><Seg value={unit} onChange={pick} options={modes} /></div>
+      <div className="flex flex-col gap-1.5 min-[460px]:flex-row min-[460px]:items-center min-[460px]:justify-between"><span className="font-medium text-slate-700">{label}</span><Seg value={unit} onChange={pick} options={modes} /></div>
       <div className="mt-1">
         {unit === 'date'
-          ? <input className={inputCls} type="date" value={date ?? ''} onChange={e => onDate?.(e.target.value)} />
+          ? <input className={`${inputCls} h-11`} type="date" value={date ?? ''} onChange={e => onDate?.(e.target.value)} />
           : <NumField key={unit} label="" value={unit === 'months' ? months : +years.toFixed(2)} onChange={n => onYears(unit === 'months' ? n / 12 : n)} step={unit === 'months' ? 1 : 0.5} suffix={unit === 'months' ? 'mo' : 'yrs'} />}
       </div>
       <span className="mt-1 block text-xs text-slate-500">{years > 0 ? `= ${yrs(years)}. ` : ''}{hint}</span>
@@ -250,8 +250,8 @@ export default function Mortgage() {
         <TimeLeft label="Time left to pay it off" years={raw.amortYears} onYears={y => set({ amortYears: y })} hint="Your remaining amortization." />
         <TimeLeft label="Time left in this term" years={termLeft(raw)} onYears={y => set({ termYears: y, renewalDate: '' })} date={raw.renewalDate} onDate={d => set({ renewalDate: d })} hint="Until you renew." />
         <Sel label="How often you pay" value={raw.freq} onChange={v => set({ freq: v as Freq })} options={(Object.keys(FREQ) as Freq[]).map(f => [f, FREQ[f].label])} />
-        <NumField label="Your payment" value={raw.payment} onChange={v => set({ payment: v })} step={10} suffix="$" hint={`Principal and interest. Your contract requires ${money(regularPayment(raw.balance, raw.ratePct, raw.variable, raw.amortYears, raw.freq), 2)} ${FREQ[raw.freq].label.toLowerCase()}; anything above goes to principal. Leave empty to use it.`} />
-        <NumField label="Mortgage insurance, per month" value={raw.insurancePerMonth} onChange={v => set({ insurancePerMonth: v })} step={5} suffix="$" hint="Your premium if you pay it monthly. A cost on top: not principal or interest." />
+        <NumField label="Your payment" value={raw.payment} onChange={v => set({ payment: v })} step={10} suffix="$" hint={`What you pay each time, insurance included. The contract requires ${money(regularPayment(raw.balance, raw.ratePct, raw.variable, raw.amortYears, raw.freq) + insurancePerPayment(raw), 2)} ${FREQ[raw.freq].label.toLowerCase()}; anything above goes to principal. Leave empty to use it.`} />
+        <NumField label="Insurance inside my payment, per month" value={raw.insurancePerMonth} onChange={v => set({ insurancePerMonth: v })} step={5} suffix="$" hint="Mortgage insurance already included in your payment. It is taken out before the rest is split into interest and principal." />
         <NumField label="Extra I can add per month" value={raw.budget} onChange={v => set({ budget: v })} step={50} suffix="$" />
         <NumField label="Rate I expect at renewal" value={raw.renewalPct} onChange={v => set({ renewalPct: v })} step={0.01} suffix="%" hint="Use today's rate if unsure." />
       </div>
@@ -314,6 +314,7 @@ export default function Mortgage() {
   const done = addMonths(new Date(), Math.round(a.base.years * 12));
   const bestDone = best ? addMonths(new Date(), Math.round(best.years * 12)) : null;
   const interestPaidSoFar = t.active ? t.interestPaid : 0, interestTotal = interestPaidSoFar + a.base.interest;
+  const ins = insurancePerPayment(m), payTotal = a.basePayment + ins, reqTotal = a.requiredPayment + ins;
   const paidPct = m.originalPrincipal > m.balance ? ((m.originalPrincipal - m.balance) / m.originalPrincipal) * 100 : null;
 
   return (
@@ -323,7 +324,7 @@ export default function Mortgage() {
       {open ? form : (
         <button type="button" onClick={() => setEditing(true)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-slate-300/60 bg-[var(--card)] px-4 py-3 text-left">
           <span className="min-w-0 text-sm"><b className="tabular text-slate-900">{money(m.balance, 0)}</b> at <b className="tabular text-slate-900">{m.ratePct.toFixed(2)}%</b> {m.variable ? 'variable' : 'fixed'}
-            <span className="block truncate text-xs text-slate-500">{yrs(m.amortYears)} left · term ends in {yrs(Math.min(termLeft(m), m.amortYears))} · {FREQ[m.freq].label.toLowerCase()} payment {money(a.basePayment, 0)} (required {money(a.requiredPayment, 0)}){m.insurancePerMonth > 0 ? ` + ${money(m.insurancePerMonth, 0)} insurance` : ''}</span></span>
+            <span className="block truncate text-xs text-slate-500">{yrs(m.amortYears)} left · term ends in {yrs(Math.min(termLeft(m), m.amortYears))} · {FREQ[m.freq].label.toLowerCase()} payment {money(payTotal, 0)} (required {money(reqTotal, 0)}){ins > 0 ? `, ${money(ins, 0)} is insurance` : ''}</span></span>
           <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-indigo-700"><Pencil size={14} />Edit</span>
         </button>
       )}
@@ -343,13 +344,14 @@ export default function Mortgage() {
           )}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 xl:grid-cols-4">
-          {([['Your payment', money(a.basePayment, 0), Wallet, `${FREQ[m.freq].label.toLowerCase()} · required ${money(a.requiredPayment, 0)}${a.extraNow > 0.5 ? `, +${money(a.extraNow, 0)} extra to principal` : ''}${m.insurancePerMonth > 0 ? ` · +${money(m.insurancePerMonth, 0)}/mo insurance` : ''}`], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Total interest, all', money(interestTotal, 0), Percent, interestPaidSoFar > 0 ? `${money(interestPaidSoFar, 0)} paid + ${money(a.base.interest, 0)} to come` : 'all of it still to come'], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
+          {([['Your payment', money(payTotal, 0), Wallet, `${FREQ[m.freq].label.toLowerCase()} · required ${money(reqTotal, 0)}`], ['Interest still to pay', money(a.base.interest, 0), Percent, `${((a.base.interest / m.balance) * 100).toFixed(0)}% of what you owe`], ['Total interest, all', money(interestTotal, 0), Percent, interestPaidSoFar > 0 ? `${money(interestPaidSoFar, 0)} paid + ${money(a.base.interest, 0)} to come` : 'all of it still to come'], ['Suggested plan saves', best ? money(best.interestSaved, 0) : '—', Trophy, best ? `${yrs(best.yearsSaved)} sooner` : 'add extra money']] as const).map(([l, v, I, sub]) => (
             <div key={l} className="flex items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 sm:px-3.5 sm:py-3">
               <I size={18} className="hidden shrink-0 text-[#e3a21a] sm:block" />
               <div className="min-w-0"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular truncate text-base font-semibold sm:text-lg">{v}</p><p className="line-clamp-2 text-xs text-[#b9cbbf]">{sub}</p></div>
             </div>
           ))}
         </div>
+        {(a.extraNow > 0.5 || ins > 0) && <p className="mt-3 text-xs leading-relaxed text-[#b9cbbf]">{a.extraNow > 0.5 && <>Of your payment, {money(a.extraNow, 0)} is above the required amount and goes straight to principal. </>}{ins > 0 && <>{money(ins, 0)} of it is mortgage insurance, not interest or principal.</>}</p>}
       </section>
 
       {impact.diff && <ImpactCard diff={impact.diff} reset={impact.reset} />}
@@ -457,7 +459,7 @@ export default function Mortgage() {
       {tab === 'renewal' && (
         <Card title="If rates are different at renewal" subtitle={`Your term ends in ${yrs(Math.min(termLeft(m), m.amortYears))}. You assumed ${m.renewalPct.toFixed(2)}%.`}>
           <div className="-mx-2 overflow-x-auto px-2">
-            <table className="w-full min-w-[26rem] text-sm">
+            <table className="w-full text-[13px] sm:text-sm">
               <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500"><th className="py-2">Renewal rate</th><th className="text-right">New payment</th><th className="text-right">Free in</th><th className="text-right">Extra interest</th></tr></thead>
               <tbody>
                 {stress.map((s, i) => (

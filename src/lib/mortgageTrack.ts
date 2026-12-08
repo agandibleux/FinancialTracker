@@ -1,4 +1,4 @@
-import { FREQ, periodRate, regularPayment, type Freq, type MortgageInputs } from './mortgage';
+import { FREQ, insurancePerPayment, periodRate, piPayment, regularPayment, type Freq, type MortgageInputs } from './mortgage';
 
 const DAY = 86400000, YEAR = 365.2425 * DAY;
 export const parseDay = (s: string): Date | null => { if (!s) return null; const d = new Date(`${s}T00:00:00`); return Number.isNaN(d.getTime()) ? null : d; };
@@ -37,14 +37,15 @@ export interface Track {
 /** Rolls the balance on `balanceDate` forward to `today`: each payment pays that period's interest first, the rest is principal. */
 export function track(m: MortgageInputs, today = new Date()): Track {
   const d0 = parseDay(m.balanceDate), anchor = parseDay(m.nextPayment);
-  const empty: Track = { active: false, rows: [], startBalance: m.balance, balance: m.balance, rate: m.ratePct, payment: m.payment, amortLeft: m.amortYears, insurancePaid: 0, interestPaid: 0, principalPaid: 0, prepaid: 0, abovePaid: 0, paymentsMade: 0, adjusted: 0, next: null, belowInterest: false };
+  const empty: Track = { active: false, rows: [], startBalance: m.balance, balance: m.balance, rate: m.ratePct, payment: piPayment(m), amortLeft: m.amortYears, insurancePaid: 0, interestPaid: 0, principalPaid: 0, prepaid: 0, abovePaid: 0, paymentsMade: 0, adjusted: 0, next: null, belowInterest: false };
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (!d0 || !anchor || m.balance <= 0 || d0 > end) return empty;
 
   const ppy = FREQ[m.freq].ppy;
   const changes = [...m.rateChanges].filter(c => parseDay(c.date)).sort((a, b) => a.date.localeCompare(b.date));
   const rateAt = (d: Date) => { let r = m.ratePct; for (const c of changes) if (parseDay(c.date)! <= d) r = c.ratePct; return r; };
-  let payment = m.payment > 0 ? m.payment : regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
+  const insPer = insurancePerPayment(m);
+  let payment = piPayment(m);
 
   type Ev = { t: number; kind: 'payment' | 'prepay' | 'paychange' | 'checkpoint'; amount: number; date: Date };
   const valid = (date: string) => { const d = parseDay(date); return d && d > d0 && d <= end ? d : null; };
@@ -71,7 +72,7 @@ export function track(m: MortgageInputs, today = new Date()): Track {
   let bal = m.balance, lastRate = rateAt(d0), interestPaid = 0, principalPaid = 0, prepaid = 0, made = 0, below = false, adjusted = 0;
   const rows: TrackRow[] = [];
   for (const e of evs) {
-    if (e.kind === 'paychange') { payment = e.amount; continue; }
+    if (e.kind === 'paychange') { payment = Math.max(0, e.amount - insPer); continue; }
     if (e.kind === 'checkpoint') {
       accrue(e.date, bal);
       const diff = e.amount - bal; adjusted += diff; bal = e.amount;
@@ -118,5 +119,5 @@ export function effectiveInputs(m: MortgageInputs, today = new Date()): Mortgage
   const t = track(m, today);
   if (!t.active) return m;
   const elapsed = (today.getTime() - (parseDay(m.balanceDate)?.getTime() ?? today.getTime())) / YEAR;
-  return { ...m, balance: t.balance, ratePct: t.rate, amortYears: t.amortLeft, payment: t.payment, termYears: Math.max(0.01, m.termYears - elapsed), renewalPct: m.renewalPct === m.ratePct ? t.rate : m.renewalPct };
+  return { ...m, balance: t.balance, ratePct: t.rate, amortYears: t.amortLeft, payment: t.payment + insurancePerPayment(m), termYears: Math.max(0.01, m.termYears - elapsed), renewalPct: m.renewalPct === m.ratePct ? t.rate : m.renewalPct };
 }
