@@ -27,17 +27,17 @@ export function paymentDates(anchor: Date, freq: Freq, from: Date, to: Date): Da
   return out.sort((a, b) => a.getTime() - b.getTime());
 }
 
-export interface TrackRow { date: string; kind: 'payment' | 'prepay' | 'adjust'; rate: number; payment: number; interest: number; principal: number; extra: number; balance: number; /** statement correction (+/−) */ adjust?: number }
+export interface TrackRow { date: string; kind: 'payment' | 'prepay' | 'adjust'; rate: number; payment: number; interest: number; principal: number; extra: number; balance: number; /** statement correction (+/−) */ adjust?: number; /** what the contract asks for this period */ required?: number; /** money paid above that: all of it goes to principal */ above?: number; /** the payment had to go up to cover a higher interest charge */ raised?: boolean }
 export interface Track {
   active: boolean; rows: TrackRow[]; startBalance: number; balance: number; rate: number; payment: number; amortLeft: number;
-  interestPaid: number; principalPaid: number; prepaid: number; paymentsMade: number; adjusted: number;
-  next: { date: string; payment: number; interest: number; principal: number } | null; belowInterest: boolean;
+  insurancePaid: number; interestPaid: number; principalPaid: number; prepaid: number; /** paid above the required payment, all principal */ abovePaid: number; paymentsMade: number; adjusted: number;
+  next: { date: string; payment: number; interest: number; principal: number; above: number } | null; belowInterest: boolean;
 }
 
 /** Rolls the balance on `balanceDate` forward to `today`: each payment pays that period's interest first, the rest is principal. */
 export function track(m: MortgageInputs, today = new Date()): Track {
   const d0 = parseDay(m.balanceDate), anchor = parseDay(m.nextPayment);
-  const empty: Track = { active: false, rows: [], startBalance: m.balance, balance: m.balance, rate: m.ratePct, payment: m.payment, amortLeft: m.amortYears, interestPaid: 0, principalPaid: 0, prepaid: 0, paymentsMade: 0, adjusted: 0, next: null, belowInterest: false };
+  const empty: Track = { active: false, rows: [], startBalance: m.balance, balance: m.balance, rate: m.ratePct, payment: m.payment, amortLeft: m.amortYears, insurancePaid: 0, interestPaid: 0, principalPaid: 0, prepaid: 0, abovePaid: 0, paymentsMade: 0, adjusted: 0, next: null, belowInterest: false };
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (!d0 || !anchor || m.balance <= 0 || d0 > end) return empty;
 
@@ -66,6 +66,8 @@ export function track(m: MortgageInputs, today = new Date()): Track {
     accr += balNow * periodRate(rateAt(to), m.variable, ppy) * Math.min(1, days(segStart, to) / full);
     segStart = to;
   };
+  let required = regularPayment(m.balance, rateAt(d0), m.variable, m.amortYears, m.freq), abovePaid = 0;
+  const amortLeftAt = (d: Date) => Math.max(1 / 12, m.amortYears - (d.getTime() - d0.getTime()) / YEAR);
   let bal = m.balance, lastRate = rateAt(d0), interestPaid = 0, principalPaid = 0, prepaid = 0, made = 0, below = false, adjusted = 0;
   const rows: TrackRow[] = [];
   for (const e of evs) {
@@ -84,22 +86,30 @@ export function track(m: MortgageInputs, today = new Date()): Track {
       continue;
     }
     const r = rateAt(e.date);
-    if (r !== lastRate && m.paymentFollowsRate) payment = regularPayment(bal, r, m.variable, Math.max(1 / 12, m.amortYears - (e.date.getTime() - d0.getTime()) / YEAR), m.freq);
+    // the contract payment is worked out from balance, rate and time left; it is re-set only when the rate moves
+    if (r !== lastRate) { required = regularPayment(bal, r, m.variable, amortLeftAt(e.date), m.freq); if (m.paymentFollowsRate) payment = required; }
     lastRate = r;
     accrue(e.date, bal);
-    const interest = accr, due = bal + interest, pay = Math.min(due, payment);
+    const interest = accr;
     accr = 0; pi++;
-    if (payment < interest - 0.005) below = true;
-    bal = due - pay; interestPaid += interest; principalPaid += pay - interest; made++;
-    rows.push({ date: isoDay(e.date), kind: 'payment', rate: r, payment: pay, interest, principal: pay - interest, extra: 0, balance: bal });
+    // a higher rate takes more of what you pay; if the payment cannot even cover the interest, it goes up
+    let raised = false;
+    if (payment < interest - 0.005) { payment = Math.max(required, interest); raised = true; below = true; }
+    const due = bal + interest, pay = Math.min(due, payment);
+    const above = payment > required ? Math.max(0, pay - Math.max(required, interest)) : 0;
+    bal = due - pay; interestPaid += interest; principalPaid += pay - interest; abovePaid += above; made++;
+    rows.push({ date: isoDay(e.date), kind: 'payment', rate: r, payment: pay, interest, principal: pay - interest, extra: 0, balance: bal, required, above, raised });
   }
   const rate = rateAt(end);
   const nextDate = paymentDates(anchor, m.freq, end, new Date(end.getTime() + 40 * DAY))[0];
-  const nInt = bal * periodRate(rate, m.variable, ppy), nPay = Math.min(bal + nInt, payment);
+  const nInt = bal * periodRate(rate, m.variable, ppy);
+  const nReq = rate !== lastRate ? regularPayment(bal, rate, m.variable, amortLeftAt(end), m.freq) : required;
+  if (payment < nInt - 0.005) { payment = Math.max(nReq, nInt); below = true; }
+  const nPay = Math.min(bal + nInt, payment), nAbove = payment > nReq ? Math.max(0, nPay - Math.max(nReq, nInt)) : 0;
   return {
     active: true, rows, startBalance: m.balance, balance: Math.max(0, bal), rate, payment, amortLeft: Math.max(0, m.amortYears - (end.getTime() - d0.getTime()) / YEAR),
-    interestPaid, principalPaid, prepaid, paymentsMade: made, adjusted,
-    next: nextDate && bal > 0.005 ? { date: isoDay(nextDate), payment: nPay, interest: nInt, principal: nPay - nInt } : null, belowInterest: below || payment < nInt - 0.005,
+    insurancePaid: Math.max(0, (m.insurancePerMonth || 0) * ((end.getTime() - d0.getTime()) / YEAR) * 12), interestPaid, principalPaid, prepaid, abovePaid, paymentsMade: made, adjusted,
+    next: nextDate && bal > 0.005 ? { date: isoDay(nextDate), payment: nPay, interest: nInt, principal: nPay - nInt, above: nAbove } : null, belowInterest: below,
   };
 }
 

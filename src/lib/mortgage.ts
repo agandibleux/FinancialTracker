@@ -24,12 +24,13 @@ export interface MortgageInputs {
   /** true if your lender re-sets the payment when the rate changes */ paymentFollowsRate: boolean;
   /** the regular payment became `amount` on `date` */ paymentChanges: { date: string; amount: number }[];
   /** balance on a lender statement: tracking is matched to it from that date, history is kept */ checkpoints: { date: string; balance: number }[];
+  /** mortgage insurance premium you pay each month: a cost on top, never principal or interest */ insurancePerMonth: number;
 }
 export const MORTGAGE_DEFAULTS: MortgageInputs = {
   balance: 0, ratePct: 4.5, variable: false, amortYears: 25, termYears: 5, renewalPct: 4.5,
   freq: 'monthly', payment: 0, originalPrincipal: 0, privilegePct: 15, budget: 500, investReturn: 6,
   renewalDate: '', lumpPerYear: 0, penalty: 'unknown', registeredRoom: 0, taxRate: 35, risk: 'medium', debts: [],
-  balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentFollowsRate: false, paymentChanges: [], checkpoints: [],
+  balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentFollowsRate: false, paymentChanges: [], checkpoints: [], insurancePerMonth: 0,
 };
 
 /** Years until the term ends: from the renewal date when given, else the number typed in. */
@@ -104,6 +105,7 @@ export function simulate(loan: Loan, plan: Plan, maxYears = 60): Result {
     while (fi < fut.length && fut[fi].afterYears <= (p - 1) / ppy + 1e-9) {
       rate = fut[fi].ratePct; i = periodRate(rate, loan.variable, ppy); fi++;
       if (loan.followsRate) pay = regularPayment(bal, rate, loan.variable, Math.max(1 / 12, loan.amortYears - (p - 1) / ppy), plan.freq);
+      else if (pay < bal * i - 0.005) pay = regularPayment(bal, rate, loan.variable, Math.max(1 / 12, loan.amortYears - (p - 1) / ppy), plan.freq); // the payment cannot cover the new interest, so it goes up
     }
     if (p === termP + 1 && loan.renewalPct !== loan.ratePct) {
       rate = loan.renewalPct; i = periodRate(rate, loan.variable, ppy);

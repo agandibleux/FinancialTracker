@@ -96,3 +96,41 @@ describe('mortgage tracking interest', () => {
     expect(high.principal - low.principal).toBeCloseTo(600, 6);
   });
 });
+
+describe('mortgage payment rules', () => {
+  const base = { ...MD, balance: 400000, ratePct: 5, amortYears: 25, freq: 'monthly' as const, balanceDate: '2026-06-01', nextPayment: '2026-07-01', paymentFollowsRate: false };
+  const T = new Date('2026-12-07');
+  it('treats everything above the required payment as principal', () => {
+    const t = trackLoan({ ...base, payment: 3000 } as any, T);
+    const r = t.rows.find(x => x.kind === 'payment')!;
+    expect(r.above!).toBeGreaterThan(500);
+    expect(r.interest + r.principal).toBeCloseTo(3000, 6);
+    expect(r.principal - r.above!).toBeCloseTo(r.required! - r.interest, 4);
+  });
+  it('a rate rise moves money from principal to interest while the payment still covers it', () => {
+    const t = trackLoan({ ...base, payment: 2600, rateChanges: [{ date: '2026-09-01', ratePct: 6 }] } as any, T);
+    const pays = t.rows.filter(x => x.kind === 'payment');
+    const before = pays[0], after = pays[pays.length - 1];
+    expect(after.interest).toBeGreaterThan(before.interest);
+    expect(after.payment).toBeCloseTo(before.payment, 6);
+    expect(after.raised).toBeFalsy();
+  });
+  it('raises the payment when it can no longer cover the interest', () => {
+    const t = trackLoan({ ...base, payment: 2100, rateChanges: [{ date: '2026-09-01', ratePct: 9 }] } as any, T);
+    const pays = t.rows.filter(x => x.kind === 'payment');
+    expect(pays.some(x => x.raised)).toBe(true);
+    expect(pays.every(x => x.principal >= 0)).toBe(true);
+    expect(t.payment).toBeGreaterThan(2100);
+  });
+});
+
+describe('mortgage insurance', () => {
+  it('is a monthly cost on top that never touches principal or interest', () => {
+    const base = { ...MD, balance: 400000, ratePct: 5, amortYears: 25, freq: 'monthly' as const, payment: 2400, balanceDate: '2026-06-01', nextPayment: '2026-07-01' };
+    const a = trackLoan({ ...base, insurancePerMonth: 0 } as any, new Date('2026-12-07'));
+    const b = trackLoan({ ...base, insurancePerMonth: 100 } as any, new Date('2026-12-07'));
+    expect(b.interestPaid).toBeCloseTo(a.interestPaid, 6);
+    expect(b.principalPaid).toBeCloseTo(a.principalPaid, 6);
+    expect(b.insurancePaid).toBeGreaterThan(550); expect(b.insurancePaid).toBeLessThan(650);
+  });
+});

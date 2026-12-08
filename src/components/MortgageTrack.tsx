@@ -261,7 +261,7 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
       const k = byYear ? r.date.slice(0, 4) : r.date.slice(0, 7);
       const name = byYear ? k : new Date(`${k}-01T00:00:00`).toLocaleDateString('en-CA', { month: 'short', year: '2-digit' });
       const x = g.get(k) ?? { name, Interest: 0, Principal: 0, Extra: 0 };
-      x.Interest += r.interest; x.Principal += Math.max(0, r.principal); x.Extra += r.extra; g.set(k, x);
+      x.Interest += r.interest; x.Principal += Math.max(0, r.principal - (r.above ?? 0)); x.Extra += r.extra + (r.above ?? 0); g.set(k, x);
     }
     return [...g.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([, v]) => ({ ...v, Interest: Math.round(v.Interest), Principal: Math.round(v.Principal), Extra: Math.round(v.Extra), Total: Math.round(v.Interest + v.Principal + v.Extra) }));
   })();
@@ -280,13 +280,13 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
         {origin && <HeroRing pct={((origin - t.balance) / origin) * 100} size={96} stroke={10}><div><p className="tabular text-lg font-semibold leading-none">{Math.round(((origin - t.balance) / origin) * 100)}%</p><p className="mt-1 text-xs text-[#b9cbbf]">owned</p></div></HeroRing>}
       </div>
       <div className="mt-5 grid gap-3 min-[480px]:grid-cols-3">
-        {([['Rate now', `${t.rate.toFixed(2)}%`, raw.variable ? 'variable' : 'fixed'], ['Payment', money(t.payment, 2), FREQ[raw.freq].label.toLowerCase()], ['Time left', yrs(t.amortLeft), 'to pay it off']] as const).map(([l, v, s]) => (
+        {([['Rate now', `${t.rate.toFixed(2)}%`, raw.variable ? 'variable' : 'fixed'], ['Payment', money(t.payment, 2), `${FREQ[raw.freq].label.toLowerCase()} · required ${money(a.requiredPayment, 2)}${raw.insurancePerMonth > 0 ? ` + ${money(raw.insurancePerMonth, 0)}/mo insurance` : ''}`], ['Time left', yrs(t.amortLeft), 'to pay it off']] as const).map(([l, v, s]) => (
           <div key={l} className="rounded-xl bg-white/10 px-3.5 py-3"><p className="text-xs text-[#b9cbbf]">{l}</p><p className="tabular text-lg font-semibold">{v}</p><p className="text-xs text-[#b9cbbf]">{s}</p></div>
         ))}
       </div>
     </section>
 
-    {t.belowInterest && <p className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b>!</b><span><b>Your payment no longer covers the interest.</b> The balance can grow. Ask your lender to raise the payment, or turn on "my payment follows the rate" if that is how your mortgage works.</span></p>}
+    {t.belowInterest && <p className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><b>!</b><span><b>Your payment went up.</b> After a rate increase it no longer covered the interest, so it was raised to the amount your lender needs. Anything you pay above the required amount goes to principal.</span></p>}
 
     <RateCard raw={raw} set={set} t={t} />
     <RateChart raw={raw} t={t} />
@@ -294,11 +294,11 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
 
     <Card title="Where your money went" subtitle={`${t.paymentsMade} payment${t.paymentsMade === 1 ? '' : 's'} since ${nice(raw.balanceDate)}. The line is the total paid each ${byYear ? 'year' : 'month'}.`}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {([['Interest paid', t.interestPaid, INT], ['Principal paid', t.principalPaid, PRIN], ['Extra payments', t.prepaid, EXTRA], ['Total paid', t.interestPaid + t.principalPaid + t.prepaid, '#10281f']] as const).map(([l, v, c]) => (
+        {([['Interest paid', t.interestPaid, INT], ['Principal paid (required)', t.principalPaid - t.abovePaid, PRIN], ['Extra, all to principal', t.prepaid + t.abovePaid, EXTRA], ['Total paid', t.interestPaid + t.principalPaid + t.prepaid, '#10281f']] as const).map(([l, v, c]) => (
           <div key={l} className="rounded-xl border border-slate-300/60 p-3"><p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><i className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</p><p className="display tabular mt-1 text-2xl text-slate-900">{money(v, 0)}</p></div>
         ))}
       </div>
-      <div className="mt-4"><Split interest={t.interestPaid} principal={t.principalPaid} extra={t.prepaid} big /><Legend3 extra={t.prepaid > 0} /></div>
+      <div className="mt-4"><Split interest={t.interestPaid} principal={t.principalPaid - t.abovePaid} extra={t.prepaid + t.abovePaid} big /><Legend3 extra={t.prepaid + t.abovePaid > 0} /></div>
       {actual.length > 1 && (
         <div className="mt-4 h-56">
           <ResponsiveContainer>
@@ -312,16 +312,17 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
           </ResponsiveContainer>
         </div>
       )}
+      {t.insurancePaid > 0.5 && <p className="mt-2 text-sm text-slate-600">Mortgage insurance paid: <b>{money(t.insurancePaid, 0)}</b> over the same period, on top of the amounts above. Total out of pocket: <b>{money(t.interestPaid + t.principalPaid + t.prepaid + t.insurancePaid, 0)}</b>.</p>}
       <p className="mt-2 text-sm text-slate-600">Of every dollar you paid, <b>{t.interestPaid + t.principalPaid + t.prepaid > 0 ? ((t.interestPaid / (t.interestPaid + t.principalPaid + t.prepaid)) * 100).toFixed(0) : 0}¢</b> went to interest.</p>
     </Card>
 
     {t.next && (
-      <Card title="Your next payment" subtitle={`${nice(t.next.date)} · ${money(t.next.payment, 2)}`}>
+      <Card title="Your next payment" subtitle={`${nice(t.next.date)} · ${money(t.next.payment, 2)} (required ${money(a.requiredPayment, 2)})`}>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl p-3" style={{ background: '#fbf1d9' }}><p className="text-xs font-semibold text-amber-900/70">Interest</p><p className="display tabular text-2xl text-amber-950">{money(t.next.interest, 2)}</p><p className="text-xs text-amber-900/70">{share.toFixed(0)}% of the payment</p></div>
           <div className="rounded-xl p-3" style={{ background: '#e1efe6' }}><p className="text-xs font-semibold text-emerald-900/70">Principal</p><p className="display tabular text-2xl text-emerald-950">{money(t.next.principal, 2)}</p><p className="text-xs text-emerald-900/70">{(100 - share).toFixed(0)}% reduces what you owe</p></div>
         </div>
-        <div className="mt-3"><Split interest={t.next.interest} principal={t.next.principal} big /></div>
+        <div className="mt-3"><Split interest={t.next.interest} principal={t.next.principal - t.next.above} extra={t.next.above} big /></div>
       </Card>
     )}
 
@@ -330,10 +331,11 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
         <ul className="divide-y divide-slate-200">
           {shown.map((r, i) => (
             <li key={i} className="py-3">
-              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-slate-500">{r.kind === 'payment' && <b className="mr-3 text-slate-900">paid {money(r.interest + Math.max(0, r.principal), 2)}</b>}owe {money(r.balance, 0)}</span></div>
+              <div className="flex items-baseline justify-between gap-3 text-sm"><b className="text-slate-900">{nice(r.date)}{r.kind === 'prepay' && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">extra payment</span>}{r.kind === 'adjust' && <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">statement</span>}</b><span className="tabular text-slate-500">{r.kind === 'payment' && <><b className="mr-2 text-slate-900">paid {money(r.interest + Math.max(0, r.principal), 2)}</b><span className="mr-3">(required {money(r.required ?? 0, 2)})</span></>}owe {money(r.balance, 0)}</span></div>
               {r.kind === 'payment' ? (<>
-                <div className="mt-1.5"><Split interest={r.interest} principal={r.principal} /></div>
-                <p className="mt-1 flex justify-between text-xs"><span className="tabular text-amber-800">interest {money(r.interest, 2)}</span><span className="tabular text-emerald-800">principal {money(r.principal, 2)}</span></p>
+                <div className="mt-1.5"><Split interest={r.interest} principal={r.principal - (r.above ?? 0)} extra={r.above ?? 0} /></div>
+                <p className="mt-1 flex justify-between text-xs"><span className="tabular text-amber-800">interest {money(r.interest, 2)}</span><span className="tabular text-emerald-800">principal {money(r.principal - (r.above ?? 0), 2)}{(r.above ?? 0) > 0.005 && <span className="text-sky-700"> + extra {money(r.above ?? 0, 2)}</span>}</span></p>
+                {r.raised && <p className="mt-1 text-xs font-semibold text-amber-700">Payment went up to cover the higher interest</p>}
                 <p className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-slate-500"><span className="tabular">principal left {money(r.balance, 0)}</span><span className="tabular">interest left {money(r.interestLeft, 0)}</span></p>
               </>) : r.kind === 'adjust' ? <p className="mt-1 text-sm text-violet-800">Matched to your lender: {(r.adjust ?? 0) >= 0 ? '+' : '−'}{money(Math.abs(r.adjust ?? 0), 2)} vs our calculation</p> : <p className="mt-1 text-sm text-sky-800">{money(r.extra, 0)} straight off the principal</p>}
             </li>

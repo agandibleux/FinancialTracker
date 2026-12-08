@@ -56,7 +56,7 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
         <Slider label="Extra every month" value={c.extraMonthly} min={0} max={3000} step={25} onChange={v => put({ extraMonthly: v })} fmt={v => money(v, 0)} hint="Added to each regular payment" />
         <Slider label="Lump sum every year" value={c.lumpYearly} min={0} max={50000} step={500} onChange={v => put({ lumpYearly: v })} fmt={v => money(v, 0)} hint="Bonus or tax refund, paid at each year end" />
         <Slider label="Lump sum today" value={c.lumpNow} min={0} max={Math.max(10000, Math.min(200000, Math.round(m.balance / 2 / 1000) * 1000))} step={1000} onChange={v => put({ lumpNow: v })} fmt={v => money(v, 0)} hint="One time, straight off the balance" />
-        <Slider label="Raise my payment by" value={c.raisePct} min={0} max={50} step={1} onChange={v => put({ raisePct: v })} fmt={v => `${v}%`} hint={`${money(a.basePayment * (1 + c.raisePct / 100), 2)} per ${FREQ[m.freq].label.toLowerCase()} payment`} />
+        <Slider label="Raise my payment by" value={c.raisePct} min={0} max={50} step={1} onChange={v => put({ raisePct: v })} fmt={v => `${v}%`} hint={`Contract requires ${money(a.requiredPayment, 2)}. ${money(a.basePayment * (1 + c.raisePct / 100), 2)} per ${FREQ[m.freq].label.toLowerCase()} payment`} />
       </div>
       {accelOk && <label className="mt-4 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={c.accel} onChange={e => put({ accel: e.target.checked })} /><span>Switch to accelerated bi-weekly<span className="block text-xs text-slate-500">Half your monthly payment every 2 weeks: one extra monthly payment a year</span></span></label>}
       <div className="mt-4 flex flex-wrap gap-2 text-sm">

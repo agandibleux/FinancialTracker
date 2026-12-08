@@ -591,7 +591,7 @@ describe('planned future rate changes', () => {
     expect(loanOf({ ...m, rateChanges: [{ date: '2027-01-01', ratePct: 6 }] }, now).futureRates).toHaveLength(1);
   });
   it('payment follows the rate when asked, otherwise the term simply runs longer', () => {
-    const rc = [{ date: '2027-06-15', ratePct: 8 }];
+    const rc = [{ date: '2027-06-15', ratePct: 6 }]; // a rise the unchanged payment can still absorb
     const keep = sim({ ...m, rateChanges: rc }), follow = sim({ ...m, rateChanges: rc, paymentFollowsRate: true });
     expect(follow.finalPayment).toBeGreaterThan(keep.finalPayment);
     expect(keep.years).toBeGreaterThan(follow.years);
