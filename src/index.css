@@ -421,3 +421,11 @@ html[data-mode="dark"] .hero-ink, html[data-mode="dark"] .bg-slate-900 {
 }
 html[data-mode="dark"] .bg-slate-900 { background-color: #0a110d; }
 html[data-mode="dark"] .bg-slate-800 { background-color: #131c17; }
+
+/* compact fields for the mortgage history forms: keep 16px text (no iOS zoom) but drop the tall 44px box and the native date widget's bulk */
+@media (max-width: 767px) {
+  input.fit-input { min-height: 40px !important; height: 40px; padding: 0 .6rem !important; font-size: 16px !important; max-width: 100%; min-width: 0; }
+  input.fit-input[type=date] { -webkit-appearance: none; appearance: none; display: block; text-align: left; line-height: 38px; }
+  input.fit-input[type=date]::-webkit-date-and-time-value { text-align: left; min-height: 0; margin: 0; }
+  input.fit-input[type=date]::-webkit-calendar-picker-indicator { margin: 0; padding: 0 0 0 .25rem; }
+}

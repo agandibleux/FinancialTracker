@@ -40,7 +40,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /** Number box that keeps what you type ("5." stays "5.") and saves as soon as it is a number. */
 function NumCell({ value, onChange, label, placeholder = '0' }: { value: number; onChange: (n: number) => void; label: string; placeholder?: string }) {
   const [text, setText] = useState<string | null>(null);
-  return <input className={inputCls} type="text" inputMode="decimal" aria-label={label} placeholder={placeholder} value={text ?? (value || '')}
+  return <input className={`${inputCls} fit-input`} type="text" inputMode="decimal" aria-label={label} placeholder={placeholder} value={text ?? (value || '')}
     onFocus={() => setText(value ? String(value) : '')} onBlur={() => setText(null)}
     onChange={e => { const t = e.target.value.replace(',', '.'); if (/^\d*\.?\d*$/.test(t)) { setText(t); onChange(parseFloat(t) || 0); } }} />;
 }
@@ -53,7 +53,7 @@ function EditList<T extends { date: string }>({ items, onChange, field, label, s
     <ul className="space-y-2">
       {items.map((it, i) => (
         <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_6.5rem_auto] sm:gap-2">
-          <input className={inputCls} type="date" value={it.date} aria-label={`${label} date`} onChange={e => put(i, { date: e.target.value } as Partial<T>)} />
+          <input className={`${inputCls} fit-input`} type="date" value={it.date} aria-label={`${label} date`} onChange={e => put(i, { date: e.target.value } as Partial<T>)} />
           <span className="flex items-center gap-1"><NumCell value={it[field] as unknown as number} label={`${label} ${suffix}`} onChange={n => put(i, { [field]: n } as unknown as Partial<T>)} /><span className="w-3 text-xs text-slate-400">{suffix}</span></span>
           <IconBtn aria-label={`Remove ${label}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><X size={16} /></IconBtn>
         </li>
@@ -91,8 +91,8 @@ function Backfill({ raw, set, active }: { raw: MortgageInputs; set: (p: Partial<
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label="Original mortgage amount ($)"><NumCell value={orig} onChange={setOrig} label="Original amount" /></Field>
         <Field label="Interest rate at the start (%)"><NumCell value={rate} onChange={setRate} label="Starting rate" /></Field>
-        <Field label="Mortgage start date"><input className={inputCls} type="date" value={start} max={today} onChange={e => pickStart(e.target.value)} /></Field>
-        <Field label="Date of the first payment"><input className={inputCls} type="date" value={first} onChange={e => setFirst(e.target.value)} /></Field>
+        <Field label="Mortgage start date"><input className={`${inputCls} fit-input`} type="date" value={start} max={today} onChange={e => pickStart(e.target.value)} /></Field>
+        <Field label="Date of the first payment"><input className={`${inputCls} fit-input`} type="date" value={first} onChange={e => setFirst(e.target.value)} /></Field>
         <Field label="Years to pay off at the start"><NumCell value={amort} onChange={setAmort} label="Years at start" /></Field>
         <Field label="Payment amount (optional)"><NumCell value={pay} onChange={setPay} label="Payment" placeholder="calculated" /></Field>
       </div>
@@ -107,8 +107,8 @@ function AddRow({ label, placeholder, onAdd, max }: { label: string; placeholder
   const [d, setD] = useState(isoDay(new Date())), [v, setV] = useState('');
   return (
     <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_auto]">
-      <input className={`${inputCls} col-span-2 sm:col-span-1`} type="date" value={d} max={max} onChange={e => setD(e.target.value)} aria-label={`${label}: date`} />
-      <input className={inputCls} inputMode="decimal" placeholder={placeholder} value={v} onChange={e => setV(e.target.value)} aria-label={`${label}: amount`} />
+      <input className={`${inputCls} fit-input col-span-2 sm:col-span-1`} type="date" value={d} max={max} onChange={e => setD(e.target.value)} aria-label={`${label}: date`} />
+      <input className={`${inputCls} fit-input`} inputMode="decimal" placeholder={placeholder} value={v} onChange={e => setV(e.target.value)} aria-label={`${label}: amount`} />
       <Btn variant="secondary" disabled={!v || !d} onClick={() => { onAdd(d, num(v)); setV(''); }}><Plus size={16} />Add</Btn>
     </div>
   );
@@ -131,19 +131,19 @@ function RateCard({ raw, set, t }: { raw: MortgageInputs; set: (p: Partial<Mortg
           {planned > 0 && <p className="mt-1 text-sm font-semibold text-amber-700">{planned} planned change{planned > 1 ? 's' : ''}, ending at {last.toFixed(2)}%</p>}</div>
         <div className="w-full sm:max-w-sm sm:flex-1">
           <p className="mb-1 text-xs font-semibold text-slate-500">Rate changed or will change</p>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_auto]">
-            <input className={`${inputCls} col-span-2 sm:col-span-1`} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date the rate changes" />
-            <input className={inputCls} inputMode="decimal" placeholder="New %" value={rr} onChange={e => setRr(e.target.value)} aria-label="New rate" />
-            <Btn variant="primary" disabled={!rr || !rd} onClick={() => { add(rd, num(rr)); setRr(''); }}><Plus size={16} />Set</Btn>
+          <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_auto]">
+            <input className={`${inputCls} fit-input`} type="date" value={rd} onChange={e => setRd(e.target.value)} aria-label="Date the rate changes" />
+            <input className={`${inputCls} fit-input`} inputMode="decimal" placeholder="New %" value={rr} onChange={e => setRr(e.target.value)} aria-label="New rate" />
+            <Btn variant="primary" className="col-span-2 sm:col-span-1" disabled={!rr || !rd} onClick={() => { add(rd, num(rr)); setRr(''); }}><Plus size={16} />Set rate</Btn>
           </div>
           <p className="mt-1 text-xs text-slate-500">A date in the future is treated as planned and shows as a dashed line.</p>
         </div>
       </div>
 
       <p className="mb-2 mt-5 text-xs font-semibold text-slate-500">What if the rate moves next month?</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
         {[-0.5, -0.25, 0.25, 0.5, 1].map(dl => (
-          <Btn key={dl} variant="secondary" size="sm" onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{Math.abs(dl).toFixed(2)}%</Btn>
+          <Btn key={dl} variant="secondary" size="sm" className="!px-1 text-[13px] sm:!px-3 sm:text-sm" onClick={() => add(monthsFirst(1), t.rate + dl)}>{dl > 0 ? '+' : '−'}{String(Math.abs(dl)).replace('0.', '.')}%</Btn>
         ))}
       </div>
 
@@ -238,8 +238,8 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
     <Card title="Track your mortgage" subtitle="Your balance goes down on its own as payments pass, and every payment is split into interest and principal.">
       <ol className="space-y-1.5 text-sm text-slate-600"><li>1. Enter your balance and rate above, as they were on a date you know (your latest statement).</li><li>2. Tell us the date of a payment. We follow your schedule from there.</li><li>3. Log rate changes and extra payments here when they happen.</li></ol>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="Date of the balance you entered"><input className={inputCls} type="date" value={raw.balanceDate || today} max={today} onChange={e => set({ balanceDate: e.target.value })} /></Field>
-        <Field label="Date of your next (or any) payment"><input className={inputCls} type="date" value={next} onChange={e => setNext(e.target.value)} /></Field>
+        <Field label="Date of the balance you entered"><input className={`${inputCls} fit-input`} type="date" value={raw.balanceDate || today} max={today} onChange={e => set({ balanceDate: e.target.value })} /></Field>
+        <Field label="Date of your next (or any) payment"><input className={`${inputCls} fit-input`} type="date" value={next} onChange={e => setNext(e.target.value)} /></Field>
       </div>
       <Btn variant="primary" className="mt-4" disabled={!next || raw.balance <= 0} onClick={() => set({ balanceDate: raw.balanceDate || today, nextPayment: next })}>Start tracking</Btn>
       {raw.balance <= 0 && <p className="mt-2 text-xs text-amber-700">Enter your balance first.</p>}
@@ -399,8 +399,8 @@ export default function MortgageTrack({ raw, set, t, eff, a, before }: { raw: Mo
           <h3 className="text-sm font-semibold text-slate-900">Start of your tracking</h3>
           <p className="mb-2 text-xs text-slate-500">The balance and rate in your mortgage details are as of this date.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Balance date"><input className={inputCls} type="date" value={raw.balanceDate} max={today} onChange={e => set({ balanceDate: e.target.value })} /></Field>
-            <Field label="A payment date (sets the schedule)"><input className={inputCls} type="date" value={raw.nextPayment} onChange={e => set({ nextPayment: e.target.value })} /></Field>
+            <Field label="Balance date"><input className={`${inputCls} fit-input`} type="date" value={raw.balanceDate} max={today} onChange={e => set({ balanceDate: e.target.value })} /></Field>
+            <Field label="A payment date (sets the schedule)"><input className={`${inputCls} fit-input`} type="date" value={raw.nextPayment} onChange={e => set({ nextPayment: e.target.value })} /></Field>
           </div>
           <div className="mt-4"><Backfill raw={raw} set={set} active /></div>
           <button className="mt-4 text-sm font-semibold text-rose-700" onClick={() => { if (window.confirm('Stop tracking and clear all logged changes?')) set({ balanceDate: '', nextPayment: '', rateChanges: [], prepayments: [], paymentChanges: [], checkpoints: [] }); }}>Stop tracking and clear the log</button>
