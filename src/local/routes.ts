@@ -223,6 +223,19 @@ const routes: [string, RegExp, Handler][] = [
       run('DELETE FROM card_spend WHERE month_id=?', id);
       for (const c of b.cards ?? []) if (c.card_id && (c.amount || c.excluded)) run('INSERT INTO card_spend(month_id, card_id, amount, excluded) VALUES (?,?,?,?)', id, c.card_id, c.amount ?? 0, c.excluded ?? 0);
       for (const e of b.expenses ?? []) if (e.amount) run('INSERT INTO expense_entry(month_id, category_id, amount) VALUES (?,?,?)', id, e.category_id, e.amount);
+      // a fixed cost typed in the month that differs from the plan becomes that month's own amount on the Fixed costs page;
+      // typing the plan's amount again just removes the exception
+      const fixedIds = new Set((all("SELECT id FROM category WHERE kind='fixed' AND archived=0") as any[]).map(c => c.id));
+      const plan = all('SELECT category_id, year, month, amount FROM fixed_plan') as any[];
+      for (const e of (b.expenses ?? []) as { category_id: number; amount: number }[]) {
+        if (!fixedIds.has(e.category_id)) continue;
+        const amount = e.amount || 0;
+        const base = fixedFor(plan.filter(r => !(r.category_id === e.category_id && r.year === year && r.month === month)), e.category_id, year, month,
+          (get('SELECT default_amount FROM category WHERE id=?', e.category_id) as any)?.default_amount ?? 0);
+        if (amount === base) run('DELETE FROM fixed_plan WHERE category_id=? AND year=? AND month=?', e.category_id, year, month);
+        else run(`INSERT INTO fixed_plan(category_id, year, month, amount) VALUES (?,?,?,?)
+                  ON CONFLICT(category_id, year, month) DO UPDATE SET amount=excluded.amount`, e.category_id, year, month, amount);
+      }
       if (b.savings) {
         // With a per-account split, the monthly total is the sum of the parts.
         const split = (b.savings.investments as { account_id: number; amount: number }[] | undefined)?.filter(x => x.amount) ;

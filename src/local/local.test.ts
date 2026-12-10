@@ -79,6 +79,27 @@ describe('fixed cost changes flow into entered months', () => {
   });
 });
 
+describe('editing a fixed cost in the monthly entry', () => {
+  it('shows up as that month\'s own amount on the Fixed costs page, and typing the plan amount clears it', async () => {
+    await openDb(null, wasm);
+    await dispatch('PUT', '/api/people', [{ name: 'Me' }]);
+    const pid = ((await dispatch('GET', '/api/people')) as any[])[0].id;
+    const rent = (await dispatch('POST', '/api/categories', { name: 'Rent', kind: 'fixed', default_amount: 1000 })) as { id: number };
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: rent.id, year: 2026, month: 0, amount: 1200 }]);
+    const save = (m: number, amount: number) => dispatch('PUT', `/api/months/2026/${m}`, { income: [{ person_id: pid, source: 'S', amount: 5000 }], expenses: [{ category_id: rent.id, amount }] });
+    await save(4, 1200);
+    expect(await dispatch('GET', '/api/fixed-plan')).toHaveLength(1); // same as the plan: no exception
+    await save(4, 1350);
+    expect((await dispatch('GET', '/api/fixed-plan') as any[]).find(r => r.month === 4)).toMatchObject({ year: 2026, amount: 1350 });
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: rent.id, year: 2026, month: 0, amount: 1300 }]); // later plan change keeps April
+    expect(((await dispatch('GET', '/api/months/2026/4')) as any).expenses[0].amount).toBe(1350);
+    await save(4, 1300);
+    expect(((await dispatch('GET', '/api/fixed-plan')) as any[]).filter(r => r.month === 4)).toEqual([]);
+    await save(5, 0); // an empty fixed cost is a real exception too
+    expect((await dispatch('GET', '/api/fixed-plan') as any[]).find(r => r.month === 5)).toMatchObject({ amount: 0 });
+  });
+});
+
 describe('three-way merge', () => {
   it('keeps edits made on two devices and propagates deletes', async () => {
     const { mergeDatabases } = await import('./merge');
