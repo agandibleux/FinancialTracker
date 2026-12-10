@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, CopyPlus, Plus, RotateCcw, Wand2 } from 'lucide-react';
 import { useFixedPlan, useMonths, useSave } from '../api';
 import { MONTHS, money } from '../lib/calc';
-import { fixedBase, fixedFor, fixedOverride, type PlanRow } from '../lib/fixedPlan';
+import { baseChangePatch, fixedBase, fixedFor, fixedOverride, type PlanRow } from '../lib/fixedPlan';
 import type { Category } from '../lib/types';
 import { Badge, Card, btnCls, btnGhost, inputCls } from './ui';
 import { Btn, Segmented, TextField } from './controls';
@@ -52,13 +52,7 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
   const entered = months.filter(m => m.year === year).length;
   const overridesIn = (c: Category) => Array.from({ length: 12 }, (_, i) => fixedOverride(plan, c.id, year, i + 1)).filter(v => v !== undefined).length;
 
-  const setBase = (c: Category, v: number) => {
-    const old = fixedBase(plan, c.id, year, c.default_amount).amount;
-    // a month still sitting at the old amount was never a real exception, so it follows the new amount
-    const stale: Patch[] = [];
-    for (let m = 1; m <= 12; m++) if (fixedOverride(plan, c.id, year, m) === old) stale.push({ category_id: c.id, year, month: m, amount: null });
-    save.mutate([{ category_id: c.id, year, month: 0, amount: v }, ...stale]);
-  };
+  const setBase = (c: Category, v: number) => save.mutate(baseChangePatch(plan, c.id, year, v, c.default_amount));
   const setMonth = (c: Category, m: number, v: number) => {
     const base = fixedBase(plan, c.id, year, c.default_amount).amount;
     // typing the year's own amount again just clears the override, so only real exceptions are stored

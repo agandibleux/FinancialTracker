@@ -129,3 +129,70 @@ describe('per-user namespacing', () => {
     expect(await dispatch('GET', '/api/months/2026/11')).toMatchObject({ income: [{ amount: 5000 }] });
   });
 });
+
+describe('changing the yearly fixed amount (end to end)', () => {
+  it('moves every month that was untouched or sat at the old amount, keeps real exceptions, and follows into later years', async () => {
+    const { baseChangePatch, fixedFor } = await import('../lib/fixedPlan');
+    await openDb(null, wasm);
+    await dispatch('PUT', '/api/people', [{ name: 'Me' }]);
+    const pid = ((await dispatch('GET', '/api/people')) as any[])[0].id;
+    const rent = (await dispatch('POST', '/api/categories', { name: 'Rent', kind: 'fixed', default_amount: 1000 })) as { id: number };
+    const plan = async () => (await dispatch('GET', '/api/fixed-plan')) as any[];
+    const change = async (year: number, v: number) => dispatch('PUT', '/api/fixed-plan', baseChangePatch(await plan(), rent.id, year, v, 1000));
+    const grid = async (year: number) => (await plan(), Array.from({ length: 12 }, async (_, i) => fixedFor(await plan(), rent.id, year, i + 1, 1000)));
+    const row = async (year: number) => Promise.all(await grid(year));
+    for (let m = 1; m <= 12; m++) await dispatch('PUT', `/api/months/2026/${m}`, { income: [{ person_id: pid, source: 'S', amount: 5000 }], expenses: [{ category_id: rent.id, amount: 1000 }] });
+    for (let m = 1; m <= 3; m++) await dispatch('PUT', `/api/months/2027/${m}`, { income: [{ person_id: pid, source: 'S', amount: 5000 }], expenses: [{ category_id: rent.id, amount: 1000 }] });
+    const entered = async (y: number, m: number) => ((await dispatch('GET', `/api/months/${y}/${m}`)) as any).expenses.find((e: any) => e.category_id === rent.id)?.amount;
+
+    // 1. nothing customised: all 12 months follow, entered months and the summed total too
+    await change(2026, 1100);
+    expect(await row(2026)).toEqual(Array(12).fill(1100));
+    expect(await entered(2026, 7)).toBe(1100);
+    expect(((await dispatch('GET', '/api/months')) as any[]).filter(m => m.year === 2026).reduce((t, m) => t + m.fixed, 0)).toBe(13200);
+
+    // 2. a real exception survives later changes; a month typed at the base amount is not an exception
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: rent.id, year: 2026, month: 5, amount: 1500 }]);
+    await change(2026, 1200);
+    expect((await row(2026))[4]).toBe(1500);
+    expect((await row(2026)).filter((v, i) => i !== 4)).toEqual(Array(11).fill(1200));
+    expect(await entered(2026, 5)).toBe(1500);
+    expect(await entered(2026, 6)).toBe(1200);
+
+    // 3. leftovers stored at an old amount (old data) follow when they equal the amount being replaced
+    await dispatch('PUT', '/api/fixed-plan', [1, 2, 3].map(m => ({ category_id: rent.id, year: 2026, month: m, amount: 1200 })));
+    await change(2026, 1300);
+    expect((await row(2026)).filter((v, i) => i !== 4)).toEqual(Array(11).fill(1300));
+
+    // 4. a month set to the new amount stops being an exception
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: rent.id, year: 2026, month: 8, amount: 1400 }]);
+    await change(2026, 1400);
+    expect((await plan()).filter(r => r.year === 2026 && r.month === 8)).toEqual([]);
+
+    // 5. later year with no amount of its own carries it, and its entered months follow
+    expect(await row(2027)).toEqual(Array(12).fill(1400));
+    await change(2026, 1450);
+    expect(await entered(2027, 2)).toBe(1450);
+    expect(await row(2027)).toEqual(Array(12).fill(1450));
+
+    // 6. a later year with its own amount is left alone
+    await change(2027, 1600);
+    await change(2026, 1500);
+    expect(await row(2027)).toEqual(Array(12).fill(1600));
+    expect(await entered(2027, 1)).toBe(1600);
+
+    // 7. back to zero drops the entry from months
+    await change(2026, 0);
+    expect(await entered(2026, 10)).toBeUndefined();
+  });
+
+  it('keeps categories independent', async () => {
+    const { baseChangePatch } = await import('../lib/fixedPlan');
+    await openDb(null, wasm);
+    const a = (await dispatch('POST', '/api/categories', { name: 'A', kind: 'fixed', default_amount: 100 })) as { id: number };
+    const b = (await dispatch('POST', '/api/categories', { name: 'B', kind: 'fixed', default_amount: 100 })) as { id: number };
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: b.id, year: 2026, month: 3, amount: 100 }]);
+    await dispatch('PUT', '/api/fixed-plan', baseChangePatch([], a.id, 2026, 200, 100));
+    expect(((await dispatch('GET', '/api/fixed-plan')) as any[]).filter(r => r.category_id === b.id)).toHaveLength(1);
+  });
+});

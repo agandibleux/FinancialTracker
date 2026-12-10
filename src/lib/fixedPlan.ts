@@ -26,3 +26,24 @@ export const fixedOverride = (rows: PlanRow[], cat: number, year: number, month:
 export function fixedFor(rows: PlanRow[], cat: number, year: number, month: number, fallback: number): number {
   return fixedOverride(rows, cat, year, month) ?? fixedBase(rows, cat, year, fallback).amount;
 }
+
+export type PlanPatch = { category_id: number; year: number; month: number; amount: number | null };
+
+/**
+ * Changing a year's "every month" amount. Besides saving it, any month that was only sitting at the old amount
+ * (never a real exception) or that now equals the new amount is cleared so it follows the year. Later years that
+ * have no amount of their own carry this one forward, so their months are tidied the same way.
+ */
+export function baseChangePatch(rows: PlanRow[], cat: number, year: number, amount: number, fallback: number): PlanPatch[] {
+  const out: PlanPatch[] = [{ category_id: cat, year, month: 0, amount }];
+  const years = new Set<number>([year]);
+  for (const r of rows) if (r.category_id === cat && r.year > year && !find(rows, cat, r.year, 0)) years.add(r.year);
+  for (const y of years) {
+    const old = fixedBase(rows, cat, y, fallback).amount;
+    for (let m = 1; m <= 12; m++) {
+      const o = fixedOverride(rows, cat, y, m);
+      if (o !== undefined && (o === old || o === amount)) out.push({ category_id: cat, year: y, month: m, amount: null });
+    }
+  }
+  return out;
+}
