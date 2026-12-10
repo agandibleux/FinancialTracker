@@ -23,7 +23,7 @@ function Amount({ value, onCommit, placeholder, className = '', highlight = fals
     <div className="relative">
       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
       <TextField aria-label={label} inputMode="decimal" placeholder={placeholder ?? '0'} value={text ?? idle}
-        onFocus={e => { setText(value ? String(value) : ''); requestAnimationFrame(() => e.target.select()); }}
+        onFocus={e => { const el = e.target; setText(value ? String(value) : ''); requestAnimationFrame(() => el.select()); }}
         onBlur={commit} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} onChange={e => setText(e.target.value)} className={`tabular !min-h-0 !py-1.5 pl-6 text-right ${highlight ? '!border-amber-400 !bg-amber-50/70 font-semibold' : ''} ${className}`} />
     </div>
   );
@@ -32,7 +32,7 @@ function Amount({ value, onCommit, placeholder, className = '', highlight = fals
 export function FixedCosts({ cats }: { cats: Category[] }) {
   const plan = useFixedPlan().data ?? [];
   const months = useMonths().data ?? [];
-  const save = useSave<Patch[]>('PUT', '/api/fixed-plan', null);
+  const save = useSave<Patch[]>('PUT', '/api/fixed-plan', 'Saved');
   const apply = useSave<{ year: number }>('POST', '/api/fixed-plan/apply', 'Updated the months already entered');
   const addCat = useSave<Partial<Category>>('POST', '/api/categories', 'Fixed cost added');
 
@@ -96,9 +96,9 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
           <Btn variant="secondary" disabled={!entered || !fixed.length}
             title={entered ? `Rewrite the fixed costs of the ${entered} month${entered > 1 ? 's' : ''} already entered in ${year}` : `No months entered in ${year} yet`}
             onClick={() => confirm(`Rewrite the fixed costs in the ${entered} month${entered > 1 ? 's' : ''} already entered for ${year} so they match this plan? Income, spending and savings are not touched.`) && apply.mutate({ year })}>
-            <Wand2 size={15} />Apply to {entered} entered month{entered === 1 ? '' : 's'}
+            <Wand2 size={15} />Resync {entered} entered month{entered === 1 ? '' : 's'}
           </Btn>
-          <p className="ml-auto hidden text-xs text-slate-400 md:block">New months are prefilled from this plan. Months you already entered only change if you press Apply.</p>
+          <p className="ml-auto hidden text-xs text-slate-400 md:block">Type an amount and it saves as you leave the box. Months you haven't changed by hand follow it, including months already entered.</p>
         </div>
       </Card>
 
@@ -126,7 +126,7 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
 
               <button onClick={() => setOpen(o => ({ ...o, [c.id]: !isOpen }))} aria-expanded={isOpen}
                 className="flex min-h-0 w-full items-center gap-1.5 border-t border-slate-200/80 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 hover:text-slate-800 sm:px-5">
-                <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />{isOpen ? 'Hide months' : 'Change for specific months'}
+                <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />{isOpen ? 'Hide months' : 'Change a single month'}
               </button>
               {isOpen && (
                 <div className="border-t border-slate-200/80 p-4 sm:p-5">
@@ -142,7 +142,7 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
                     })}
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-400">
-                    <span>Highlighted months differ from the {money(base.amount)} yearly amount.</span>
+                    <span>Orange months are adjusted by hand and keep their amount. The others follow {money(base.amount)}.</span>
                     {n > 0 && <button onClick={() => resetMonths(c)} className="inline-flex min-h-0 items-center gap-1 font-semibold text-slate-500 hover:text-slate-800"><RotateCcw size={12} />Reset all months</button>}
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Children, isValidElement, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 
@@ -47,14 +47,19 @@ const hasWidth = (c?: string) => !!c && /(^|\s)!?(w-|min-w-|max-w-|flex-)/.test(
 
 type TxtProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange' | 'value' | 'size'> & { type?: 'text' | 'password' | 'email' | 'search' | 'tel' | 'url'; value?: string | number | null; onChange?: (e: ChangeEvent<HTMLInputElement>) => void };
 
-/** Text or password field. onChange gets the real change event, like a native input. */
-export function TextField({ type, value, onChange, className, disabled, readOnly, placeholder, autoComplete, inputMode, enterKeyHint, onKeyDown, autoFocus, ...rest }: TxtProps) {
-  return (
-    <TextInput type={type} label={nameOf({ ...rest, placeholder })} isLabelHidden value={value == null ? '' : String(value)} placeholder={placeholder}
-      onChange={(_v, e) => onChange?.(e)} isDisabled={disabled} isReadOnly={readOnly} autoComplete={autoComplete}
+/** Text or password field. onChange gets the real change event, like a native input. onFocus/onBlur and defaultValue work as on a native input. */
+export function TextField({ type, value, defaultValue, onChange, onFocus, onBlur, className, disabled, readOnly, placeholder, autoComplete, inputMode, enterKeyHint, onKeyDown, autoFocus, ...rest }: TxtProps) {
+  const [own, setOwn] = useState(defaultValue == null ? '' : String(defaultValue));
+  const controlled = value !== undefined;
+  const shown = controlled ? (value == null ? '' : String(value)) : own;
+  const field = (
+    <TextInput type={type} label={nameOf({ ...rest, placeholder })} isLabelHidden value={shown} placeholder={placeholder}
+      onChange={(v, e) => { if (!controlled) setOwn(v); onChange?.(e); }} isDisabled={disabled} isReadOnly={readOnly} autoComplete={autoComplete}
       inputMode={inputMode as 'text' | undefined} enterKeyHint={enterKeyHint as 'next' | undefined} onKeyDown={onKeyDown} hasAutoFocus={autoFocus}
       width={hasWidth(className) ? undefined : '100%'} containerClassName={`${hasWidth(className) ? '' : 'w-full min-w-0'} ${className ?? ''}`.trim()} />
   );
+  // the Astryx input has no focus/blur props, but those events bubble, so catch them around it
+  return onFocus || onBlur ? <span className="contents" onFocus={onFocus as never} onBlur={onBlur as never}>{field}</span> : field;
 }
 
 type NumProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange' | 'value' | 'size' | 'min' | 'max' | 'step'> & { value?: number | string | null; onChange?: (e: { target: { value: string } }) => void; min?: number; max?: number; step?: number | 'any' };
