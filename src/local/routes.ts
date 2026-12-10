@@ -80,6 +80,19 @@ export async function refreshPrices() {
   return { updated, failed, noProxy };
 }
 
+/** Rewrites one fixed cost in every entered month from `fromYear` on so it matches the plan (override, else yearly amount, else default). */
+function syncFixed(cid: number, fromYear: number) {
+  const cat = get("SELECT id, default_amount FROM category WHERE id=? AND kind='fixed' AND archived=0", cid) as any;
+  if (!cat) return;
+  const plan = all('SELECT category_id, year, month, amount FROM fixed_plan') as any[];
+  for (const m of all('SELECT id, year, month FROM month WHERE year>=?', fromYear) as any[]) {
+    const amount = fixedFor(plan, cid, m.year, m.month, cat.default_amount);
+    if (amount) run(`INSERT INTO expense_entry(month_id, category_id, amount) VALUES (?,?,?)
+                     ON CONFLICT(month_id, category_id) DO UPDATE SET amount=excluded.amount`, m.id, cid, amount);
+    else run('DELETE FROM expense_entry WHERE month_id=? AND category_id=?', m.id, cid);
+  }
+}
+
 const defaultInvestAccount = () => get("SELECT id FROM account WHERE type='NONREG' ORDER BY id LIMIT 1")?.id as number | undefined;
 
 function investmentDeposits() {
@@ -124,6 +137,7 @@ const routes: [string, RegExp, Handler][] = [
   ['PUT', /^categories\/(\d+)$/, ({ p, body: c }) => {
     run('UPDATE category SET name=?, kind=?, parent_id=?, counts_as_living=?, default_amount=?, archived=? WHERE id=?',
       c.name, c.kind, c.parent_id ?? null, c.counts_as_living ? 1 : 0, c.default_amount ?? 0, c.archived ? 1 : 0, p[0]);
+    tx(() => syncFixed(Number(p[0]), 0));
     return ok();
   }],
   ['DELETE', /^categories\/(\d+)$/, ({ p }) => { run('DELETE FROM category WHERE id=?', p[0]); return ok(); }],
@@ -138,19 +152,8 @@ const routes: [string, RegExp, Handler][] = [
         else run(`INSERT INTO fixed_plan(category_id, year, month, amount) VALUES (?,?,?,?)
                   ON CONFLICT(category_id, year, month) DO UPDATE SET amount=excluded.amount`, r.category_id, r.year, r.month, r.amount);
       }
-      // keep the months already entered in step with the plan, so monthly and yearly numbers follow the change
-      const plan = all('SELECT category_id, year, month, amount FROM fixed_plan') as any[];
-      for (const cid of new Set(patch.map(r => r.category_id))) {
-        const cat = get('SELECT id, default_amount FROM category WHERE id=? AND kind=\'fixed\' AND archived=0', cid) as any;
-        if (!cat) continue;
-        const from = Math.min(...patch.filter(r => r.category_id === cid).map(r => r.year));
-        for (const m of all('SELECT id, year, month FROM month WHERE year>=?', from) as any[]) {
-          const amount = fixedFor(plan, cid, m.year, m.month, cat.default_amount);
-          if (amount) run(`INSERT INTO expense_entry(month_id, category_id, amount) VALUES (?,?,?)
-                           ON CONFLICT(month_id, category_id) DO UPDATE SET amount=excluded.amount`, m.id, cid, amount);
-          else run('DELETE FROM expense_entry WHERE month_id=? AND category_id=?', m.id, cid);
-        }
-      }
+      for (const cid of new Set(patch.map(r => r.category_id)))
+        syncFixed(cid, Math.min(...patch.filter(r => r.category_id === cid).map(r => r.year)));
     });
     return ok();
   }],

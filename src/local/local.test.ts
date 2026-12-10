@@ -61,6 +61,24 @@ describe('fixed costs per year', () => {
   });
 });
 
+describe('fixed cost changes flow into entered months', () => {
+  it('rewrites every month without its own override, and the yearly total follows', async () => {
+    await openDb(null, wasm);
+    await dispatch('PUT', '/api/people', [{ name: 'Me' }]);
+    const pid = ((await dispatch('GET', '/api/people')) as any[])[0].id;
+    const rent = (await dispatch('POST', '/api/categories', { name: 'Rent', kind: 'fixed', default_amount: 1000 })) as { id: number };
+    for (const m of [1, 2, 3]) await dispatch('PUT', `/api/months/2026/${m}`, { income: [{ person_id: pid, source: 'Salary', amount: 5000 }], expenses: [{ category_id: rent.id, amount: 1000 }] });
+    const rentIn = async (m: number) => ((await dispatch('GET', `/api/months/2026/${m}`)) as any).expenses.find((e: any) => e.category_id === rent.id)?.amount;
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: rent.id, year: 2026, month: 2, amount: 1500 }]); // manual month
+    await dispatch('PUT', '/api/fixed-plan', [{ category_id: rent.id, year: 2026, month: 0, amount: 1200 }]);
+    expect([await rentIn(1), await rentIn(2), await rentIn(3)]).toEqual([1200, 1500, 1200]);
+    const fixedTotal = async () => ((await dispatch('GET', '/api/months')) as any[]).reduce((t, m) => t + m.fixed, 0);
+    expect(await fixedTotal()).toBe(3900);
+    await dispatch('PUT', `/api/categories/${rent.id}`, { name: 'Rent', kind: 'fixed', counts_as_living: 0, default_amount: 900 });
+    expect(await fixedTotal()).toBe(3900); // the year has its own amount, so the default changes nothing
+  });
+});
+
 describe('three-way merge', () => {
   it('keeps edits made on two devices and propagates deletes', async () => {
     const { mergeDatabases } = await import('./merge');

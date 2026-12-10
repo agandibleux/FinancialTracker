@@ -52,7 +52,13 @@ export function FixedCosts({ cats }: { cats: Category[] }) {
   const entered = months.filter(m => m.year === year).length;
   const overridesIn = (c: Category) => Array.from({ length: 12 }, (_, i) => fixedOverride(plan, c.id, year, i + 1)).filter(v => v !== undefined).length;
 
-  const setBase = (c: Category, v: number) => save.mutate([{ category_id: c.id, year, month: 0, amount: v }]);
+  const setBase = (c: Category, v: number) => {
+    const old = fixedBase(plan, c.id, year, c.default_amount).amount;
+    // a month still sitting at the old amount was never a real exception, so it follows the new amount
+    const stale: Patch[] = [];
+    for (let m = 1; m <= 12; m++) if (fixedOverride(plan, c.id, year, m) === old) stale.push({ category_id: c.id, year, month: m, amount: null });
+    save.mutate([{ category_id: c.id, year, month: 0, amount: v }, ...stale]);
+  };
   const setMonth = (c: Category, m: number, v: number) => {
     const base = fixedBase(plan, c.id, year, c.default_amount).amount;
     // typing the year's own amount again just clears the override, so only real exceptions are stored
