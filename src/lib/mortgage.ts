@@ -136,6 +136,7 @@ export interface Strategy {
 export interface Analysis {
   /** what the contract requires per payment, and the payoff if you paid only that */ requiredPayment: number; original: Result;
   /** you already pay more than the contract requires */ ahead: boolean; extraNow: number;
+  /** the payoff if today's rate and payment never changed: the figure a bank statement shows */ atToday: Result;
   base: Result; basePayment: number; baseMonthlyEq: number; list: Strategy[]; best: Strategy | null; cap: number }
 
 export function analyse(m: MortgageInputs): Analysis | null {
@@ -144,6 +145,7 @@ export function analyse(m: MortgageInputs): Analysis | null {
   const basePay = piPayment(m);
   const monthlyEq = monthlyEquivalent(basePay, m.freq);
   const base = simulate(loan, { freq: m.freq, payment: basePay });
+  const atToday = simulate({ ...loan, renewalPct: loan.ratePct, futureRates: [] }, { freq: m.freq, payment: basePay });
   const requiredPayment = regularPayment(m.balance, m.ratePct, m.variable, m.amortYears, m.freq);
   const ahead = basePay > requiredPayment * 1.003;
   const original = ahead ? simulate(loan, { freq: m.freq, payment: requiredPayment }) : base;
@@ -180,7 +182,7 @@ export function analyse(m: MortgageInputs): Analysis | null {
   }
   const ok = list.filter(s => s.withinBudget && s.withinPrivilege && !s.res.never);
   const best = ok.length ? ok.reduce((a, b) => (b.interestSaved > a.interestSaved ? b : a)) : null;
-  return { requiredPayment, original, ahead, extraNow: Math.max(0, basePay - requiredPayment), base, basePayment: basePay, baseMonthlyEq: monthlyEq, list, best: best && best.interestSaved > 1 ? best : null, cap };
+  return { requiredPayment, atToday, original, ahead, extraNow: Math.max(0, basePay - requiredPayment), base, basePayment: basePay, baseMonthlyEq: monthlyEq, list, best: best && best.interestSaved > 1 ? best : null, cap };
 }
 
 const fmt = (n: number) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(n);

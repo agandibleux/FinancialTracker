@@ -59,6 +59,7 @@ function ImpactCard({ diff, reset }: { diff: NonNullable<ReturnType<typeof useCh
 }
 
 const k = (v: number) => `$${(v / 1000).toFixed(0)}k`;
+const isoDayNow = new Date().toISOString().slice(0, 10);
 const yrs = (y: number) => fmtDuration(Math.round(y * 12)) || '0 mo';
 const fmtDate = (d: Date) => d.toLocaleString('en-CA', { month: 'long', year: 'numeric' });
 
@@ -314,6 +315,7 @@ export default function Mortgage() {
   const done = addMonths(new Date(), Math.round(a.base.years * 12));
   const bestDone = best ? addMonths(new Date(), Math.round(best.years * 12)) : null;
   const interestPaidSoFar = t.active ? t.interestPaid : 0, interestTotal = interestPaidSoFar + a.base.interest;
+  const atTodayMonths = Math.round(a.atToday.years * 12), planMonths = Math.round(a.base.years * 12);
   const ins = insurancePerPayment(m), payTotal = a.basePayment + ins, reqTotal = a.requiredPayment + ins;
   const paidPct = m.originalPrincipal > m.balance ? ((m.originalPrincipal - m.balance) / m.originalPrincipal) * 100 : null;
 
@@ -351,6 +353,7 @@ export default function Mortgage() {
             </div>
           ))}
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-[#b9cbbf]">At today's rate and payment: <b className="text-[#f6f1e4]">{atTodayMonths} months</b> ({a.atToday.periods} payments), the figure your bank shows.{Math.abs(planMonths - atTodayMonths) >= 1 && <> Your plan says {planMonths} because it also counts the {m.renewalPct.toFixed(2)}% you expect at renewal{m.rateChanges.some(c => c.date > isoDayNow) ? ' and your planned rate changes' : ''}.</>}</p>
         {(a.extraNow > 0.5 || ins > 0) && <p className="mt-3 text-xs leading-relaxed text-[#b9cbbf]">{a.extraNow > 0.5 && <>Of your payment, {money(a.extraNow, 0)} is above the required amount and goes straight to principal. </>}{ins > 0 && <>{money(ins, 0)} of it is mortgage insurance, not interest or principal.</>}</p>}
       </section>
 

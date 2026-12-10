@@ -142,15 +142,15 @@ export default function App() {
       </main>
 
       {/* phone: bottom tab bar + "More" sheet */}
-      {more && <button aria-label="Close menu" className="fixed inset-0 z-40 bg-[#10281f]/50 md:hidden" onClick={() => setMore(false)} />}
+      {more && <button aria-label="Close menu" className="fixed inset-0 z-40 scrim bg-[#10281f]/50 md:hidden" onClick={() => setMore(false)} />}
       <div className={`pb-safe fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-[var(--card)] px-4 pt-3 shadow-2xl transition-transform duration-300 md:hidden ${more ? 'translate-y-0' : 'translate-y-full'}`} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom,0px) + 5.5rem)' }}>
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+        <div className="mx-auto sheet-grab mb-3 h-1 w-10 rounded-full bg-slate-200" />
         {GROUPS.map(g => (
           <div key={g.title} className="mb-3">
             <p className="mb-1.5 text-xs font-medium text-slate-500">{g.title}</p>
             <div className="grid grid-cols-3 gap-2">
               {g.items.map(([to, label, Icon]) => (
-                <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-medium ${isActive ? 'bg-[#10281f] text-[#f6f1e4]' : 'bg-slate-100 text-slate-600'}`}>
+                <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `sheet-item flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-medium ${isActive ? 'pill-on bg-[#10281f] text-[#f6f1e4]' : 'bg-slate-100 text-slate-600'}`}>
                   <Icon size={20} />{label}
                 </NavLink>
               ))}
@@ -162,7 +162,7 @@ export default function App() {
         {TABS.map(([to, label, Icon]) => {
           const on = (to === '/' ? pathname === '/' : pathname.startsWith(to)) && !more;
           if (to === '/month') return (
-            <NavLink key={to} to={to} aria-label={label} className="relative flex flex-1 flex-col items-center justify-end gap-1 pb-1 text-[11px] font-bold text-[#10281f]">
+            <NavLink key={to} to={to} aria-label={label} className="nav-month relative flex flex-1 flex-col items-center justify-end gap-1 pb-1 text-[11px] font-bold text-[#10281f]">
               <span className={`-mt-6 grid h-14 w-14 place-items-center rounded-2xl text-[#f6f1e4] ring-4 ring-[var(--card)] transition-transform active:scale-95 ${on ? 'scale-105' : ''}`} style={{ background: 'var(--ink)', boxShadow: '0 8px 0 -4px #e3a21a' }}><Icon size={26} /></span>
               {label}
             </NavLink>

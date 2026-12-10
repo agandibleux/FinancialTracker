@@ -115,7 +115,7 @@ export default function Settings() {
           <div className="fade-x -mx-4 overflow-x-auto px-4 lg:hidden"><div className="flex w-max gap-1.5 pb-1">
             {sections.flatMap(g => g.items).map(([id, label, Icon]) => (
               <button key={id} onClick={() => setTab(id)} aria-current={tab === id}
-                className={`inline-flex min-h-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold ${tab === id ? 'border-[#10281f] bg-[#10281f] text-[#f6f1e4]' : 'border-slate-300 bg-[var(--card)] text-slate-600'}`}><Icon size={14} />{label}</button>
+                className={`inline-flex min-h-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold ${tab === id ? 'pill-on border-[#10281f] bg-[#10281f] text-[#f6f1e4]' : 'border-slate-300 bg-[var(--card)] text-slate-600'}`}><Icon size={14} />{label}</button>
             ))}
           </div></div>
           <div className="hidden space-y-5 lg:block">
@@ -125,7 +125,7 @@ export default function Settings() {
                 <ul className="space-y-0.5">
                   {g.items.map(([id, label, Icon, hint]) => (
                     <li key={id}><button onClick={() => setTab(id)} aria-current={tab === id}
-                      className={`group flex min-h-0 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition ${tab === id ? 'bg-[#10281f] text-[#f6f1e4]' : 'text-slate-600 hover:bg-slate-200/50'}`}>
+                      className={`group flex min-h-0 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition ${tab === id ? 'pill-on bg-[#10281f] text-[#f6f1e4]' : 'text-slate-600 hover:bg-slate-200/50'}`}>
                       <Icon size={17} className="shrink-0" />
                       <span className="min-w-0"><span className="block text-sm font-semibold leading-tight">{label}</span><span className={`block truncate text-[11px] leading-tight ${tab === id ? 'text-[#a9bdb1]' : 'text-slate-400'}`}>{hint}</span></span>
                     </button></li>

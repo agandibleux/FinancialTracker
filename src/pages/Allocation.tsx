@@ -150,7 +150,7 @@ export default function Allocation() {
           const on = tab === id;
           return (
             <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={on}
-              className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${on ? 'border-[#10281f] bg-[#10281f] text-[#f6f1e4] shadow-[0_2px_0_#e3a21a]' : 'border-slate-300/60 bg-[var(--card)] text-slate-900 hover:border-slate-400'}`}>
+              className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${on ? 'pill-on border-[#10281f] bg-[#10281f] text-[#f6f1e4] shadow-[0_2px_0_#e3a21a]' : 'border-slate-300/60 bg-[var(--card)] text-slate-900 hover:border-slate-400'}`}>
               <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${on ? 'bg-white/15 text-[#f0c14b]' : 'bg-slate-100 text-slate-500'}`}><Icon size={20} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">{name}</span>

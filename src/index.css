@@ -429,3 +429,68 @@ html[data-mode="dark"] .bg-slate-800 { background-color: #131c17; }
   input.fit-input[type=date]::-webkit-date-and-time-value { text-align: left; min-height: 0; margin: 0; }
   input.fit-input[type=date]::-webkit-calendar-picker-indicator { margin: 0; padding: 0 0 0 .25rem; }
 }
+
+/* ---- dark mode, part 2: surfaces that were hardcoded light (tables, hovers, nav, pills) ---- */
+html[data-mode="dark"] ::selection { background: #285240; color: #f2f6f3; }
+html[data-mode="dark"] :focus-visible { outline-color: #6fb08e; }
+html[data-mode="dark"] .glass-lift:hover { border-color: #5da07e; }
+html[data-mode="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239db0a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E"); }
+html[data-mode="dark"] select:hover, html[data-mode="dark"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):hover, html[data-mode="dark"] textarea:hover { border-color: #5da07e; }
+html[data-mode="dark"] option { background: #16201b; color: #e6ece8; }
+
+/* tables */
+html[data-mode="dark"] .xt thead th, html[data-mode="dark"] .xt thead th:first-child { background: #1a231e; border-bottom-color: #2b3831; color: #cfdad2; }
+html[data-mode="dark"] .xt tbody td, html[data-mode="dark"] .xt tbody th { border-bottom-color: #202b25; }
+html[data-mode="dark"] .xt th:first-child, html[data-mode="dark"] .xt td:first-child { background: var(--card); }
+html[data-mode="dark"] .xt tbody tr:nth-child(even) > * { background-color: #1a231e; }
+html[data-mode="dark"] .xt .hl-row { background-color: #1c3629 !important; }
+html[data-mode="dark"] .xt .hl-col { background-color: #183024 !important; }
+html[data-mode="dark"] .xt .hl-row.hl-col { background-color: #285240 !important; box-shadow: inset 0 0 0 2px #6fb08e; color: #f2f6f3; }
+html[data-mode="dark"] .xt thead th.hl-col { color: #f2f6f3; background-color: #285240 !important; box-shadow: inset 0 -3px 0 #6fb08e; }
+html[data-mode="dark"] .xt tbody th:first-child.hl-row, html[data-mode="dark"] .xt tbody td:first-child.hl-row { color: #f2f6f3; box-shadow: inset 3px 0 0 #6fb08e; }
+html[data-mode="dark"] .xt thead th.g-income { background: #12281e; color: #9be0bd; box-shadow: inset 0 -3px 0 #4fbf8b; }
+html[data-mode="dark"] .xt thead th.g-spend { background: #2d1a17; color: #f7bcae; box-shadow: inset 0 -3px 0 #f08a76; }
+html[data-mode="dark"] .xt thead th.g-save { background: #15242e; color: #8cc8e8; box-shadow: inset 0 -3px 0 #6bb6dd; }
+html[data-mode="dark"] .xt tbody td.g-income { background-color: #11231a; }
+html[data-mode="dark"] .xt tbody td.g-spend { background-color: #261616; }
+html[data-mode="dark"] .xt tbody td.g-save { background-color: #131f28; }
+html[data-mode="dark"] .xt tbody tr.total-row > * { background-color: #2b3831; color: #f2f6f3; border-top-color: #7f8f85; }
+html[data-mode="dark"] .xt tbody tr.total-row > td.g-income { background-color: #1f4a34; }
+html[data-mode="dark"] .xt tbody tr.total-row > td.g-spend { background-color: #4a2822; }
+html[data-mode="dark"] .xt tbody tr.total-row > td.g-save { background-color: #1b3a4d; }
+@media (max-width: 767px) {
+  html[data-mode="dark"] .xt.stack tbody tr > td.g-income { background: #12281e !important; }
+  html[data-mode="dark"] .xt.stack tbody tr > td.g-spend { background: #2d1a17 !important; }
+  html[data-mode="dark"] .xt.stack tbody tr > td.g-save { background: #15242e !important; }
+  html[data-mode="dark"] .xt.stack tbody tr > td.g-income::before { color: #9be0bd; }
+  html[data-mode="dark"] .xt.stack tbody tr > td.g-spend::before { color: #f7bcae; }
+  html[data-mode="dark"] .xt.stack tbody tr > td.g-save::before { color: #8cc8e8; }
+  html[data-mode="dark"] .xt.stack tbody tr.total-row { border-color: #7f8f85; background: #2b3831; }
+}
+
+/* hover / focus surfaces that used plain white */
+html[data-mode="dark"] .hover\:bg-white:hover, html[data-mode="dark"] .focus-within\:bg-white:focus-within, html[data-mode="dark"] .group-hover\:bg-white { background-color: #202b25; }
+html[data-mode="dark"] .bg-white\/95 { background-color: var(--card); }
+html[data-mode="dark"] .hover\:bg-slate-50:hover, html[data-mode="dark"] .hover\:bg-slate-100:hover { background-color: #202b25; }
+html[data-mode="dark"] .hover\:bg-slate-200\/50:hover { background-color: #2b3831; }
+/* green text / fills that were too dim on dark cards */
+html[data-mode="dark"] .text-indigo-600, html[data-mode="dark"] .hover\:text-indigo-600:hover, html[data-mode="dark"] .group-hover\:text-indigo-600 { color: #6fb08e; }
+html[data-mode="dark"] .bg-indigo-700, html[data-mode="dark"] .hover\:bg-indigo-700:hover { background-color: #2f7556; color: #f6f1e4; }
+
+/* nav + selected pills: cream-on-forest in light mode becomes cream-on-bright-forest in dark mode so the selection stays visible */
+html[data-mode="dark"] .pill-on { background-color: #2f7556 !important; color: #f6f1e4 !important; border-color: #2f7556 !important; }
+html[data-mode="dark"] .tab-item { color: #9db0a4; }
+html[data-mode="dark"] .tab-item[data-active=true], html[data-mode="dark"] .nav-month { color: #f2f6f3; }
+html[data-mode="dark"] .nav-month > span:first-child { background: #2f7556 !important; }
+html[data-mode="dark"] .sheet-grab { background: #3c4a42; }
+html[data-mode="dark"] .sheet-item:not(.pill-on) { background: #202b25; color: #cfdad2; }
+html[data-mode="dark"] .scrim { background: rgba(0,0,0,.65); }
+
+/* bottom tab bar contrast, both modes: inactive clearly readable, active gets a tinted fill + strong text */
+.tab-item { color: #595345; }
+.tab-item[data-active=true] { color: #10281f; background-color: #e1eee6; }
+.nav-month { color: #10281f; }
+html[data-mode="dark"] .tab-item { color: #b8c7bd; }
+html[data-mode="dark"] .tab-item[data-active=true] { color: #ffffff; background-color: #285240; }
+html[data-mode="dark"] .nav-month { color: #e6ece8; }
+html[data-mode="dark"] nav .tab-item > svg { stroke-width: 2.2; }

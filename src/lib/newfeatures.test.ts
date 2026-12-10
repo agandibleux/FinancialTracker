@@ -134,3 +134,16 @@ describe('mortgage insurance', () => {
     expect(withIns.insurancePaid).toBeGreaterThan(550); expect(withIns.insurancePaid).toBeLessThan(650);
   });
 });
+
+import { analyse as analyseLoan } from './mortgage';
+describe('payoff at today\'s rate', () => {
+  const m = { ...MD, balance: 400000, ratePct: 5, renewalPct: 5, amortYears: 25, termYears: 5, freq: 'monthly' as const, payment: 2600 };
+  it('matches the plan when nothing is expected to change', () => {
+    const a = analyseLoan(m)!;
+    expect(a.atToday.periods).toBe(a.base.periods);
+  });
+  it('is shorter than the plan when a higher renewal rate is expected', () => {
+    const a = analyseLoan({ ...m, renewalPct: 7 })!;
+    expect(a.atToday.periods).toBeLessThan(a.base.periods);
+  });
+});

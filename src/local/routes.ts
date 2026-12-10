@@ -131,11 +131,25 @@ const routes: [string, RegExp, Handler][] = [
   // ---- fixed costs per year (month 0 = whole year, 1-12 = one month) ----
   ['GET', /^fixed-plan$/, () => all('SELECT category_id, year, month, amount FROM fixed_plan ORDER BY year, month, category_id')],
   ['PUT', /^fixed-plan$/, ({ body }) => {
+    const patch = body as { category_id: number; year: number; month: number; amount: number | null }[];
     tx(() => {
-      for (const r of body as { category_id: number; year: number; month: number; amount: number | null }[]) {
+      for (const r of patch) {
         if (r.amount == null) run('DELETE FROM fixed_plan WHERE category_id=? AND year=? AND month=?', r.category_id, r.year, r.month);
         else run(`INSERT INTO fixed_plan(category_id, year, month, amount) VALUES (?,?,?,?)
                   ON CONFLICT(category_id, year, month) DO UPDATE SET amount=excluded.amount`, r.category_id, r.year, r.month, r.amount);
+      }
+      // keep the months already entered in step with the plan, so monthly and yearly numbers follow the change
+      const plan = all('SELECT category_id, year, month, amount FROM fixed_plan') as any[];
+      for (const cid of new Set(patch.map(r => r.category_id))) {
+        const cat = get('SELECT id, default_amount FROM category WHERE id=? AND kind=\'fixed\' AND archived=0', cid) as any;
+        if (!cat) continue;
+        const from = Math.min(...patch.filter(r => r.category_id === cid).map(r => r.year));
+        for (const m of all('SELECT id, year, month FROM month WHERE year>=?', from) as any[]) {
+          const amount = fixedFor(plan, cid, m.year, m.month, cat.default_amount);
+          if (amount) run(`INSERT INTO expense_entry(month_id, category_id, amount) VALUES (?,?,?)
+                           ON CONFLICT(month_id, category_id) DO UPDATE SET amount=excluded.amount`, m.id, cid, amount);
+          else run('DELETE FROM expense_entry WHERE month_id=? AND category_id=?', m.id, cid);
+        }
       }
     });
     return ok();
