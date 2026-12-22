@@ -114,6 +114,10 @@ export function track(m: MortgageInputs, today = new Date()): Track {
   };
 }
 
+/** A payment change you logged for a later date: what-ifs already treat it as your payment. */
+export const decidedPayment = (m: MortgageInputs, today = new Date()) =>
+  m.paymentChanges.filter(p => p.date > isoDay(today) && p.amount > 0).sort((a, b) => a.date.localeCompare(b.date)).pop() ?? null;
+
 /** The inputs every projection should use: today's rolled-forward balance, rate, payment and time left. */
 export function effectiveInputs(m: MortgageInputs, today = new Date()): MortgageInputs {
   const t = track(m, today);

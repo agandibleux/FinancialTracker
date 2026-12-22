@@ -12,7 +12,7 @@ import MortgageRemaining from '../components/MortgageRemaining';
 import MortgageSimulator from '../components/MortgageSimulator';
 import { investReturns } from '../lib/investReturns';
 import MortgageTrack from '../components/MortgageTrack';
-import { effectiveInputs, track } from '../lib/mortgageTrack';
+import { decidedPayment, effectiveInputs, track } from '../lib/mortgageTrack';
 import { Activity, Scale, SlidersHorizontal } from 'lucide-react';
 import { emergencyStatus } from '../lib/emergency';
 import { useAccountHistory, useAccounts, useDeposits, useHoldingHistory, useMonths, useSettings } from '../api';
@@ -222,8 +222,20 @@ export default function Mortgage() {
   const set = (patch: Partial<MortgageInputs>) => setSaved({ ...raw, ...patch });
   const a = useMemo(() => analyse(m), [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const retEff = effectiveReturn(m);
-  const pvi = useMemo(() => (a && m.budget > 0 ? prepayVsInvest(m, m.budget, retEff) : null), [a, saved, retEff]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stress = useMemo(() => (a ? renewalStress(m) : []), [a, saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  // what-ifs start from the payment you have decided on, even before its start date
+  const decided = decidedPayment(raw);
+  const wm = decided ? { ...m, payment: decided.amount } : m;
+  const wa = useMemo(() => (decided ? analyse(wm) : a), [a, saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  // invest vs prepay is judged on your own investing results when there are some
+  const [basisPick, setBasis] = useState<'avg' | 'ytd' | 'assumed'>('avg');
+  const bases = [
+    ...(ret.avg !== null ? [{ id: 'avg' as const, label: 'Your average', value: ret.avg, note: `your real average over ${ret.fullYears} year${ret.fullYears === 1 ? '' : 's'}, before tax and inflation` }] : []),
+    ...(ret.ytd !== null ? [{ id: 'ytd' as const, label: `${ret.ytdYear} so far`, value: ret.ytd, note: `your real result in ${ret.ytdYear} so far, before tax and inflation; one year is noisy` }] : []),
+    { id: 'assumed' as const, label: 'Assumption', value: retEff, note: 'the return from your settings, after tax' },
+  ];
+  const basis = bases.find(b => b.id === basisPick) ?? bases[0];
+  const pvi = useMemo(() => (wa && wm.budget > 0 ? prepayVsInvest(wm, wm.budget, basis.value) : null), [wa, saved, basis.value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stress = useMemo(() => (wa ? renewalStress(wm) : []), [wa, saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = a?.best ?? null;
   const impact = useChangeImpact(a);
   const [editing, setEditing] = useState<boolean | null>(null);
@@ -372,7 +384,7 @@ export default function Mortgage() {
         {isWhatIf && <Segmented label="What to try" value={what} onChange={setWhat} items={[['simulate', 'Extra payments and rates'], ['invest', 'Invest vs prepay'], ['renewal', 'Renewal rates']]} />}
       </div>
 
-      {tab === 'simulate' && <MortgageSimulator m={m} a={a} retEff={retEff} ret={ret} cash={{ state: cash.state, monthsCovered: cash.monthsCovered, targetMonths: cash.targetMonths }} worseDebts={worse.map(d => `${d.name || 'A debt'} at ${d.rate.toFixed(2)}%`)} />}
+      {tab === 'simulate' && <MortgageSimulator m={wm} a={wa ?? a} retEff={retEff} ret={ret} cash={{ state: cash.state, monthsCovered: cash.monthsCovered, targetMonths: cash.targetMonths }} worseDebts={worse.map(d => `${d.name || 'A debt'} at ${d.rate.toFixed(2)}%`)} />}
 
       {tab === 'track' && <MortgageTrack raw={raw} set={set} t={t} eff={m} a={a} before={impact.before?.yearly ?? null} />}
 
@@ -479,16 +491,22 @@ export default function Mortgage() {
         </Card>
       )}
 
-      {tab === 'invest' && a && <BreakEvenCard m={m} a={a} retEff={retEff} mode={beMode} setMode={setBeMode} />}
+      {tab === 'invest' && (
+        <Card title="Investing return to compare with" subtitle={`Using ${basis.value.toFixed(2)}%: ${basis.note}.${ret.avg === null && ret.ytd === null ? ' No investing results recorded yet.' : ''}`}>
+          <Segmented label="Investing return to compare with" value={basis.id} onChange={setBasis} items={bases.map(b => [b.id, `${b.label} ${b.value.toFixed(1)}%`] as const)} />
+        </Card>
+      )}
+
+      {tab === 'invest' && wa && <BreakEvenCard m={wm} a={wa} retEff={basis.value} mode={beMode} setMode={setBeMode} />}
 
       {tab === 'invest' && (pvi ? (
         <Card title="Prepay the mortgage, or invest the money?" subtitle={`Same ${money(m.budget, 0)} a month either way, compared when your original schedule would have ended.`}>
           <p className={`mb-4 rounded-xl p-3 text-sm font-semibold ${pvi.winner === 'prepay' ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}>
-            {pvi.winner === 'prepay' ? 'Paying the mortgage down' : 'Investing'} comes out ahead by {money(Math.abs(pvi.prepay - pvi.invest), 0)} at {retEff.toFixed(2)}% a year after tax.
+            {pvi.winner === 'prepay' ? 'Paying the mortgage down' : 'Investing'} comes out ahead by {money(Math.abs(pvi.prepay - pvi.invest), 0)} at {basis.value.toFixed(2)}% a year.
             {pvi.winner === 'invest' && ' That assumes the market delivers it, which is never guaranteed.'}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            {([['prepay', 'Put it on the mortgage', pvi.prepay, `Debt-free ${yrs(pvi.freeMonths / 12)} sooner, then invest the whole payment`], ['invest', `Invest it at ${retEff.toFixed(2)}% after tax`, pvi.invest, 'Keep the normal payment and invest the extra']] as const).map(([id, label, v, text]) => (
+            {([['prepay', 'Put it on the mortgage', pvi.prepay, `Debt-free ${yrs(pvi.freeMonths / 12)} sooner, then invest the whole payment`], ['invest', `Invest it at ${basis.value.toFixed(2)}%`, pvi.invest, 'Keep the normal payment and invest the extra']] as const).map(([id, label, v, text]) => (
               <div key={id} className={`rounded-xl border p-4 ${pvi.winner === id ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-300/60'}`}>
                 <p className="text-sm font-medium text-slate-600">{label}{pvi.winner === id && <b className="ml-2 text-emerald-700">wins</b>}</p>
                 <p className="display tabular mt-1 text-3xl text-slate-900">{money(v, 0)}</p><p className="text-sm text-slate-500">{text}</p>

@@ -4,9 +4,9 @@ import { RotateCcw } from 'lucide-react';
 import { money } from '../lib/calc';
 import { addMonths, fmtDuration } from '../lib/freedom';
 import type { InvestReturns } from '../lib/investReturns';
-import { FREQ, NO_COMBO, analyse, compareCombo, insurancePerPayment, runCombo, termLeft, type Analysis, type Combo, type MortgageInputs } from '../lib/mortgage';
+import { FREQ, NO_COMBO, compareCombo, insurancePerPayment, runCombo, termLeft, type Analysis, type Combo, type MortgageInputs } from '../lib/mortgage';
 import { recommend } from '../lib/mortgageAdvice';
-import { isoDay } from '../lib/mortgageTrack';
+import { decidedPayment } from '../lib/mortgageTrack';
 import { Card, ChartTooltip, GRID, btnGhost } from './ui';
 import { Btn } from './controls';
 
@@ -26,13 +26,9 @@ function Slider({ label, value, min, max, step, onChange, fmt, hint }: { label: 
   );
 }
 
-export default function MortgageSimulator({ m: now, a: nowA, retEff, ret, cash, worseDebts }: { m: MortgageInputs; a: Analysis; retEff: number; ret: InvestReturns; cash: { state: string; monthsCovered: number; targetMonths: number }; worseDebts: string[] }) {
+export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts }: { m: MortgageInputs; a: Analysis; retEff: number; ret: InvestReturns; cash: { state: string; monthsCovered: number; targetMonths: number }; worseDebts: string[] }) {
   const [c, setC] = useState<Combo>(load);
-  // a higher (or lower) payment you already decided on counts as your payment here, even before its start date
-  const today = isoDay(new Date());
-  const decided = now.paymentChanges.filter(p => p.date > today && p.amount > 0).sort((x, y) => x.date.localeCompare(y.date)).pop();
-  const m = useMemo(() => (decided ? { ...now, payment: decided.amount } : now), [now, decided]);
-  const a = useMemo(() => (decided ? analyse(m) ?? nowA : nowA), [m, nowA, decided]);
+  const decided = decidedPayment(m);
   const ins = insurancePerPayment(m);
   const put = (p: Partial<Combo>) => setC(prev => { const n = { ...prev, ...p }; localStorage.setItem(KEY, JSON.stringify(n)); return n; });
   const any = c.extraMonthly > 0 || c.lumpYearly > 0 || c.lumpNow > 0 || c.raisePct > 0 || c.accel;
