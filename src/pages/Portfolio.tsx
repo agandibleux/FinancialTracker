@@ -6,7 +6,7 @@ import { useAccountHistory, useAccounts, useDelete, useDeposits, useHoldingHisto
 import { apiFetch } from '../local/routes';
 import { priceSourceInfo } from '../local/quotes';
 import { money, sum } from '../lib/calc';
-import { CLS, GEO, enrich, exposure, groupBy, parsePasted, yearlyStats, combineYears, type Row, type YearStat } from '../lib/portfolio';
+import { CLS, GEO, enrich, exposure, groupBy, parsePasted, statsByAccount, combineYears, type Row, type YearStat } from '../lib/portfolio';
 import type { Holding } from '../lib/types';
 import { toast } from '../lib/toast';
 import { SOURCES, googleUrl, yahooUrl } from '../lib/source';
@@ -168,24 +168,8 @@ export default function Portfolio() {
   useEffect(() => { if (kv) { setOverrides(applyRemoteOverrides(kv)); setSalesState(applyRemoteSales(kv)); } }, [kv]);
   const [selling, setSelling] = useState<Row | null>(null);
   const saleAdj = useMemo(() => saleAdjustments(sales, id => accounts.some(a => a.id === id)), [sales, accounts]);
-  // Per account: deposits recorded in the monthly entry (an account's first year also holds everything deposited before, so enter it by hand),
-  // then the hand-corrected opening balance / top-ups on top.
   const scope = useMemo(() => accounts.map(a => ({ id: a.id, label: `${people.find(p => p.id === a.person_id)?.name ?? ''} ${a.name}`.trim() })), [accounts, people]);
-  const perAcct = useMemo(() => {
-    const out: Record<number, YearStat[]> = {};
-    for (const a of scope) {
-      const saved: Record<number, number> = {};
-      for (const x of depositRows) if (x.account_id === a.id) saved[x.year] = (saved[x.year] ?? 0) + x.amount;
-      const years = balances.filter(b => b.account_id === a.id).map(b => Number(b.date.slice(0, 4)));
-      if (years.length) delete saved[Math.min(...years)];
-      const ov = overrides[a.id] ?? {}, deposits = { ...saved }, starts: Record<number, number> = {};
-      for (const [y, o] of Object.entries(ov)) { if (o.deposit !== undefined) deposits[Number(y)] = o.deposit; if (o.start !== undefined) starts[Number(y)] = o.start; }
-      // sales that moved money out of / into this account: keep them from showing up as market loss / gain (only where net deposits are known)
-      for (const [y, v] of Object.entries(saleAdj[a.id] ?? {})) if (deposits[Number(y)] !== undefined) deposits[Number(y)] += v;
-      out[a.id] = yearlyStats(balances, snaps, new Set([a.id]), deposits, starts);
-    }
-    return out;
-  }, [scope, depositRows, balances, snaps, overrides, saleAdj]);
+  const perAcct = useMemo(() => statsByAccount(scope.map(a => a.id), balances, snaps, depositRows, overrides, saleAdj), [scope, depositRows, balances, snaps, overrides, saleAdj]);
   const yearly = useMemo(() => combineYears(scope.map(a => perAcct[a.id] ?? [])), [scope, perAcct]);
   const shownYear = year !== null && yearly.some(y => y.year === year) ? year : yearly[yearly.length - 1]?.year ?? 0;
   const pick = (id: number, t?: 'positions' | 'yearly' | 'edit') => {

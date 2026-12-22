@@ -666,5 +666,13 @@ describe('investReturns', () => {
     const r = investReturns(acc, hist, [], [{ year: y - 1, month: 1, account_id: 1, amount: 0 }, { year: y, month: 1, account_id: 1, amount: 0 }]);
     expect(r.years.length).toBeGreaterThan(0);
     expect(r.ytd).toBeCloseTo(5, 0);
+    expect(r.avg).toBeCloseTo(7.5, 0); // every year counts: (10 + 5) / 2
+  });
+  it('uses the top-ups typed on the ETF tab', () => {
+    const y = new Date().getFullYear();
+    const acc = [{ id: 1, person_id: 1, type: 'TFSA' as const, name: 'T', balance: 0 }];
+    const hist = [{ account_id: 1, date: `${y - 1}-06-30`, balance: 11000 }];
+    expect(investReturns(acc, hist, [], []).avg).toBeNull();
+    expect(investReturns(acc, hist, [], [], { '1': { [y - 1]: { deposit: 10000 } } }).avg).toBeCloseTo(10, 5);
   });
 });

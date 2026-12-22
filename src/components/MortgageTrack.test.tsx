@@ -52,7 +52,7 @@ import { NO_COMBO, runCombo, compareCombo } from '../lib/mortgage';
 import type { InvestReturns } from '../lib/investReturns';
 describe('MortgageSimulator and advice', () => {
   const m = { ...MORTGAGE_DEFAULTS, balance: 400000, ratePct: 5, renewalPct: 5, originalPrincipal: 400000, budget: 300, registeredRoom: 10000 };
-  const ret: InvestReturns = { years: [{ year: 2024, returnPct: 9, partial: false }, { year: 2025, returnPct: 3, partial: false }, { year: 2026, returnPct: 4, partial: true }], ytd: 4, ytdYear: 2026, avg: 6, cagr: 5.9, best: 9, worst: 3, fullYears: 2 };
+  const ret: InvestReturns = { years: [{ year: 2024, returnPct: 9, partial: false }, { year: 2025, returnPct: 3, partial: false }, { year: 2026, returnPct: 4, partial: true }], ytd: 4, ytdYear: 2026, avg: 6, cagr: 5.9, best: 9, worst: 3, yearCount: 2 };
   it('renders the controls, the three return scenarios and the recommendations', () => {
     const a = analyse(m)!;
     const html = renderToString(<MortgageSimulator m={m} a={a} retEff={4.5} ret={ret} cash={{ state: 'ok', monthsCovered: 4, targetMonths: 3 }} worseDebts={[]} />);

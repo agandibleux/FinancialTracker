@@ -1,4 +1,5 @@
-import type { Holding, HoldingSnapshot, Snapshot } from './types';
+import type { DepositRow, Holding, HoldingSnapshot, Snapshot } from './types';
+import type { Overrides } from './overrides';
 import { sum } from './calc';
 
 export interface Row extends Holding {
@@ -127,6 +128,26 @@ export function yearlyStats(balances: Snapshot[], snaps: HoldingSnapshot[], acco
       const base = start + contributions; returnPct = base > 0 ? (profit / base) * 100 : null;
     }
     out.push({ year, start, end, growth, growthPct: start ? (growth / start) * 100 : 0, profit, contributions, returnPct, days, partial: year === first || year === last, exact: isExact });
+  }
+  return out;
+}
+
+/**
+ * Yearly stats per account, as the ETF tab shows them: deposits recorded in the monthly entry (an account's first year also
+ * holds everything deposited before, so that one is entered by hand), then the typed opening balance / top-ups on top,
+ * then sales that moved money between accounts (only where net deposits are known).
+ */
+export function statsByAccount(ids: number[], balances: Snapshot[], snaps: HoldingSnapshot[], depositRows: DepositRow[],
+  overrides: Overrides = {}, saleAdj: Record<number, Record<number, number>> = {}): Record<number, YearStat[]> {
+  const out: Record<number, YearStat[]> = {};
+  for (const id of ids) {
+    const deposits: Record<number, number> = {}, starts: Record<number, number> = {};
+    for (const x of depositRows) if (x.account_id === id) deposits[x.year] = (deposits[x.year] ?? 0) + x.amount;
+    const years = balances.filter(b => b.account_id === id).map(b => Number(b.date.slice(0, 4)));
+    if (years.length) delete deposits[Math.min(...years)];
+    for (const [y, o] of Object.entries(overrides[id] ?? {})) { if (o.deposit !== undefined) deposits[Number(y)] = o.deposit; if (o.start !== undefined) starts[Number(y)] = o.start; }
+    for (const [y, v] of Object.entries(saleAdj[id] ?? {})) if (deposits[Number(y)] !== undefined) deposits[Number(y)] += v;
+    out[id] = yearlyStats(balances, snaps, new Set([id]), deposits, starts);
   }
   return out;
 }

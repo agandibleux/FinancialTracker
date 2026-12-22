@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CalendarCheck, ChevronDown, Pencil, Percent, PiggyBank, Trophy, Wallet } from 'lucide-react';
 import { money } from '../lib/calc';
@@ -11,6 +12,9 @@ import MortgageJourney from '../components/MortgageJourney';
 import MortgageRemaining from '../components/MortgageRemaining';
 import MortgageSimulator from '../components/MortgageSimulator';
 import { investReturns } from '../lib/investReturns';
+import { applyRemoteOverrides, loadOverrides } from '../lib/overrides';
+import { fetchKv } from '../lib/remote';
+import { applyRemoteSales, loadSales } from '../lib/sales';
 import MortgageTrack from '../components/MortgageTrack';
 import { decidedPayment, effectiveInputs, track } from '../lib/mortgageTrack';
 import { Activity, Scale, SlidersHorizontal } from 'lucide-react';
@@ -217,7 +221,10 @@ export default function Mortgage() {
   const months = useMonths().data ?? [];
   const settings = useSettings().data;
   const history = useAccountHistory().data ?? [], snaps = useHoldingHistory().data ?? [], deposits = useDeposits().data ?? [];
-  const ret = useMemo(() => investReturns(accounts, history, snaps, deposits), [accounts, history, snaps, deposits]);
+  // the typed corrections and sales behind the ETF tab's yearly returns
+  const kv = useQuery({ queryKey: ['synced-kv'], queryFn: fetchKv }).data;
+  const fixes = useMemo(() => (kv ? { overrides: applyRemoteOverrides(kv), sales: applyRemoteSales(kv) } : { overrides: loadOverrides(), sales: loadSales() }), [kv]);
+  const ret = useMemo(() => investReturns(accounts, history, snaps, deposits, fixes.overrides, fixes.sales), [accounts, history, snaps, deposits, fixes]);
   // every change is saved on this device and synced to your other devices
   const set = (patch: Partial<MortgageInputs>) => setSaved({ ...raw, ...patch });
   const a = useMemo(() => analyse(m), [saved]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -229,7 +236,7 @@ export default function Mortgage() {
   // invest vs prepay is judged on your own investing results when there are some
   const [basisPick, setBasis] = useState<'avg' | 'ytd' | 'assumed'>('avg');
   const bases = [
-    ...(ret.avg !== null ? [{ id: 'avg' as const, label: 'Your average', value: ret.avg, note: `your real average over ${ret.fullYears} year${ret.fullYears === 1 ? '' : 's'}, before tax and inflation` }] : []),
+    ...(ret.avg !== null ? [{ id: 'avg' as const, label: 'Your average', value: ret.avg, note: `the average of your ${ret.yearCount} yearly return${ret.yearCount === 1 ? '' : 's'} on the ETF tab, all accounts, before tax and inflation` }] : []),
     ...(ret.ytd !== null ? [{ id: 'ytd' as const, label: `${ret.ytdYear} so far`, value: ret.ytd, note: `your real result in ${ret.ytdYear} so far, before tax and inflation; one year is noisy` }] : []),
     { id: 'assumed' as const, label: 'Assumption', value: retEff, note: 'the return from your settings, after tax' },
   ];

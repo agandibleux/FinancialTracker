@@ -21,7 +21,7 @@ export function recommend(c: AdviceCtx): Advice[] {
   if (c.worseDebts.length) out.push({ tone: 'warn', title: 'Pay costlier debt first', text: `${c.worseDebts.join(', ')} cost more than your ${rate.toFixed(2)}% mortgage. Every dollar there earns more than prepaying.` });
 
   // the main verdict, judged on your real average when we have one
-  const basis = c.diffs.avg !== null ? { d: c.diffs.avg, label: `your average return of ${c.ret.avg!.toFixed(2)}% (${c.ret.fullYears} yr${c.ret.fullYears === 1 ? '' : 's'})` } : { d: c.diffs.assumed, label: `your assumed return of ${c.assumedReturn.toFixed(2)}%` };
+  const basis = c.diffs.avg !== null ? { d: c.diffs.avg, label: `your average return of ${c.ret.avg!.toFixed(2)}% (${c.ret.yearCount} yr${c.ret.yearCount === 1 ? '' : 's'})` } : { d: c.diffs.assumed, label: `your assumed return of ${c.assumedReturn.toFixed(2)}%` };
   if (c.sim.any) {
     if (basis.d >= 0) out.push({ tone: 'ok', title: 'Your plan makes sense', text: `At ${basis.label}, prepaying finishes ${money(basis.d, 0)} ahead of investing the same money. It saves ${money(c.sim.interestSaved, 0)} of interest and gets you free ${yrs(c.sim.yearsSaved)} sooner, for ${money(c.sim.extraPerYear / 12, 0)} more a month.` });
     else out.push({ tone: 'info', title: 'Investing has been the better home', text: `At ${basis.label}, investing the same money ends ${money(-basis.d, 0)} ahead of prepaying. Your plan still saves ${money(c.sim.interestSaved, 0)} of interest, but that is less than investing would have made. A split (half and half) keeps most of both.` });

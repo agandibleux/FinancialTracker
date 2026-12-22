@@ -37,7 +37,7 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
   const accelOk = !FREQ[m.freq].accel;
   const scen = useMemo(() => [
     { id: 'ytd', label: ret.ytdYear ? `${ret.ytdYear} so far` : 'This year', ret: ret.ytd, note: 'one noisy year' },
-    { id: 'avg', label: 'Your average', ret: ret.avg, note: ret.fullYears ? `${ret.fullYears} full year${ret.fullYears > 1 ? 's' : ''}` : 'no full year yet' },
+    { id: 'avg', label: 'Your average', ret: ret.avg, note: ret.yearCount ? `${ret.yearCount} year${ret.yearCount > 1 ? 's' : ''}, as on your ETF tab` : 'no yearly return yet' },
     { id: 'assumed', label: 'Your assumption', ret: retEff, note: 'after tax, from your settings' },
   ].map(s => ({ ...s, cmp: s.ret === null || !any ? null : compareCombo(m, c, s.ret) })), [m, c, ret, retEff, any]);
   const advice = useMemo(() => recommend({
