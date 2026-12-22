@@ -4,8 +4,9 @@ import { RotateCcw } from 'lucide-react';
 import { money } from '../lib/calc';
 import { addMonths, fmtDuration } from '../lib/freedom';
 import type { InvestReturns } from '../lib/investReturns';
-import { FREQ, NO_COMBO, compareCombo, runCombo, termLeft, type Analysis, type Combo, type MortgageInputs } from '../lib/mortgage';
+import { FREQ, NO_COMBO, analyse, compareCombo, insurancePerPayment, runCombo, termLeft, type Analysis, type Combo, type MortgageInputs } from '../lib/mortgage';
 import { recommend } from '../lib/mortgageAdvice';
+import { isoDay } from '../lib/mortgageTrack';
 import { Card, ChartTooltip, GRID, btnGhost } from './ui';
 import { Btn } from './controls';
 
@@ -25,8 +26,14 @@ function Slider({ label, value, min, max, step, onChange, fmt, hint }: { label: 
   );
 }
 
-export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts }: { m: MortgageInputs; a: Analysis; retEff: number; ret: InvestReturns; cash: { state: string; monthsCovered: number; targetMonths: number }; worseDebts: string[] }) {
+export default function MortgageSimulator({ m: now, a: nowA, retEff, ret, cash, worseDebts }: { m: MortgageInputs; a: Analysis; retEff: number; ret: InvestReturns; cash: { state: string; monthsCovered: number; targetMonths: number }; worseDebts: string[] }) {
   const [c, setC] = useState<Combo>(load);
+  // a higher (or lower) payment you already decided on counts as your payment here, even before its start date
+  const today = isoDay(new Date());
+  const decided = now.paymentChanges.filter(p => p.date > today && p.amount > 0).sort((x, y) => x.date.localeCompare(y.date)).pop();
+  const m = useMemo(() => (decided ? { ...now, payment: decided.amount } : now), [now, decided]);
+  const a = useMemo(() => (decided ? analyse(m) ?? nowA : nowA), [m, nowA, decided]);
+  const ins = insurancePerPayment(m);
   const put = (p: Partial<Combo>) => setC(prev => { const n = { ...prev, ...p }; localStorage.setItem(KEY, JSON.stringify(n)); return n; });
   const any = c.extraMonthly > 0 || c.lumpYearly > 0 || c.lumpNow > 0 || c.raisePct > 0 || c.accel;
   const sim = useMemo(() => runCombo(m, c), [m, c]);
@@ -56,7 +63,7 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
         <Slider label="Extra every month" value={c.extraMonthly} min={0} max={3000} step={25} onChange={v => put({ extraMonthly: v })} fmt={v => money(v, 0)} hint="Added to each regular payment" />
         <Slider label="Lump sum every year" value={c.lumpYearly} min={0} max={50000} step={500} onChange={v => put({ lumpYearly: v })} fmt={v => money(v, 0)} hint="Bonus or tax refund, paid at each year end" />
         <Slider label="Lump sum today" value={c.lumpNow} min={0} max={Math.max(10000, Math.min(200000, Math.round(m.balance / 2 / 1000) * 1000))} step={1000} onChange={v => put({ lumpNow: v })} fmt={v => money(v, 0)} hint="One time, straight off the balance" />
-        <Slider label="Raise my payment by" value={c.raisePct} min={0} max={50} step={1} onChange={v => put({ raisePct: v })} fmt={v => `${v}%`} hint={`Contract requires ${money(a.requiredPayment, 2)} (excluding insurance). ${money(a.basePayment * (1 + c.raisePct / 100), 2)} per ${FREQ[m.freq].label.toLowerCase()} payment`} />
+        <Slider label="Raise my payment by" value={c.raisePct} min={0} max={50} step={1} onChange={v => put({ raisePct: v })} fmt={v => `${v}%`} hint={`You pay ${money(a.basePayment + ins, 2)} now (required ${money(a.requiredPayment + ins, 2)}). With this: ${money(a.basePayment * (1 + c.raisePct / 100) + ins, 2)} per ${FREQ[m.freq].label.toLowerCase()} payment${ins > 0 ? ', insurance included' : ''}`} />
       </div>
       {accelOk && <label className="mt-4 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={c.accel} onChange={e => put({ accel: e.target.checked })} /><span>Switch to accelerated bi-weekly<span className="block text-xs text-slate-500">Half your monthly payment every 2 weeks: one extra monthly payment a year</span></span></label>}
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
@@ -78,12 +85,12 @@ export default function MortgageSimulator({ m, a, retEff, ret, cash, worseDebts 
       {!sim.withinPrivilege && <p className="mt-4 rounded-xl bg-amber-300/15 px-4 py-2.5 text-sm text-[#fbe7b5]">Above your yearly prepayment limit ({money(sim.cap, 0)}) in year one. Your lender may charge a penalty.</p>}
     </section>
 
-    <Card title="Now vs your plan" subtitle="Same mortgage, side by side">
+    <Card title="Now vs your plan" subtitle={`Same mortgage, side by side. Current plan uses the ${money(a.basePayment + ins, 2)} you ${decided ? `decided to pay from ${decided.date}` : 'pay now'}${ins > 0 ? ', insurance included' : ''}.`}>
       <div className="-mx-2 overflow-x-auto px-2">
         <table className="w-full text-[13px] sm:text-sm">
           <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500"><th className="py-2" /><th className="text-right">Current plan</th><th className="text-right">Your plan</th></tr></thead>
           <tbody className="[&_td]:py-2.5 [&_tr]:border-t [&_tr]:border-slate-200">
-            {[['Payment', money(a.basePayment, 2), money(sim.payment, 2)], ['Mortgage-free', when(a.base.years), when(sim.res.years)], ['Time left', yrs(a.base.years), yrs(sim.res.years)], ['Interest still to pay', money(a.base.interest, 0), money(sim.res.interest, 0)], ['You put in per year', '—', money(sim.extraPerYear, 0)]].map(([l, x, y]) => (
+            {[['Payment', money(a.basePayment + ins, 2), money(sim.payment + insurancePerPayment({ insurancePerMonth: m.insurancePerMonth, freq: sim.freq }), 2)], ['Mortgage-free', when(a.base.years), when(sim.res.years)], ['Time left', yrs(a.base.years), yrs(sim.res.years)], ['Interest still to pay', money(a.base.interest, 0), money(sim.res.interest, 0)], ['You put in per year', '—', money(sim.extraPerYear, 0)]].map(([l, x, y]) => (
               <tr key={l}><td className="text-slate-600">{l}</td><td className="tabular text-right">{x}</td><td className="tabular text-right font-semibold text-slate-900">{y}</td></tr>
             ))}
           </tbody>
