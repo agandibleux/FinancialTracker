@@ -16,7 +16,7 @@ import { applyRemoteOverrides, loadOverrides } from '../lib/overrides';
 import { fetchKv } from '../lib/remote';
 import { applyRemoteSales, loadSales } from '../lib/sales';
 import MortgageTrack from '../components/MortgageTrack';
-import { decidedPayment, effectiveInputs, track } from '../lib/mortgageTrack';
+import { decidedPayment, effectiveInputs, isoDay, payFromToday, track } from '../lib/mortgageTrack';
 import { Activity, Scale, SlidersHorizontal } from 'lucide-react';
 import { emergencyStatus } from '../lib/emergency';
 import { useAccountHistory, useAccounts, useDeposits, useHoldingHistory, useMonths, useSettings } from '../api';
@@ -262,6 +262,9 @@ export default function Mortgage() {
   }, [a, best]);
   const chartWithBefore = useMemo(() => chart.map((row, i) => (impact.before ? { ...row, 'Before your changes': Math.round(impact.before.yearly[i] ?? 0) } : row)), [chart, impact.before]);
 
+  // while tracking, "your payment" means from today on; the amount on the start date is its own box
+  const rolling = t.active && raw.balanceDate < isoDay(new Date());
+  const payNow = !rolling ? raw.payment : raw.paymentChanges.find(p => p.date === isoDay(new Date()))?.amount ?? (m.payment > 0 ? +m.payment.toFixed(2) : 0);
   const form = (
     <Card title="Your mortgage" subtitle="Four numbers from your lender's statement are enough to start." right={a && <Btn variant="ghost" size="sm" onClick={() => setEditing(false)}>Done</Btn>}>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -270,7 +273,8 @@ export default function Mortgage() {
         <TimeLeft label="Time left to pay it off" years={raw.amortYears} onYears={y => set({ amortYears: y })} hint="Your remaining amortization." />
         <TimeLeft label="Time left in this term" years={termLeft(raw)} onYears={y => set({ termYears: y, renewalDate: '' })} date={raw.renewalDate} onDate={d => set({ renewalDate: d })} hint="Until you renew." />
         <Sel label="How often you pay" value={raw.freq} onChange={v => set({ freq: v as Freq })} options={(Object.keys(FREQ) as Freq[]).map(f => [f, FREQ[f].label])} />
-        <NumField label="Your payment" value={raw.payment} onChange={v => set({ payment: v })} step={10} suffix="$" hint={`What you pay each time, insurance included. The contract requires ${money(regularPayment(raw.balance, raw.ratePct, raw.variable, raw.amortYears, raw.freq) + insurancePerPayment(raw), 2)} ${FREQ[raw.freq].label.toLowerCase()}; anything above goes to principal. Leave empty to use it.`} />
+        <NumField label={rolling ? 'Your payment from today' : 'Your payment'} value={payNow} onChange={v => set(payFromToday(raw, v))} step={10} suffix="$" hint={`What you pay each time, insurance included. The contract requires ${money(rolling && a ? a.requiredPayment + insurancePerPayment(raw) : regularPayment(raw.balance, raw.ratePct, raw.variable, raw.amortYears, raw.freq) + insurancePerPayment(raw), 2)} ${FREQ[raw.freq].label.toLowerCase()}; anything above goes to principal.${rolling ? ' A new amount leaves past payments as they were.' : ' Leave empty to use it.'}`} />
+        {rolling && <NumField label={`Payment on ${raw.balanceDate}`} value={raw.payment} onChange={v => set({ payment: v })} step={10} suffix="$" hint="What you paid back then. Change it only to correct your history." />}
         <NumField label="Insurance inside my payment, per month" value={raw.insurancePerMonth} onChange={v => set({ insurancePerMonth: v })} step={5} suffix="$" hint="Mortgage insurance already included in your payment. It is taken out before the rest is split into interest and principal." />
         <NumField label="Extra I can add per month" value={raw.budget} onChange={v => set({ budget: v })} step={50} suffix="$" />
         <NumField label="Rate I expect at renewal" value={raw.renewalPct} onChange={v => set({ renewalPct: v })} step={0.01} suffix="%" hint="Use today's rate if unsure." />

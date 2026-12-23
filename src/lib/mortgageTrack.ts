@@ -114,6 +114,17 @@ export function track(m: MortgageInputs, today = new Date()): Track {
   };
 }
 
+/**
+ * A new payment typed while tracking applies from today: the payments already made, and so the balance and the interest
+ * on it, stay as they were. An amount of 0 takes today's change back.
+ */
+export function payFromToday(m: MortgageInputs, amount: number, today = new Date()): Partial<MortgageInputs> {
+  const date = isoDay(today);
+  if (!track(m, today).active || m.balanceDate >= date) return { payment: amount };
+  const others = m.paymentChanges.filter(p => p.date !== date);
+  return { paymentChanges: amount > 0 ? [...others, { date, amount }].sort((a, b) => a.date.localeCompare(b.date)) : others };
+}
+
 /** A payment change you logged for a later date: what-ifs already treat it as your payment. */
 export const decidedPayment = (m: MortgageInputs, today = new Date()) =>
   m.paymentChanges.filter(p => p.date > isoDay(today) && p.amount > 0).sort((a, b) => a.date.localeCompare(b.date)).pop() ?? null;

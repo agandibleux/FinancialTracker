@@ -504,7 +504,7 @@ describe('breakEven', () => {
   });
 });
 
-import { effectiveInputs, paymentDates, track } from './mortgageTrack';
+import { effectiveInputs, payFromToday, paymentDates, track } from './mortgageTrack';
 describe('mortgage tracking', () => {
   const base = { ...MORTGAGE_DEFAULTS, balance: 300000, ratePct: 5, renewalPct: 5, variable: true, amortYears: 25, balanceDate: '2026-01-01', nextPayment: '2026-02-01', freq: 'monthly' as const };
   const today = new Date(2026, 5, 15); // 15 Jun 2026
@@ -674,5 +674,23 @@ describe('investReturns', () => {
     const hist = [{ account_id: 1, date: `${y - 1}-06-30`, balance: 11000 }];
     expect(investReturns(acc, hist, [], []).avg).toBeNull();
     expect(investReturns(acc, hist, [], [], { '1': { [y - 1]: { deposit: 10000 } } }).avg).toBeCloseTo(10, 5);
+  });
+});
+
+describe('raising the payment', () => {
+  const m = { ...MORTGAGE_DEFAULTS, balance: 400000, ratePct: 4.5, amortYears: 25, payment: 2300, balanceDate: '2025-12-15', nextPayment: '2026-01-01' };
+  const today = new Date(2026, 11, 23);
+  it('keeps the interest of the next payment and puts all the extra on principal', () => {
+    const before = track(m, today), after = track({ ...m, ...payFromToday(m, 2800, today) }, today);
+    expect(after.rows).toEqual(before.rows);
+    expect(after.next!.interest).toBeCloseTo(before.next!.interest, 6);
+    expect(after.next!.principal - before.next!.principal).toBeCloseTo(500, 6);
+  });
+  it('takes the change back when the box is emptied', () => {
+    const changed = { ...m, ...payFromToday(m, 2800, today) };
+    expect(payFromToday(changed, 0, today)).toEqual({ paymentChanges: [] });
+  });
+  it('sets the payment itself when there is no history', () => {
+    expect(payFromToday({ ...m, balanceDate: '' }, 2800, today)).toEqual({ payment: 2800 });
   });
 });
