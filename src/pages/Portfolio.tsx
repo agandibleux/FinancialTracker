@@ -14,6 +14,7 @@ import { Positions, type Sort } from '../components/Positions';
 import { applyRemoteOverrides, loadOverrides, storeOverrides, type Override, type Overrides } from '../lib/overrides';
 import { SellDialog } from '../components/SellDialog';
 import { AccountCards, YearlyHero } from '../components/YearlyOverview';
+import { CompareAccounts } from '../components/CompareAccounts';
 import { fetchKv } from '../lib/remote';
 import { applyRemoteSales, loadSales, saleAdjustments, storeSales, type Sale } from '../lib/sales';
 import { Badge, COLORS, Card, ChartTooltip, CrossTable, EmptyState, GRID, Kpi, PageHeader, Tabs, btnCls, btnGhost, inputCls } from '../components/ui';
@@ -145,6 +146,7 @@ export default function Portfolio() {
   const [sort, setSort] = useState<Sort>({ k: 'value', dir: -1 });
   const [tab, setTab] = useState<'positions' | 'yearly' | 'edit'>('yearly');
   const [year, setYear] = useState<number | null>(null);
+  const [view, setView] = useState<'overview' | 'compare'>('overview');
   const detailRef = useRef<HTMLDivElement>(null);
   const snaps = useHoldingHistory().data ?? [];
   const balances = useAccountHistory().data ?? [];
@@ -223,10 +225,16 @@ export default function Portfolio() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader title="ETF portfolio"
         actions={<>
-          <Btn variant="secondary" onClick={() => setPaste('')}><ClipboardPaste size={16} />Paste table</Btn>
+          <Btn variant="secondary" onClick={() => { setView('overview'); setPaste(''); }}><ClipboardPaste size={16} />Paste table</Btn>
           <Btn variant="primary" onClick={() => refresh()} disabled={busy}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Refresh prices</Btn>
         </>} />
 
+      {accounts.length > 1 && <Tabs tabs={[{ id: 'overview', label: 'Overview' }, { id: 'compare', label: 'Compare accounts' }]} value={view} onChange={setView} />}
+
+      {view === 'compare' ? (
+        <CompareAccounts holdings={holdings} balances={balances} perAcct={perAcct}
+          accounts={accounts.map(a => ({ id: a.id, balance: a.balance, label: `${a.type}${a.name && a.name !== a.type ? ` · ${a.name}` : ''}${owner(a.person_id) ? ` · ${owner(a.person_id)}` : ''}` }))} />
+      ) : (<>
       {yearly.length > 0 ? (
         <>
           <YearlyHero stats={yearly} year={shownYear} setYear={setYear} />
@@ -410,6 +418,7 @@ export default function Portfolio() {
           )}
         </>
       )}
+      </>)}
     </div>
   );
 }

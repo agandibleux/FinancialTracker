@@ -166,3 +166,28 @@ export function combineYears(parts: YearStat[][]): YearStat[] {
       days: Math.max(...ys.map(y => y.days)), partial: ys.some(y => y.partial), exact: ys.every(y => y.exact) };
   });
 }
+
+/** Yearly returns chained into one figure, over the years where the return is known. */
+export function chainedReturn(stats: YearStat[]) {
+  const known = stats.filter(y => y.returnPct !== null);
+  if (!known.length) return { pct: null, profit: null, years: 0 };
+  return {
+    pct: (known.reduce((f, y) => f * (1 + y.returnPct! / 100), 1) - 1) * 100,
+    profit: sum(known.map(y => y.profit ?? 0)), years: known.length,
+  };
+}
+
+/** Month-end balance per account, keyed `a<id>`. A month without a new balance keeps the previous one; none before the first. */
+export function monthlyBalances(balances: Snapshot[], ids: number[]) {
+  const rows = balances.filter(b => ids.includes(b.account_id)).sort((a, b) => a.date.localeCompare(b.date));
+  if (!rows.length) return [];
+  const key = (i: number) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+  const index = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
+  const last = new Map<number, number>(), out: Record<string, number | string>[] = [];
+  for (let i = index(rows[0].date), n = 0; i <= index(rows[rows.length - 1].date); i++) {
+    const month = key(i);
+    for (; n < rows.length && rows[n].date.slice(0, 7) <= month; n++) last.set(rows[n].account_id, rows[n].balance);
+    out.push({ month, ...Object.fromEntries([...last].map(([id, v]) => [`a${id}`, v])) });
+  }
+  return out;
+}
