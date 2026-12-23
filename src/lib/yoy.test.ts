@@ -13,6 +13,10 @@ describe('compareYears', () => {
     expect(c.pct).toBeCloseTo(-16.67, 2);
     expect([c.up, c.down, c.rise?.month, c.drop?.month]).toEqual([1, 1, 1, 2]);
   });
+  it('compares any two years', () => {
+    const c = compareYears([...months, m(2023, 1, 50)], 2026, x => x.expenses, 2023);
+    expect([c.total, c.totalWas, c.pct]).toEqual([150, 50, 200]);
+  });
   it('has no percentage without an earlier year', () => {
     expect(compareYears(months, 2025, x => x.expenses)).toMatchObject({ rows: [], pct: null, rise: undefined, drop: undefined });
   });

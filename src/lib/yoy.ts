@@ -3,10 +3,10 @@ import type { MonthSummary } from './types';
 /** % change from `was` to `now`; null when there is nothing to measure against. */
 export const pctChange = (now: number, was: number) => (was ? ((now - was) / Math.abs(was)) * 100 : null);
 
-/** A year against the one before it, using only the months both have, so a part year is never set against a full one. */
-export function compareYears(months: MonthSummary[], year: number, get: (m: MonthSummary) => number) {
+/** A year against another (the one before, unless told otherwise), using only the months both have, so a part year is never set against a full one. */
+export function compareYears(months: MonthSummary[], year: number, get: (m: MonthSummary) => number, against = year - 1) {
   const rows = months.filter(m => m.year === year).sort((a, b) => a.month - b.month).flatMap(m => {
-    const p = months.find(x => x.year === year - 1 && x.month === m.month);
+    const p = months.find(x => x.year === against && x.month === m.month);
     if (!p) return [];
     const now = get(m), was = get(p);
     return [{ month: m.month, now, was, diff: now - was, pct: pctChange(now, was) }];
