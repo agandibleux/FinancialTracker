@@ -78,19 +78,20 @@ export default function Trends() {
   // running total saved over the period
   const cumulative = useMemo(() => { let t = 0; return series.map(s => ({ name: s.name, 'Total saved': (t += s.Saved) })); }, [series]);
 
-  // headline numbers: last 3 months vs the 3 before
+  // headline numbers: the chosen period vs the same-length period right before it (as far back as records go)
   const kpis = useMemo(() => {
-    const n = Math.min(3, Math.floor(view.length / 2)) || 1;
-    const last = view.slice(-n), before = view.slice(-2 * n, -n);
+    const end = base.length - view.length;
+    const before = base.slice(Math.max(0, end - view.length), end);
     const avg = (ms: MonthSummary[], f: (m: MonthSummary) => number) => (ms.length ? sum(ms.map(f)) / ms.length : 0);
     const pct = (a: number, b: number) => (b ? ((a - b) / Math.abs(b)) * 100 : null);
-    const spend = avg(last, m => m.expenses), spendBefore = avg(before, m => m.expenses);
-    const inc = avg(last, m => m.income), incBefore = avg(before, m => m.income);
+    const spend = avg(view, m => m.expenses), spendBefore = avg(before, m => m.expenses);
+    const inc = avg(view, m => m.income), incBefore = avg(before, m => m.income);
     const rate = (ms: MonthSummary[]) => { const i = sum(ms.map(m => m.income)); return i ? (sum(ms.map(saved)) / i) * 100 : 0; };
     const best = view.reduce((b, m) => (saved(m) > saved(b) ? m : b), view[0]);
-    return { n, spend, spendD: before.length ? pct(spend, spendBefore) : null, inc, incD: before.length ? pct(inc, incBefore) : null,
-      rate: rate(last), rateD: before.length ? rate(last) - rate(before) : null, best, total: sum(view.map(saved)) };
-  }, [view]);
+    return { n: view.length, prevN: before.length, spend, spendD: before.length ? pct(spend, spendBefore) : null, inc, incD: before.length ? pct(inc, incBefore) : null,
+      rate: rate(view), rateD: before.length ? rate(view) - rate(before) : null, best, total: sum(view.map(saved)) };
+  }, [view, base]);
+  const period = `last ${kpis.n} mo${kpis.prevN ? ` vs ${kpis.prevN} before` : ''}`;
 
   // top spending categories: this period vs the same-length period before
   const topCats = useMemo(() => {
@@ -165,9 +166,9 @@ export default function Trends() {
 
       {section === 'all' && (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <Kpi label="Avg money out" tone="rose" icon={Flame} value={money(kpis.spend)} delta={kpis.spendD} goodWhenUp={false} hint={`last ${kpis.n} mo`} spark={series.map(s => s['Money out'])} />
-          <Kpi label="Avg money in" tone="green" icon={Wallet} value={money(kpis.inc)} delta={kpis.incD} hint={`last ${kpis.n} mo`} spark={series.map(s => s['Money in'])} />
-          <Kpi label="Savings rate" tone="blue" icon={PiggyBank} value={pctFmt(kpis.rate)} delta={kpis.rateD} hint="pts vs before" spark={series.map(s => s.rate)} />
+          <Kpi label="Avg money out" tone="rose" icon={Flame} value={money(kpis.spend)} delta={kpis.spendD} goodWhenUp={false} hint={period} spark={series.map(s => s['Money out'])} />
+          <Kpi label="Avg money in" tone="green" icon={Wallet} value={money(kpis.inc)} delta={kpis.incD} hint={period} spark={series.map(s => s['Money in'])} />
+          <Kpi label="Savings rate" tone="blue" icon={PiggyBank} value={pctFmt(kpis.rate)} delta={kpis.rateD} hint={period} spark={series.map(s => s.rate)} />
           <Kpi label="Total saved" tone="indigo" icon={TrendingUp} value={money(kpis.total)} hint={`best: ${MONTHS[kpis.best.month - 1]} ${kpis.best.year}`} spark={cumulative.map(c => c['Total saved'])} />
         </div>
       )}
