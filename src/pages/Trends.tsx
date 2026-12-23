@@ -201,9 +201,10 @@ export default function Trends() {
       <PageHeader title="Trends"
         actions={<>
           <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={includeCurrent} onChange={e => setIncludeCurrent(e.target.checked)} />Include current &amp; estimated months</label>
-          <Dropdown className="!w-auto" value={range} onChange={e => setRange(Number(e.target.value))}>
+          {/* year over year picks its own years, so a month range has nothing to act on there */}
+          {section !== 'yoy' && <Dropdown className="!w-auto" value={range} onChange={e => setRange(Number(e.target.value))}>
             <option value={6}>Last 6 months</option><option value={12}>Last 12 months</option><option value={24}>Last 24 months</option><option value={0}>All months</option>
-          </Dropdown>
+          </Dropdown>}
         </>} />
 
       <Tabs tabs={SECTIONS} value={section} onChange={setSection} />
