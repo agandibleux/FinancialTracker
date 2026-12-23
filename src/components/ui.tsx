@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Calculator, Delet
 import { MONTHS, money } from '../lib/calc';
 import { evalExpr, isExpr, isRelative } from '../lib/expr';
 import { toast, type ToastKind } from '../lib/toast';
+import { Dropdown } from './controls';
 import { Badge as AstryxBadge } from '@astryxdesign/core/Badge';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
@@ -298,6 +299,13 @@ export function Tabs<T extends string>({ tabs, value, onChange, fill = false }: 
   );
 }
 
+/** Ten years either side of today (and always the selected one), so the list moves forward on its own. */
+const yearRange = (selected: number) => {
+  const now = new Date().getFullYear();
+  const from = Math.min(now - 10, selected), to = Math.max(now + 10, selected);
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+};
+
 export function MonthNav({ year, month, onChange, months }: {
   year: number; month: number; onChange: (y: number, m: number) => void; months?: { year: number; month: number }[];
 }) {
@@ -310,7 +318,12 @@ export function MonthNav({ year, month, onChange, months }: {
           onChange={e => { const [y, m] = e.target.value.split('-').map(Number); onChange(y, m); }}>
           {[...months].reverse().map(m => <option key={`${m.year}-${m.month}`} value={`${m.year}-${m.month}`}>{MONTHS[m.month - 1]} {m.year}</option>)}
         </select>
-      ) : <span className="min-w-[120px] px-2 text-center text-sm font-semibold text-slate-900">{MONTHS[month - 1]} {year}</span>}
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
+          <Dropdown aria-label="Month" className="!w-32" value={month} onChange={e => onChange(year, Number(e.target.value))}>{MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}</Dropdown>
+          <Dropdown aria-label="Year" className="!w-24" value={year} onChange={e => onChange(Number(e.target.value), month)}>{yearRange(year).map(y => <option key={y} value={y}>{y}</option>)}</Dropdown>
+        </div>
+      )}
       <IconButton variant="ghost" label="Next month" icon={<ChevronRight size={18} />} onClick={() => step(1)} />
     </div>
   );
