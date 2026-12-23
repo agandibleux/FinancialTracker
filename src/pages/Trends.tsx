@@ -3,6 +3,7 @@ import { Area, AreaChart, Bar, BarChart, Cell, CartesianGrid, ComposedChart, Leg
 import { ArrowDownRight, ArrowUpRight, Minus, PiggyBank, TrendingUp, Wallet, Flame } from 'lucide-react';
 import { useAccountHistory, useAllExpenses, useCategories, useMonths } from '../api';
 import { MONTHS, money, movingAvg, sum } from '../lib/calc';
+import { compareYears, pctChange } from '../lib/yoy';
 import type { MonthSummary } from '../lib/types';
 import { COLORS, Card, ChartTooltip, CrossTable, GRID, Kpi, MonthNav, PageHeader, Tabs, inputCls } from '../components/ui';
 import { Dropdown } from '../components/controls';
@@ -40,6 +41,22 @@ function Delta({ diff, goodUp }: { diff: number; goodUp: boolean }) {
   return <span className={`inline-flex items-center gap-1 font-semibold ${good ? 'text-emerald-600' : 'text-rose-600'}`}>{diff > 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}{diff > 0 ? '+' : '−'}{money(Math.abs(diff))}</span>;
 }
 
+const goodUp = (key: MetricKey) => key === 'income' || key === 'saved';
+const signed = (v: number) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`;
+
+function CompareRow({ label, was, now, goodUp }: { label: string; was: number; now: number; goodUp: boolean }) {
+  const pct = pctChange(now, was);
+  return (
+    <tr>
+      <td className="px-3 py-2.5 text-slate-700">{label}</td>
+      <td className="tabular px-3 py-2.5 text-right text-slate-500">{money(was)}</td>
+      <td className="tabular px-3 py-2.5 text-right text-slate-900">{money(now)}</td>
+      <td className="tabular px-3 py-2.5 text-right"><Delta diff={now - was} goodUp={goodUp} /></td>
+      <td className="tabular px-3 py-2.5 text-right text-slate-500">{pct == null ? '—' : `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(2)}%`}</td>
+    </tr>
+  );
+}
+
 export default function Trends() {
   const months = useMonths().data ?? [];
   const cats = useCategories().data ?? [];
@@ -50,6 +67,7 @@ export default function Trends() {
   const [catId, setCatId] = useState<number | null>(null);
   const [sel, setSel] = useState<{ y: number; m: number } | null>(null);
   const [section, setSection] = useState<Section>('all');
+  const [yoyYear, setYoyYear] = useState<number | null>(null);
   const history = useAccountHistory().data ?? [];
   const show = (s: Section) => section === 'all' || section === s;
 
@@ -132,6 +150,12 @@ export default function Trends() {
     for (const y of years) { const m = base.find(x => x.year === y && x.month === i + 1); row[String(y)] = m ? METRICS[metric].get(m) : undefined; }
     return row;
   });
+
+  // year-on-year figures use finished months only: a month still running would look like a drop
+  const done = base.filter(m => m.year * 12 + m.month - 1 < nowKey);
+  const comparable = [...new Set(done.filter(m => done.some(p => p.year === m.year - 1 && p.month === m.month)).map(m => m.year))].sort((a, b) => b - a);
+  const cmpYear = yoyYear && comparable.includes(yoyYear) ? yoyYear : comparable[0];
+  const cmp = compareYears(done, cmpYear, METRICS[metric].get);
 
   // one category (with its sub-categories) over time
   const options = cats.filter(c => !c.parent_id && expenses.some(e => e.category_id === c.id || cats.some(k2 => k2.parent_id === c.id && k2.id === e.category_id)));
@@ -325,7 +349,7 @@ export default function Trends() {
           ) : <p className="text-sm text-slate-500">Record account balances over a few months to see your net worth grow here.</p>}
         </Card>}
 
-        {show('yoy') && <Card title="Compare with last year" subtitle="Each line is a year – see how the same month looks year over year."
+        {show('yoy') && <Card title="Compare with last year" className="xl:col-span-2" subtitle="Each line is a year – see how the same month looks year over year."
           right={<Dropdown className="!w-auto" value={metric} onChange={e => setMetric(e.target.value as MetricKey)}>
             {(Object.keys(METRICS) as MetricKey[]).map(m => <option key={m} value={m}>{METRICS[m].label}</option>)}</Dropdown>}>
           <ResponsiveContainer width="100%" height={290}>
@@ -335,6 +359,45 @@ export default function Trends() {
               {years.map((y, i) => <Line key={y} dataKey={String(y)} stroke={COLORS[(i + 4) % COLORS.length]} strokeWidth={3} dot={{ r: 3 }} connectNulls />)}
             </LineChart>
           </ResponsiveContainer>
+        </Card>}
+
+        {show('yoy') && <Card title="Year over year in numbers" className="xl:col-span-2"
+          subtitle={cmpYear ? `${cmpYear} against ${cmpYear - 1}, over the ${cmp.rows.length} finished month${cmp.rows.length === 1 ? '' : 's'} both years have.` : undefined}
+          right={comparable.length > 1 ? <Dropdown className="!w-auto" aria-label="Year to compare" value={cmpYear} onChange={e => setYoyYear(Number(e.target.value))}>
+            {comparable.map(y => <option key={y} value={y}>{`${y} vs ${y - 1}`}</option>)}</Dropdown> : undefined}>
+          {cmpYear ? (
+            <div className="space-y-4 sm:space-y-6">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                <Kpi label={`Avg ${METRICS[metric].label.toLowerCase()} a month`} tone="blue" value={money(cmp.avg)} delta={cmp.pct} goodWhenUp={goodUp(metric)} hint={`was ${money(cmp.avgWas)}`} />
+                <Kpi label={`Total ${METRICS[metric].label.toLowerCase()}`} tone="indigo" value={money(cmp.total)} hint={`${signed(cmp.total - cmp.totalWas)} vs ${cmpYear - 1}`} />
+                <Kpi label="Biggest increase" tone={goodUp(metric) ? 'green' : 'rose'} value={cmp.rise ? signed(cmp.rise.diff) : '—'} hint={cmp.rise ? `${MONTHS[cmp.rise.month - 1]} · ${cmp.up} month${cmp.up === 1 ? '' : 's'} higher` : 'no month was higher'} />
+                <Kpi label="Biggest decrease" tone={goodUp(metric) ? 'rose' : 'green'} value={cmp.drop ? signed(cmp.drop.diff) : '—'} hint={cmp.drop ? `${MONTHS[cmp.drop.month - 1]} · ${cmp.down} month${cmp.down === 1 ? '' : 's'} lower` : 'no month was lower'} />
+              </div>
+
+              <CrossTable>
+                <table className="w-full text-[15px]">
+                  <thead><tr className="text-left text-sm text-slate-500">
+                    <th className="px-3 py-2.5 font-medium">Average per month</th><th className="px-3 py-2.5 text-right font-medium">{cmpYear - 1}</th><th className="px-3 py-2.5 text-right font-medium">{cmpYear}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Change</th><th className="px-3 py-2.5 text-right font-medium">%</th>
+                  </tr></thead>
+                  <tbody>{(Object.keys(METRICS) as MetricKey[]).map(key => {
+                    const c = compareYears(done, cmpYear, METRICS[key].get);
+                    return <CompareRow key={key} label={METRICS[key].label} was={c.avgWas} now={c.avg} goodUp={goodUp(key)} />;
+                  })}</tbody>
+                </table>
+              </CrossTable>
+
+              <CrossTable>
+                <table className="w-full text-[15px]">
+                  <thead><tr className="text-left text-sm text-slate-500">
+                    <th className="px-3 py-2.5 font-medium">{METRICS[metric].label} by month</th><th className="px-3 py-2.5 text-right font-medium">{cmpYear - 1}</th><th className="px-3 py-2.5 text-right font-medium">{cmpYear}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Change</th><th className="px-3 py-2.5 text-right font-medium">%</th>
+                  </tr></thead>
+                  <tbody>{cmp.rows.map(r => <CompareRow key={r.month} label={MONTHS[r.month - 1]} was={r.was} now={r.now} goodUp={goodUp(metric)} />)}</tbody>
+                </table>
+              </CrossTable>
+            </div>
+          ) : <p className="text-sm text-slate-500">This needs the same finished month in two years. It appears once you have that.</p>}
         </Card>}
 
         {show('spending') && <Card title="One category over time" className="xl:col-span-2" subtitle="Pick any category – sub-categories (e.g. Hydro under Utilities) are added up."
