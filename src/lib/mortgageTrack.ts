@@ -125,6 +125,16 @@ export function payFromToday(m: MortgageInputs, amount: number, today = new Date
   return { paymentChanges: amount > 0 ? [...others, { date, amount }].sort((a, b) => a.date.localeCompare(b.date)) : others };
 }
 
+/**
+ * Repairs a history where a later, different payment was typed over the starting one: `before` is what was paid from the
+ * start, and the amount now stored as the starting payment applies from `from`. Null when there is nothing to repair.
+ */
+export function repairPayment(m: MortgageInputs, before: number, from: string, today = new Date()): Partial<MortgageInputs> | null {
+  if (!(before > 0) || !(m.payment > 0) || Math.abs(before - m.payment) < 0.005 || !parseDay(from) || from <= m.balanceDate || from > isoDay(today)) return null;
+  const others = m.paymentChanges.filter(p => p.date !== from);
+  return { payment: before, paymentChanges: [...others, { date: from, amount: m.payment }].sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
 /** A payment change you logged for a later date: what-ifs already treat it as your payment. */
 export const decidedPayment = (m: MortgageInputs, today = new Date()) =>
   m.paymentChanges.filter(p => p.date > isoDay(today) && p.amount > 0).sort((a, b) => a.date.localeCompare(b.date)).pop() ?? null;

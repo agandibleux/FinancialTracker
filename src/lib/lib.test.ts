@@ -504,7 +504,7 @@ describe('breakEven', () => {
   });
 });
 
-import { effectiveInputs, payFromToday, paymentDates, track } from './mortgageTrack';
+import { effectiveInputs, payFromToday, paymentDates, repairPayment, track } from './mortgageTrack';
 describe('mortgage tracking', () => {
   const base = { ...MORTGAGE_DEFAULTS, balance: 300000, ratePct: 5, renewalPct: 5, variable: true, amortYears: 25, balanceDate: '2026-01-01', nextPayment: '2026-02-01', freq: 'monthly' as const };
   const today = new Date(2026, 5, 15); // 15 Jun 2026
@@ -689,6 +689,14 @@ describe('raising the payment', () => {
   it('takes the change back when the box is emptied', () => {
     const changed = { ...m, ...payFromToday(m, 2800, today) };
     expect(payFromToday(changed, 0, today)).toEqual({ paymentChanges: [] });
+  });
+  it('repairs a history where the higher payment was typed over the old one', () => {
+    const wrong = { ...m, payment: 2800 };
+    const fixed = { ...wrong, ...repairPayment(wrong, 2300, '2026-12-23', today)! };
+    expect(track(fixed, today).rows).toEqual(track(m, today).rows);
+    expect(track(fixed, today).payment).toBeCloseTo(2800, 6);
+    expect(repairPayment(fixed, 2300, '2026-12-23', today)).toBeNull();
+    expect(repairPayment(wrong, 2300, m.balanceDate, today)).toBeNull();
   });
   it('sets the payment itself when there is no history', () => {
     expect(payFromToday({ ...m, balanceDate: '' }, 2800, today)).toEqual({ payment: 2800 });

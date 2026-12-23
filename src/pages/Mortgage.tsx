@@ -16,7 +16,7 @@ import { applyRemoteOverrides, loadOverrides } from '../lib/overrides';
 import { fetchKv } from '../lib/remote';
 import { applyRemoteSales, loadSales } from '../lib/sales';
 import MortgageTrack from '../components/MortgageTrack';
-import { decidedPayment, effectiveInputs, isoDay, payFromToday, track } from '../lib/mortgageTrack';
+import { decidedPayment, effectiveInputs, isoDay, payFromToday, repairPayment, track } from '../lib/mortgageTrack';
 import { Activity, Scale, SlidersHorizontal } from 'lucide-react';
 import { emergencyStatus } from '../lib/emergency';
 import { useAccountHistory, useAccounts, useDeposits, useHoldingHistory, useMonths, useSettings } from '../api';
@@ -127,6 +127,30 @@ function Fold({ title, hint, children }: { title: string; hint?: string; childre
         <ChevronDown size={18} className={`shrink-0 text-slate-400 transition ${open ? 'rotate-180' : ''}`} /></button>
       {open && <div className="border-t border-slate-200/70 p-4">{children}</div>}
     </div>
+  );
+}
+
+/** For a higher payment that was applied to the whole history: put the old one back and start the new one on its real date. */
+function RepairPayment({ raw, suggested, set }: { raw: MortgageInputs; suggested: number; set: (patch: Partial<MortgageInputs>) => void }) {
+  const today = isoDay(new Date());
+  const [before, setBefore] = useState(suggested), [from, setFrom] = useState(today), [done, setDone] = useState('');
+  const patch = repairPayment(raw, before, from);
+  const owed = patch ? track({ ...raw, ...patch }).balance : null;
+  return (
+    <Fold title="Past payments wrong? Recalculate" hint="If a newer payment was applied to your whole history">
+      {done ? <p className="text-sm font-semibold text-emerald-700">{done}</p> : (<>
+      <p className="text-sm text-slate-600">{money(raw.payment, 2)} is counted for every payment since {raw.balanceDate}. If you only started paying it later, say what you paid before and from when.</p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <NumField label="What I paid before" value={before} onChange={setBefore} step={10} suffix="$" hint="Starts at the required payment. Change it to what you really paid." />
+        <label className="block text-sm"><span className="font-medium text-slate-700">{money(raw.payment, 2)} started on</span>
+          <input className={`${inputCls} mt-1 h-11`} type="date" value={from} min={raw.balanceDate} max={today} onChange={e => setFrom(e.target.value)} /></label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Btn variant="primary" disabled={!patch} onClick={() => { if (patch) { set(patch); setDone(`History recalculated: ${money(before, 2)} until ${from}, then ${money(raw.payment, 2)}.`); } }}>Recalculate history</Btn>
+        {owed != null && <span className="text-xs text-slate-500">You would owe {money(owed, 0)} today.</span>}
+      </div>
+      </>)}
+    </Fold>
   );
 }
 
@@ -279,6 +303,7 @@ export default function Mortgage() {
         <NumField label="Extra I can add per month" value={raw.budget} onChange={v => set({ budget: v })} step={50} suffix="$" />
         <NumField label="Rate I expect at renewal" value={raw.renewalPct} onChange={v => set({ renewalPct: v })} step={0.01} suffix="%" hint="Use today's rate if unsure." />
       </div>
+      {rolling && raw.payment > 0 && <div className="mt-4"><RepairPayment raw={raw} set={set} suggested={+(regularPayment(raw.balance, raw.ratePct, raw.variable, raw.amortYears, raw.freq) + insurancePerPayment(raw)).toFixed(2)} /></div>}
       <div className="mt-4 flex items-center gap-3"><span className="text-sm font-medium text-slate-700">Rate type</span>
         <Seg value={raw.variable ? 'v' : 'f'} onChange={v => set({ variable: v === 'v' })} options={[['f', 'Fixed'], ['v', 'Variable']] as const} /></div>
 
